@@ -1,0 +1,8 @@
+excluded:
+  - .build
+  - Packages/DuostoreKit/.build
+  - DerivedData
+  - .design-reference
+  - .local
+  - Duostore.xcodeproj
+line_length: 140

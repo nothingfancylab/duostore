@@ -1,0 +1,14 @@
+title = "Duostore gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "private-key-block"
+description = "PEM private key block"
+regex = '''-----BEGIN (EC |RSA )?PRIVATE KEY-----'''
+tags = ["key"]
+
+[[allowlists]]
+description = "This file holds the private-key-block regex itself."
+paths = ['''^\.gitleaks\.toml$''']

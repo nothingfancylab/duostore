@@ -1,0 +1,230 @@
+import Foundation
+
+/// One row of "Needs your attention". `action` is "Read", "Open", "Reply", "Look" or "Fix".
+public struct AttentionItem: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let level: StatusLevel
+    public let title: String
+    public let detail: String
+    public let action: String
+    public let target: Route
+
+    public init(id: String, level: StatusLevel, title: String, detail: String, action: String, target: Route) {
+        self.id = id
+        self.level = level
+        self.title = title
+        self.detail = detail
+        self.action = action
+        self.target = target
+    }
+}
+
+/// One row of the "Product pulse" table.
+public struct PulseRow: Identifiable, Equatable, Sendable {
+    public var id: AppID {
+        app.id
+    }
+
+    public let app: AppSummary
+    public let netRevenue: Availability<Money>
+    public let downloads: Availability<Double>
+    public let rating: Double?
+    public let toReply: Int
+    /// Net revenue per day over the range.
+    public let trend: [DayValue]
+
+    public init(
+        app: AppSummary,
+        netRevenue: Availability<Money>,
+        downloads: Availability<Double>,
+        rating: Double?,
+        toReply: Int,
+        trend: [DayValue]
+    ) {
+        self.app = app
+        self.netRevenue = netRevenue
+        self.downloads = downloads
+        self.rating = rating
+        self.toReply = toReply
+        self.trend = trend
+    }
+}
+
+/// One source's progress during the first sync.
+public struct FirstSyncRow: Equatable, Sendable {
+    public let source: SourceKind
+    /// 0...1
+    public let fraction: Double
+    public let note: String
+
+    public init(source: SourceKind, fraction: Double, note: String) {
+        self.source = source
+        self.fraction = fraction
+        self.note = note
+    }
+}
+
+public struct FirstSyncProgress: Equatable, Sendable {
+    public let percent: Int
+    public let rows: [FirstSyncRow]
+
+    public init(percent: Int, rows: [FirstSyncRow]) {
+        self.percent = percent
+        self.rows = rows
+    }
+}
+
+public struct OverviewSnapshot: Equatable, Sendable {
+    /// "Net revenue", "Active subscribers", "Downloads", "Average rating", in that order.
+    public let kpis: [KPI]
+    public let attention: [AttentionItem]
+    public let pulse: [PulseRow]
+    public let waitingReviews: [Review]
+    /// Non-nil while a first sync is running.
+    public let firstSync: FirstSyncProgress?
+
+    public init(
+        kpis: [KPI],
+        attention: [AttentionItem],
+        pulse: [PulseRow],
+        waitingReviews: [Review],
+        firstSync: FirstSyncProgress?
+    ) {
+        self.kpis = kpis
+        self.attention = attention
+        self.pulse = pulse
+        self.waitingReviews = waitingReviews
+        self.firstSync = firstSync
+    }
+}
+
+public struct FunnelStep: Equatable, Sendable {
+    public let title: String
+    public let value: Availability<Double>
+    /// Fraction of the previous step (0...1); nil for the first step or when the previous step is zero or missing.
+    public let ofPrevious: Double?
+
+    public init(title: String, value: Availability<Double>, ofPrevious: Double?) {
+        self.title = title
+        self.value = value
+        self.ofPrevious = ofPrevious
+    }
+}
+
+/// One metric of "Release health", for the current and the previous version.
+public struct HealthRow: Equatable, Sendable {
+    public let title: String
+    public let current: Availability<String>
+    public let previous: Availability<String>
+
+    public init(title: String, current: Availability<String>, previous: Availability<String>) {
+        self.title = title
+        self.current = current
+        self.previous = previous
+    }
+}
+
+public struct ReleaseHealth: Equatable, Sendable {
+    /// Current version, e.g. "2.4".
+    public let current: String
+    /// Previous version, e.g. "2.3".
+    public let previous: String
+    public let rows: [HealthRow]
+
+    public init(current: String, previous: String, rows: [HealthRow]) {
+        self.current = current
+        self.previous = previous
+        self.rows = rows
+    }
+}
+
+public struct TrafficRow: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let source: String
+    public let downloads: Double
+    public let netRevenue: Availability<Money>
+    public let adSpend: Availability<Money>
+    /// nil means organic.
+    public let roas: Availability<Double>?
+    /// Share of the shown rows' downloads, 0...1.
+    public let share: Double
+
+    public init(
+        id: String,
+        source: String,
+        downloads: Double,
+        netRevenue: Availability<Money>,
+        adSpend: Availability<Money>,
+        roas: Availability<Double>?,
+        share: Double
+    ) {
+        self.id = id
+        self.source = source
+        self.downloads = downloads
+        self.netRevenue = netRevenue
+        self.adSpend = adSpend
+        self.roas = roas
+        self.share = share
+    }
+}
+
+public struct CountryRow: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let country: String
+    public let downloads: Double
+    public let netRevenue: Money
+    /// Downloads that became paid, 0...1.
+    public let toPaid: Double
+
+    public init(id: String, country: String, downloads: Double, netRevenue: Money, toPaid: Double) {
+        self.id = id
+        self.country = country
+        self.downloads = downloads
+        self.netRevenue = netRevenue
+        self.toPaid = toPaid
+    }
+}
+
+public struct ProductSnapshot: Equatable, Sendable {
+    public let app: AppSummary
+    public let funnel: [FunnelStep]
+    public let health: ReleaseHealth
+    public let traffic: [TrafficRow]
+    public let countries: [CountryRow]
+    public let reviewsWaiting: Int
+    /// Keyed by card: "funnel", "health", "traffic", "countries", "productReviews".
+    public let provenance: [String: Provenance]
+
+    public init(
+        app: AppSummary,
+        funnel: [FunnelStep],
+        health: ReleaseHealth,
+        traffic: [TrafficRow],
+        countries: [CountryRow],
+        reviewsWaiting: Int,
+        provenance: [String: Provenance]
+    ) {
+        self.app = app
+        self.funnel = funnel
+        self.health = health
+        self.traffic = traffic
+        self.countries = countries
+        self.reviewsWaiting = reviewsWaiting
+        self.provenance = provenance
+    }
+}
+
+public struct SyncSummary: Equatable, Sendable {
+    /// The oldest last sync among connected sources.
+    public let oldestSync: Date?
+    public let anyCached: Bool
+    public let anyConnected: Bool
+    public let tooltip: String
+
+    public init(oldestSync: Date?, anyCached: Bool, anyConnected: Bool, tooltip: String) {
+        self.oldestSync = oldestSync
+        self.anyCached = anyCached
+        self.anyConnected = anyConnected
+        self.tooltip = tooltip
+    }
+}

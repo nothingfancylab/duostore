@@ -1,0 +1,4 @@
+#!/bin/bash
+# Blocks the commit if the staged changes hold a secret, a key file or a private string.
+top="$(git rev-parse --show-toplevel)" || exit 1
+exec "$top/Scripts/guard.sh" --staged

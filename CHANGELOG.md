@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+
+- Repository scaffold, Swift package, app target and CI.
+- The app window: a sidebar with pinned apps, a top bar with store and time-range filters, and a sync button.
+- Overview: revenue, subscribers, downloads and rating, the items that need your attention, a pulse table with one row per app, and the reviews waiting for a reply.
+- All reviews: reviews from both stores with filters by view, app and language, translations, saved replies and an inline reply composer.
+- A detail page per app: store listings, conversion funnel, release health, traffic sources, countries and recent reviews.
+- Sources: every account the numbers come from and when it last synced.
+- An MCP screen that previews the local server, its tools and their switches. The server itself is not built yet.
+- A command palette (`⌘K`) to jump to an app, a review or an action, and keyboard shortcuts for navigation, filters and replies.
+- Sample data mode, so every screen can be explored without connecting a store.
+- The app icon and an About window.

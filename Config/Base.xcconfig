@@ -1,0 +1,11 @@
+// Shared build settings. Local overrides go in Config/Local.xcconfig (gitignored).
+MACOSX_DEPLOYMENT_TARGET = 26.0
+SWIFT_VERSION = 6.0
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// "Sign to Run Locally": no development team needed.
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+
+#include? "Local.xcconfig"

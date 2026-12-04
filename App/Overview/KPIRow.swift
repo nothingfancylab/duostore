@@ -1,0 +1,110 @@
+import DuostoreCore
+import DuostoreFeatures
+import SwiftUI
+
+/// The four health tiles. Four across when each tile gets 250 pt, otherwise 2 × 2. At 230 pt
+/// (the store control's minimum) the tile's sparkline ran into its delta line, so the step is a little wider.
+struct KPIRow: View {
+    let overview: OverviewModel
+    /// False in first sync, where the tiles show what has arrived and carry no store control.
+    var showsStoreControl = true
+
+    private var app: AppModel {
+        overview.app
+    }
+
+    var body: some View {
+        ColumnGrid(minimumWidth: 250) {
+            ForEach(OverviewModel.kpiCards, id: \.self) { card in
+                tile(card)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("overview.kpi.\(Self.identifier(card))")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Health")
+    }
+
+    @ViewBuilder private func tile(_ card: CardID) -> some View {
+        switch overview.kpis[card] ?? .loading {
+        case let .loaded(kpi):
+            if showsStoreControl {
+                // The override tag goes in through the store-control slot, not `overridePill:`:
+                // `Pill` never truncates, and at the narrowest four-across width it is wider than the tile.
+                KPITile(Self.adapted(kpi)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        CardStorePicker(app: app, card: card)
+                        if let pill = app.overridePill(for: card) {
+                            OverrideTag(text: pill)
+                        }
+                    }
+                }
+            } else {
+                KPITile(Self.adapted(kpi))
+            }
+        case .loading:
+            KPIStateTile(title: Self.title(card)) {
+                SkeletonBar(width: 120, height: 22)
+                SkeletonBar(width: 160, height: 10)
+            }
+        case let .failed(message):
+            KPIStateTile(title: Self.title(card)) {
+                Text(message)
+                    .font(Theme.Font.sub)
+                    .foregroundStyle(Theme.Color.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Try again") {
+                    Task { await overview.load() }
+                }
+                .buttonStyle(.duostore(.secondary))
+                .onAppear { AccessibilityNotification.Announcement("\(Self.title(card)): \(message)").post() }
+            }
+        }
+    }
+
+    /// A waiting tile shows its sub line as the note under the skeleton, once.
+    static func adapted(_ kpi: KPI) -> KPI {
+        guard case .waiting = kpi.value else { return kpi }
+        return KPI(title: kpi.title, value: .waiting(kpi.sub), delta: nil, sub: "", spark: [],
+                   provenance: kpi.provenance)
+    }
+
+    static func identifier(_ card: CardID) -> String {
+        switch card {
+        case .kpiRevenue: "revenue"
+        case .kpiSubscribers: "subscribers"
+        case .kpiDownloads: "downloads"
+        case .kpiRating: "rating"
+        default: card.rawValue
+        }
+    }
+
+    static func title(_ card: CardID) -> String {
+        switch card {
+        case .kpiRevenue: "Net revenue"
+        case .kpiSubscribers: "Active subscribers"
+        case .kpiDownloads: "Downloads"
+        case .kpiRating: "Average rating"
+        default: ""
+        }
+    }
+}
+
+/// A tile with the KPI tile's surface for the loading and failed states.
+struct KPIStateTile<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title)
+            content()
+        }
+        .padding(Theme.Space.cardInsets)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.Color.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.Color.border, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+}

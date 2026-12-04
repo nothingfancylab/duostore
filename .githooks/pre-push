@@ -1,0 +1,27 @@
+#!/bin/bash
+# Blocks the push if any commit being pushed holds a secret, a key file or a private string.
+# Refuses when gitleaks is not installed. Arguments: remote name and URL; stdin: one line per ref.
+# Only what the destination remote already has is skipped (--remotes=<that remote>), so a commit that
+# is on remote A is scanned again when it is pushed to a new remote B. A URL or unknown name means
+# nothing is excluded, that is the full history.
+top="$(git rev-parse --show-toplevel)" || exit 1
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-push: gitleaks is not installed (brew install gitleaks). Refusing to push." >&2
+    exit 1
+fi
+remote="${1:-}"
+zero="0000000000000000000000000000000000000000"
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${local_sha:-}" ] || continue
+    [ "$local_sha" = "$zero" ] && continue # deleting a ref: nothing to scan
+    if [ -n "$remote" ] && git remote get-url "$remote" >/dev/null 2>&1; then
+        spec="$local_sha --not --remotes=$remote"
+    else
+        spec="$local_sha"
+    fi
+    "$top/Scripts/guard.sh" --range "$spec" || {
+        echo "pre-push: guard failed for $local_ref. Nothing was pushed." >&2
+        exit 1
+    }
+done
+exit 0

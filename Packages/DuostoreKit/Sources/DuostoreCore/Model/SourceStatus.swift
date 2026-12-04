@@ -1,0 +1,92 @@
+import Foundation
+
+public enum SourceGroup: String, CaseIterable, Hashable, Sendable {
+    case stores
+    case revenueAndAds
+    case analyticsAndCrashes
+
+    public var title: String {
+        switch self {
+        case .stores: "Stores"
+        case .revenueAndAds: "Revenue and ads"
+        case .analyticsAndCrashes: "Analytics and crashes"
+        }
+    }
+}
+
+public enum SourceKind: String, CaseIterable, Hashable, Codable, Sendable {
+    case appStoreConnect
+    case googlePlay
+    case revenueCat
+    case adMob
+    case firebaseAnalytics
+    case appleSearchAds
+    case googleAds
+    case crashlytics
+
+    public var displayName: String {
+        switch self {
+        case .appStoreConnect: "App Store Connect"
+        case .googlePlay: "Google Play"
+        case .revenueCat: "RevenueCat"
+        case .adMob: "AdMob"
+        case .firebaseAnalytics: "Firebase Analytics"
+        case .appleSearchAds: "Apple Search Ads"
+        case .googleAds: "Google Ads"
+        case .crashlytics: "Firebase Crashlytics"
+        }
+    }
+
+    public var group: SourceGroup {
+        switch self {
+        case .appStoreConnect, .googlePlay: .stores
+        case .revenueCat, .adMob, .appleSearchAds, .googleAds: .revenueAndAds
+        case .firebaseAnalytics, .crashlytics: .analyticsAndCrashes
+        }
+    }
+
+    public var isInFirstRelease: Bool {
+        switch self {
+        case .appleSearchAds, .googleAds, .crashlytics: false
+        default: true
+        }
+    }
+}
+
+public enum SyncState: Hashable, Sendable {
+    case synced
+    case cached
+    case needsAction
+    case notConnected
+
+    public var label: String {
+        switch self {
+        case .synced: "Synced"
+        case .cached: "Showing cached data"
+        case .needsAction: "Needs action"
+        case .notConnected: "Not connected"
+        }
+    }
+}
+
+public struct SourceStatus: Identifiable, Hashable, Sendable {
+    public let kind: SourceKind
+    public let state: SyncState
+    public let account: String?
+    public let lastSync: Date?
+    public let detail: String?
+    public let apps: [AppID]
+
+    public var id: SourceKind {
+        kind
+    }
+
+    public init(kind: SourceKind, state: SyncState, account: String?, lastSync: Date?, detail: String?, apps: [AppID]) {
+        self.kind = kind
+        self.state = state
+        self.account = account
+        self.lastSync = lastSync
+        self.detail = detail
+        self.apps = apps
+    }
+}

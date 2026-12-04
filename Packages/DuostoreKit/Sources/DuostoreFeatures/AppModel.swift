@@ -1,0 +1,247 @@
+import DuostoreCore
+import DuostoreDemo
+import Foundation
+import Observation
+
+/// State shared by every screen: filters, per-card overrides, navigation and the sync label.
+@MainActor
+@Observable
+public final class AppModel {
+    public var repositories: Repositories
+    public var route: Route = .overview
+    public var storeFilter: StoreFilter = .all {
+        didSet {
+            if storeFilter != oldValue {
+                cardOverrides = [:]
+            }
+        }
+    }
+
+    public var range: DateRangePreset = .last30Days
+    public private(set) var cardOverrides: [CardID: StoreFilter] = [:]
+    public private(set) var apps: Loadable<[AppSummary]> = .loading
+    public private(set) var reviewsBadge: Int?
+    public private(set) var syncLabel = "Nothing to sync"
+    public private(set) var syncTooltip = ""
+    /// Never true in the preview (`isMCPServerAvailable` is false), whatever the repository says.
+    public private(set) var isMCPOn = false
+    /// `MCPModel.isServerAvailable`; tests set it to check the behaviour once the server ships.
+    public internal(set) var isMCPServerAvailable = MCPModel.isServerAvailable
+    public private(set) var filtersEnabled = false
+    /// True while a first sync is running (the overview snapshot carries its progress).
+    public private(set) var isFirstSyncRunning = false
+    public var isPalettePresented = false
+    /// Set by "All apps · N" just before it opens the palette: the palette then lists every app.
+    /// The palette reads and clears it when it appears.
+    public var paletteListsAllApps = false
+    public var isConnectSheetPresented = false
+    /// One-shot hand-off: the filters the next All reviews screen starts with; it clears it.
+    /// Not observed: no view shows it, and the Reviews screen reads it while its parent's body runs.
+    @ObservationIgnored public var pendingReviews: ReviewsHandOff?
+    /// Increments on every `openReviews(for:)`. A screen that is already showing takes the hand-off
+    /// when it changes (`ReviewsModel.takeHandOff()`), so it keeps its drafts.
+    public private(set) var reviewsHandOff = 0
+    /// Increments on every `R` (`requestReplyToFirstReview()`). The showing All reviews screen opens
+    /// the composer on its first review when it changes (`ReviewsModel.composeFirstReview()`).
+    public private(set) var replyRequests = 0
+    /// True while a `refresh()` runs, from any caller (top-bar button, menu, palette).
+    public var isRefreshing: Bool {
+        refreshesRunning > 0
+    }
+
+    private var refreshesRunning = 0
+    /// Increments on every reload; screen models reload when it changes.
+    public private(set) var dataRevision = 0
+    public private(set) var isSampleData = false
+    /// The failure from the last `refresh()`, or nil when it succeeded.
+    public private(set) var lastRefreshError: String?
+
+    @ObservationIgnored private let clock: @Sendable () -> Date
+    /// Identifies the newest reload; internal so tests can check that `use` supersedes in-flight reloads.
+    @ObservationIgnored private(set) var reloadGeneration = 0
+    /// Test seam: runs after a reload's loads finish and before it decides whether to apply them.
+    @ObservationIgnored var reloadWillApply: (@MainActor () async -> Void)?
+
+    public init(repositories: Repositories, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.repositories = repositories
+        self.clock = clock
+    }
+
+    /// Builds demo repositories for `scenario` and remembers that sample data is showing.
+    public convenience init(scenario: DemoScenario, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.init(repositories: Demo.repositories(scenario, now: clock(), clock: clock), clock: clock)
+        isSampleData = Self.isSample(scenario)
+    }
+
+    private static func isSample(_ scenario: DemoScenario) -> Bool {
+        scenario == .sample || scenario == .stress
+    }
+
+    /// The loaded apps that are pinned, in repository order; empty while loading.
+    public var pinnedApps: [AppSummary] {
+        guard case let .loaded(all) = apps else { return [] }
+        return all.filter(\.isPinned)
+    }
+
+    // MARK: Overrides
+
+    public func setOverride(_ filter: StoreFilter, for card: CardID) {
+        if filter == storeFilter {
+            cardOverrides[card] = nil
+        } else {
+            cardOverrides[card] = filter
+        }
+    }
+
+    public func effectiveFilter(for card: CardID) -> StoreFilter {
+        cardOverrides[card] ?? storeFilter
+    }
+
+    public func overridePill(for card: CardID) -> String? {
+        guard let filter = cardOverrides[card] else { return nil }
+        switch filter {
+        case .all: return "All platforms · differs from top filter"
+        case let .only(store): return "Only \(store.displayName) · differs from top filter"
+        }
+    }
+
+    /// The app's clock (frozen in tests and UI tests); use it instead of `Date()`.
+    public var now: Date {
+        clock()
+    }
+
+    public func query(for card: CardID) -> MetricQuery {
+        MetricQuery(store: effectiveFilter(for: card), range: range, now: clock())
+    }
+
+    // MARK: Loading
+
+    public func reload() async {
+        reloadGeneration += 1
+        let generation = reloadGeneration
+        let repos = repositories
+        let now = clock()
+        let filter = storeFilter
+        let query = MetricQuery(store: filter, range: range, now: now)
+
+        async let appsResult = Self.attempt { try await repos.apps.apps() }
+        async let badgeResult = Self.attempt { try await repos.reviews.needsReplyCount(filter) }
+        async let summaryResult = Self.attempt { try await repos.sources.summary(now: now) }
+        async let mcpStateResult = Self.attempt { try await repos.mcp.isServerOn() }
+        async let overviewResult = Self.attempt { try await repos.metrics.overview(query) }
+        let (loadedApps, badge, summary, mcpOn, overview) = await (
+            appsResult, badgeResult, summaryResult, mcpStateResult, overviewResult
+        )
+
+        await reloadWillApply?()
+
+        // A newer reload or a scenario change supersedes this one; a cancelled caller keeps the old state.
+        guard !Task.isCancelled, generation == reloadGeneration else { return }
+
+        switch loadedApps {
+        case let .success(value): apps = .loaded(value)
+        case let .failure(error): apps = .failed(FailureText.sentence(for: error, while: .apps))
+        }
+        let summaryValue = try? summary.get()
+        filtersEnabled = summaryValue?.anyConnected ?? false
+        syncTooltip = Self.syncTooltip(summaryValue?.tooltip ?? "", isSampleData: isSampleData)
+        isFirstSyncRunning = (try? overview.get())?.firstSync != nil
+        if let percent = (try? overview.get())?.firstSync?.percent {
+            syncLabel = "First sync · \(percent)%"
+        } else {
+            syncLabel = Self.syncLabel(for: summaryValue, now: now)
+        }
+        let count = (try? badge.get()) ?? 0
+        reviewsBadge = filtersEnabled && count > 0 ? count : nil
+        isMCPOn = isMCPServerAvailable && ((try? mcpOn.get()) ?? false)
+        dataRevision += 1
+    }
+
+    public func refresh() async {
+        refreshesRunning += 1
+        defer { refreshesRunning -= 1 }
+        let repos = repositories
+        do {
+            try await repos.sources.refresh()
+            lastRefreshError = nil
+        } catch where !(error is CancellationError) && !Task.isCancelled {
+            lastRefreshError = FailureText.sentence(for: error, while: .refresh)
+        } catch {
+            // Cancelled by the caller: not a refresh failure.
+        }
+        await reload()
+    }
+
+    /// Opens All reviews filtered to `id`, through the `pendingReviews` hand-off. With
+    /// `showingWaiting`, the view is the waiting one and no language filter applies, so a review that
+    /// waits for a reply is in the list.
+    public func openReviews(for id: AppID, showingWaiting: Bool = false) {
+        pendingReviews = ReviewsHandOff(app: id, showsWaiting: showingWaiting)
+        reviewsHandOff += 1
+        route = .reviews
+    }
+
+    /// Asks the All reviews screen to open the composer on its first review.
+    public func requestReplyToFirstReview() {
+        replyRequests += 1
+    }
+
+    /// Swaps in demo repositories for `scenario`, resets route and filters, and reloads.
+    /// The returned task finishes when the reload does; callers may ignore it.
+    @discardableResult
+    public func use(_ scenario: DemoScenario) -> Task<Void, Never> {
+        repositories = Demo.repositories(scenario, now: clock(), clock: clock)
+        isSampleData = Self.isSample(scenario)
+        route = .overview
+        pendingReviews = nil
+        range = .last30Days
+        storeFilter = .all
+        cardOverrides = [:]
+        apps = .loading
+        reviewsBadge = nil
+        filtersEnabled = false
+        isFirstSyncRunning = false
+        syncLabel = "Nothing to sync"
+        syncTooltip = ""
+        isMCPOn = false
+        lastRefreshError = nil
+        // Supersede any reload in flight now, not when the new reload task starts.
+        reloadGeneration += 1
+        return Task { await reload() }
+    }
+
+    // MARK: Helpers
+
+    private nonisolated static func attempt<T: Sendable>(
+        _ work: @Sendable () async throws -> T
+    ) async -> Result<T, Error> {
+        do { return try await .success(work()) } catch { return .failure(error) }
+    }
+
+    public static let sampleSyncNote = "Sample data: nothing is synced."
+
+    /// Sample data starts the tooltip with `sampleSyncNote`: its sync times are invented.
+    private static func syncTooltip(_ tooltip: String, isSampleData: Bool) -> String {
+        guard isSampleData else { return tooltip }
+        return tooltip.isEmpty ? sampleSyncNote : "\(sampleSyncNote) \(tooltip)"
+    }
+
+    private static func syncLabel(for summary: SyncSummary?, now: Date) -> String {
+        guard let summary, summary.anyConnected else { return "Nothing to sync" }
+        guard let oldest = summary.oldestSync else { return summary.anyCached ? "Cached" : "Synced" }
+        let age = Format.age(of: oldest, now: now)
+        return summary.anyCached ? "Cached · \(age)" : "Synced \(age)"
+    }
+}
+
+/// The filters an All reviews screen takes from Product detail or the palette.
+public struct ReviewsHandOff: Equatable, Sendable {
+    public let app: AppID
+    /// The waiting view with no language filter.
+    public let showsWaiting: Bool
+
+    public init(app: AppID, showsWaiting: Bool) {
+        self.app = app
+        self.showsWaiting = showsWaiting
+    }
+}

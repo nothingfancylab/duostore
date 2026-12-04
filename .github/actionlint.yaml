@@ -1,0 +1,4 @@
+# Runner labels actionlint does not know yet (GitHub-hosted image, see the comment in ci.yml).
+self-hosted-runner:
+  labels:
+    - xcode-27

@@ -1,0 +1,20 @@
+name: New source request
+description: Ask for support for another store or data source
+labels: [source]
+body:
+  - type: input
+    id: source
+    attributes:
+      label: Source name
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Link to its API documentation
+  - type: textarea
+    id: data
+    attributes:
+      label: Which metrics or reviews do you need?
+    validations:
+      required: true

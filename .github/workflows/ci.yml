@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # `xcode-27` is the newest macOS runner image (macOS 27, Xcode 27 GA), per actions/runner-images.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (v4)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Install tools
+        run: brew install xcodegen swiftformat swiftlint gitleaks
+
+      - name: Scan for secrets
+        run: gitleaks detect --no-banner --redact
+
+      - name: Guard (tracked files)
+        run: Scripts/guard.sh --tree
+
+      - name: Guard (this change)
+        run: >
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          Scripts/guard.sh --range "${{ github.event.pull_request.base.sha }}..${{ github.sha }}";
+          else Scripts/guard.sh --range "HEAD"; fi
+
+      - name: Guard tests
+        run: bash Scripts/tests/guard-test.sh && bash Scripts/tests/claude-hook-test.sh
+
+      - name: Lint
+        run: swiftformat --lint . && swiftlint --strict
+
+      - name: Check package has no UI imports
+        run: Scripts/check-no-ui-imports.sh
+
+      - name: Package tests
+        run: swift test --package-path Packages/DuostoreKit
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build app (ad-hoc signed)
+        run: >
+          xcodebuild -project Duostore.xcodeproj -scheme Duostore -configuration Debug
+          -destination 'platform=macOS' CODE_SIGN_IDENTITY=- build
+
+      # The App Store configuration compiles the code behind #if !DEBUG and the APPSTORE condition.
+      - name: Build App Store release configuration (ad-hoc signed)
+        run: >
+          xcodebuild -project Duostore.xcodeproj -scheme Duostore -configuration ReleaseAppStore
+          -destination 'platform=macOS' CODE_SIGN_IDENTITY=- build
+
+      - name: UI tests (ad-hoc signed)
+        run: >
+          xcodebuild -project Duostore.xcodeproj -scheme Duostore -configuration Debug
+          -destination 'platform=macOS' CODE_SIGN_IDENTITY=-
+          -resultBundlePath .build/ui-tests.xcresult test
+
+      # For review only: the runner's 1024 x 768 display is smaller than the app's minimum window,
+      # so these images are cut off and are not the README's. Missing images do not fail the job.
+      - name: Export screenshots
+        if: always()
+        continue-on-error: true
+        run: Scripts/export-screenshots.sh .build/ui-tests.xcresult .build/screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 (v4)
+        with:
+          name: ui-screenshots
+          path: .build/screenshots
+          retention-days: 7
+          if-no-files-found: warn

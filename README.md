@@ -1,4 +1,8 @@
-# Duostore
+<p align="center">
+  <img src="App/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="Duostore app icon">
+</p>
+
+<h1 align="center">Duostore</h1>
 
 Duostore is a native macOS app that gives you one local dashboard for your App Store and Google Play metrics and reviews, with a local MCP server so your own tools can read the same data.
 

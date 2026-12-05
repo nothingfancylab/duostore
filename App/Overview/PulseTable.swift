@@ -271,7 +271,7 @@ extension PulseTable {
     /// The stores the app is on within `filter`, once each, in `Store.allCases` order.
     static func stores(of app: AppSummary, filter: StoreFilter) -> [Store] {
         Store.allCases.filter { store in
-            filter.includes(store) && app.listings.contains { $0.store == store }
+            filter.includes(store) && app.stores.contains(store)
         }
     }
 
@@ -279,7 +279,9 @@ extension PulseTable {
     static func status(of app: AppSummary, filter: StoreFilter) -> Status {
         let listings = app.listings.filter { filter.includes($0.store) }
         guard let worst = listings.max(by: { rank($0.status.level) < rank($1.status.level) }) else {
-            return Status(level: .inactive, text: "Not on this store")
+            // On a store whose version status is not read (Google Play), say only that.
+            let unread = app.unlistedStores.contains(where: filter.includes)
+            return Status(level: .inactive, text: unread ? "Status not read" : "Not on this store")
         }
         if worst.status == .live {
             return Status(level: .ok, text: "Live · \(worst.version)")

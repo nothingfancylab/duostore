@@ -41,7 +41,8 @@ extension SourceSync: SourcesRepository {
             detail = "First sync queued."
         } else {
             state = .synced
-            detail = "Last pull finished without errors."
+            detail = ["Last pull finished without errors.", connectorTypes[kind]?.syncNote].compactMap(\.self)
+                .joined(separator: " ")
         }
         return SourceStatus(kind: kind, state: state, account: connection.connector.account,
                             lastSync: connection.lastSync, detail: detail, apps: connection.apps)
@@ -65,7 +66,7 @@ extension SourceSync: ConnectionsRepository {
             connector = try makeConnector(type, secret: secret)
             try await connector.test()
         } catch {
-            throw SourceFailure(SourceSentence.sentence(for: error))
+            throw SourceFailure(SourceSentence.sentence(for: error, kind: kind))
         }
         do {
             try saveSecret(secret, kind)

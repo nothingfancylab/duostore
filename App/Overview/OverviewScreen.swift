@@ -77,7 +77,7 @@ struct OverviewScreen: View {
         case .firstSync:
             return "\(counted(apps.count, "app", "apps")) found · numbers are coming in"
         case .normal:
-            let shown = apps.filter { summary in summary.listings.contains { app.storeFilter.includes($0.store) } }
+            let shown = apps.filter { summary in summary.stores.contains(where: app.storeFilter.includes) }
             return "\(counted(shown.count, "app", "apps")) · \(app.storeFilter.topBarLabel) · \(app.range.longLabel)"
         }
     }

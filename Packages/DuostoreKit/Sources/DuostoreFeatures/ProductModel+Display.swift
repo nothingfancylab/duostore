@@ -158,7 +158,7 @@ public extension ProductModel {
 
     /// True when the app is listed on more than one store.
     nonisolated static func hasSeveralStores(_ app: AppSummary) -> Bool {
-        Set(app.listings.map(\.store)).count > 1
+        app.stores.count > 1
     }
 
     /// "31%", "7.5%": a percentage rounded to tenths, without a trailing ".0".

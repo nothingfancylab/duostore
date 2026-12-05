@@ -9,7 +9,8 @@ Only send a reply the owner asked for, with the text the owner approved.
 
 - docHash (string, required): from read_doc(topic: "reply_to_review").
 - reviewId (string, required): an id from list_reviews. Unknown ids are the error "Unknown review."
-- text (string, required): the reply. Empty text is refused. Google Play replies are limited to 350 characters.
+- text (string, required): the reply. Empty text is refused. Google Play replies are limited to 350 characters;
+  a longer one is refused before anything is sent.
 
 ## Returns
 

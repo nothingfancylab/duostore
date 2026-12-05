@@ -153,7 +153,7 @@ struct EmptyOverview: View {
     private static func gets(_ kind: SourceKind) -> String {
         switch kind {
         case .appStoreConnect: "Finds your iOS and Mac apps. Reviews, sales, version status."
-        case .googlePlay: "Finds your Android apps. Reviews, crash rates, installs, earnings."
+        case .googlePlay: "Reviews of the Android apps you name, and replies to them."
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Ad earnings, impressions, RPM."
         case .firebaseAnalytics: "Active users, retention, where users came from."

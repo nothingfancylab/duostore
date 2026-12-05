@@ -42,6 +42,23 @@ What this version does not give: subscribers, the funnel steps other than downlo
 
 To disconnect, open Sources and choose "Disconnect…" on the App Store Connect row. The key is removed from the Keychain and its data is cleared from Duostore; nothing changes in App Store Connect. While a source is connected, File › Show My Data returns from the sample data to your own.
 
+## Connect Google Play
+
+This version reads the reviews of your Google Play apps. The only thing it writes there is a reply to a review, and only when you send one. It uses a Google Cloud service account and the Google Play Android Developer API.
+
+1. In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).
+2. Enable the Google Play Android Developer API for that project.
+3. In Play Console › Users and permissions, invite the service account's email and give it "View app information" and, to reply from Duostore, "Reply to reviews" for your apps. A new invitation can take a while to apply.
+4. In Google Cloud, add a JSON key to the service account and download it.
+5. In Duostore, press `⌘N`, choose "Connect" next to Google Play, choose the JSON key file (or paste its text) and enter the package names of your apps, separated by commas or spaces (up to 20). Google has no call that lists a developer account's apps, so the names must be typed. The form lists these steps and links to the pages.
+6. Choose "Test and Connect". Duostore asks Google for an access token, reads one review of each app to check the key and the package names, saves the key and the names in this Mac's Keychain and starts the first sync. A package name Google does not know for this account is refused by name, and nothing is saved.
+
+What syncs: for each package name, the newest 500 reviews with your replies, with the star rating, the reviewer's name, the app version and the language of the reviewer's device when Google gives them. Google Play gives only reviews written or changed in the last week, so older reviews are not shown; the Sources row and the reviews' data source note say so. It syncs with App Store Connect: at launch, every 15 minutes and on `⌘R`, in memory only. Each app is shown under its package name.
+
+What this version does not give: version status, downloads, revenue, ratings, crash data and the review's country are not read from Google Play; numbers show "Not available from Google Play". An app that is on both stores appears twice, once per store: the two are not merged. A reply can be sent to a review that waits for one, up to 350 characters; it is posted publicly on Google Play. A reply that is already there is changed in Play Console.
+
+To disconnect, open Sources and choose "Disconnect…" on the Google Play row. The key and the package names are removed from the Keychain and the data is cleared from Duostore; nothing changes in Google Play. To stop all access, delete the key or the service account in Google Cloud.
+
 ## Use Duostore from an assistant
 
 Duostore runs an MCP server on this Mac, so an assistant such as Claude Code or Cursor can read your apps, numbers and reviews. It is off until you turn it on.

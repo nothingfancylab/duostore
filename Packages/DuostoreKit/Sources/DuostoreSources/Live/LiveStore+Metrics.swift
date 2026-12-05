@@ -14,10 +14,12 @@ private extension SourceKind {
 
 extension LiveStore: MetricsRepository {
     public func overview(_ query: MetricQuery) async throws -> OverviewSnapshot {
-        guard let source = syncedKinds.first else {
+        guard let first = syncedKinds.first else {
             return OverviewSnapshot(kpis: Self.notConnectedKPIs, attention: [], pulse: [], waitingReviews: [],
                                     firstSync: firstSync)
         }
+        // The source a missing number is "not available from": the first one the store filter shows.
+        let source = syncedKinds.first { $0.store.map(query.store.includes) ?? true } ?? first
         let apps = shownApps(query.store)
         let reviews = allReviews
         let tiles = [
@@ -36,9 +38,10 @@ extension LiveStore: MetricsRepository {
             attention: Self.releaseItems(apps) + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
                 let revenue = pulseRevenue(of: app.id, query)
+                let own = sourceKind(of: app.id) ?? source
                 return PulseRow(
-                    app: app, netRevenue: revenue?.value ?? .notAvailable(from: source),
-                    downloads: downloads(of: app.id, query).map { .value($0) } ?? .notAvailable(from: source),
+                    app: app, netRevenue: revenue?.value ?? .notAvailable(from: own),
+                    downloads: downloads(of: app.id, query).map { .value($0) } ?? .notAvailable(from: own),
                     rating: rating(of: app.id), toReply: reviews.needsReplyCount(query.store, app: app.id),
                     trend: revenue?.trend ?? []
                 )
@@ -116,6 +119,10 @@ extension LiveStore: MetricsRepository {
             .flatMap { snapshots[$0]?.apps ?? [] }
     }
 
+    private func sourceKind(of app: AppID) -> SourceKind? {
+        syncedKinds.first { snapshots[$0]?.apps.contains { $0.id == app } == true }
+    }
+
     private var firstSync: FirstSyncProgress? {
         let rows = SourceKind.allCases.compactMap { kind -> FirstSyncRow? in
             guard let fraction = firstSyncFractions[kind] else { return nil }
@@ -186,17 +193,23 @@ extension LiveStore: MetricsRepository {
         let name = kind.displayName
         let row = ProvenanceRow.init(label:text:)
         let absent = notAvailable(from: kind)
+        let isPlay = kind == .googlePlay
+        let versions = isPlay ? "Not available from \(name)" : "\(name) version and release status"
+        let note = isPlay
+            ? "Reviews written or changed in the last week, up to \(GooglePlayConnector.reviewsPerApp) per app: "
+            + "Google Play gives no older ones."
+            : "The newest \(ASCConnector.reviewsPerApp) reviews of each app."
         return [
             "funnel": absent,
             "health": Provenance(rows: [
-                row("Versions", "\(name) version and release status"),
+                row("Versions", versions),
                 row("Rating, adoption, crashes", "Not available from \(name)")
             ]),
             "traffic": absent,
             "countries": absent,
             "productReviews": Provenance(rows: [
                 row("Source", "\(name) customer reviews"),
-                row("Note", "The newest \(ASCConnector.reviewsPerApp) reviews of each app.")
+                row("Note", note)
             ])
         ]
     }

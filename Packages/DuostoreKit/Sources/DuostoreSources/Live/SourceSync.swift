@@ -56,7 +56,7 @@ public actor SourceSync {
         secrets: any SecretStore,
         transport: any HTTPTransport,
         now: @escaping @Sendable () -> Date,
-        connectors: [any SourceConnector.Type] = [ASCConnector.self],
+        connectors: [any SourceConnector.Type] = [ASCConnector.self, GooglePlayConnector.self],
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         exchangeRates: ExchangeRates? = nil,
         displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),
@@ -268,7 +268,7 @@ public actor SourceSync {
             return nil
         case let .failure(error):
             guard !Task.isCancelled, !(error is CancellationError) else { return nil }
-            let failure = Self.failure(for: error)
+            let failure = Self.failure(for: error, kind)
             connections[kind]?.failure = failure
             connections[kind]?.retryNotBefore = Self.retryAfter(error).map { now().addingTimeInterval($0) }
             log.error("\(kind.rawValue, privacy: .public): \(Self.caseName(error), privacy: .public)")
@@ -276,12 +276,12 @@ public actor SourceSync {
         }
     }
 
-    private static func failure(for error: any Error) -> Failure {
+    private static func failure(for error: any Error, _ kind: SourceKind) -> Failure {
         let needsAction = switch error as? SourceError {
         case .unauthorized, .forbidden, .invalidKey: true
         default: false
         }
-        return Failure(sentence: SourceSentence.sentence(for: error), needsAction: needsAction)
+        return Failure(sentence: SourceSentence.sentence(for: error, kind: kind), needsAction: needsAction)
     }
 
     private static func retryAfter(_ error: any Error) -> TimeInterval? {

@@ -42,6 +42,9 @@ extension SourceSync {
             throw ReplyError.unknownReview
         }
         guard found.review.state == .needsReply else { throw SourceFailure(Self.alreadyReplied) }
+        if found.review.store == .googlePlay, trimmed.count > Store.googlePlayReplyLimit {
+            throw ReplyError.tooLong(limit: Store.googlePlayReplyLimit)
+        }
         guard sendingReplies.insert(id).inserted else { throw SourceFailure(Self.replyInProgress) }
         defer { sendingReplies.remove(id) }
         do {
@@ -66,6 +69,11 @@ extension SourceSync {
     static func replyFailure(_ error: any Error, _ kind: SourceKind) -> any Error {
         guard let source = error as? SourceError else { return error }
         switch source {
+        case .forbidden where kind == .googlePlay:
+            return SourceFailure(
+                "This service account is not allowed to reply to reviews. Give it the Reply to reviews permission "
+                    + "in Play Console › Users and permissions."
+            )
         case .forbidden:
             return SourceFailure(
                 "This key is not allowed to reply to reviews. Create a key with a role that can, then connect it again."
@@ -78,7 +86,7 @@ extension SourceSync {
             // The request may have arrived: never reported as plainly failed.
             return SourceFailure(replyUnconfirmed)
         default:
-            return SourceFailure(source.sentence)
+            return SourceFailure(source.sentence(for: kind))
         }
     }
 }

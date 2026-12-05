@@ -333,7 +333,7 @@ private extension ReviewsModel {
         languages = Self.uniqueLanguages(facets.languages)
         appCounts = allApps
             .filter { summary in
-                summary.listings.contains { store.includes($0.store) } || facets.byApp[summary.id] != nil
+                summary.stores.contains(where: store.includes) || facets.byApp[summary.id] != nil
             }
             .map { AppCount(app: $0, count: facets.byApp[$0.id] ?? 0) }
     }

@@ -230,7 +230,7 @@ public final class SourcesModel {
     public static func whatItGives(_ kind: SourceKind) -> String {
         switch kind {
         case .appStoreConnect: "Reviews and replies, sales, version status"
-        case .googlePlay: "Reviews and replies, vitals, monthly reports"
+        case .googlePlay: "Reviews and replies"
         case .revenueCat: "Subscriptions, trials, MRR"
         case .adMob: "Ad earnings, impressions, RPM"
         case .appleSearchAds: "Ad spend and installs"
@@ -244,7 +244,7 @@ public final class SourcesModel {
     public static func setupSummary(_ kind: SourceKind) -> String {
         switch kind {
         case .appStoreConnect: "Finds your iOS and Mac apps. Reviews, sales, version status."
-        case .googlePlay: "Finds your Android apps. Reviews, crash rates, installs, earnings."
+        case .googlePlay: "Reviews of the Android apps you name, and replies to them."
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Ad earnings, impressions, RPM."
         case .firebaseAnalytics: "Active users, retention, where users came from."

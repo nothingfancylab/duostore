@@ -179,7 +179,7 @@ public struct ASCClient: Sendable {
     private static let maxRetryAfter: TimeInterval = 24 * 60 * 60
 
     /// `Retry-After` as whole seconds. A date, a negative number or an absurd wait gives nil.
-    private static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
+    static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
         guard let text = response.value(forHTTPHeaderField: "Retry-After"),
               let seconds = Int(text.trimmingCharacters(in: .whitespaces)),
               seconds >= 0, TimeInterval(seconds) <= maxRetryAfter

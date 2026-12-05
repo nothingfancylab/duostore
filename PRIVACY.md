@@ -12,13 +12,21 @@ When you connect App Store Connect:
 - The key (Issuer ID, Key ID, the private key and the vendor number) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
 - The key file you choose is read once through the system file dialog; the app has no other access to your files.
 
+When you connect Google Play:
+
+- Duostore reads the reviews, with your replies, of the apps whose package names you enter. Google gives only the reviews written or changed in the last week. The only thing it writes there is a reply to a review, when you send one or an assistant you allowed does.
+- To get an access token, Duostore sends a short assertion signed with your service account's key to Google's token endpoint (`oauth2.googleapis.com`, or the googleapis.com address in your key file). It carries the service account's email, the scope `https://www.googleapis.com/auth/androidpublisher` and the time; the key itself never leaves this Mac. The token is kept in memory only, for at most an hour.
+- Requests about your apps go from this Mac to the Google Play Developer API (`androidpublisher.googleapis.com`) only, with that token. They carry the package names you entered and, for a reply, the review's id and your text.
+- What is read is kept in memory only, as for App Store Connect.
+- The key file's email, private key and token address, and the package names, are stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes them. The key file you choose is read once through the system file dialog.
+
 The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created, and keeps its settings (a fingerprint of each token, the tool switches and the port) in the app's own folder. Its activity list is kept in memory and is gone when the app quits.
 
 From the first release:
 
 - There is no Duostore backend.
 - There is no telemetry and no analytics.
-- The app talks only to the services you connect, the European Central Bank's public exchange rates while a store is connected, Apple's public app lookup while App Store Connect is connected, and, in the GitHub build once it exists, the update feed. The services the first release can read are the ones the Sources screen lists: App Store Connect, Google Play, RevenueCat, AdMob and Firebase Analytics.
+- The app talks only to the services you connect, the European Central Bank's public exchange rates while a store is connected, Apple's public app lookup while App Store Connect is connected, Google's token endpoint while Google Play is connected, and, in the GitHub build once it exists, the update feed. The services the first release can read are the ones the Sources screen lists: App Store Connect, Google Play, RevenueCat, AdMob and Firebase Analytics.
 - Your data stays on your Mac.
 
 You can verify this by reading the code: it is all in this repository, and the app's sandbox entitlements (`App/Duostore.entitlements`) allow outgoing network connections, reading a file you choose, and incoming connections for the MCP server, which listens on this Mac only.

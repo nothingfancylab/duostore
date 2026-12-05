@@ -1,9 +1,11 @@
 import DuostoreCore
 import Foundation
 
-/// One source the app can connect. App Store Connect implements it; Google Play comes next.
+/// One source the app can connect: App Store Connect and Google Play implement it.
 public protocol SourceConnector: Sendable {
     static var descriptor: SourceDescriptor { get }
+    /// A limit of what the source gives, added to its Sources row after a good sync. Nil when there is none.
+    static var syncNote: String? { get }
     /// Validates the form values without a request; returns what the Keychain item holds.
     /// Throws `SourceError.invalidKey`, or a `SourceFailure` with the sentence for another bad value.
     static func secret(from fields: [String: String]) throws -> Data
@@ -21,6 +23,10 @@ public protocol SourceConnector: Sendable {
 }
 
 public extension SourceConnector {
+    static var syncNote: String? {
+        nil
+    }
+
     func reply(_: String, toReview _: String) async throws {
         throw ReplyError.readOnly
     }

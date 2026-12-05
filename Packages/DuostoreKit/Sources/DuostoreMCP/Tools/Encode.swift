@@ -65,21 +65,12 @@ enum Encode {
         .array(values.map { ["day": date($0.day), "value": number($0.value)] })
     }
 
-    /// Each store once, in listing order.
-    static func stores(of app: AppSummary) -> [Store] {
-        var seen: [Store] = []
-        for listing in app.listings where !seen.contains(listing.store) {
-            seen.append(listing.store)
-        }
-        return seen
-    }
-
     static func app(_ app: AppSummary) -> JSONValue {
         let status = app.worstStatus
         return [
             "id": .string(app.id.rawValue),
             "name": .string(app.name),
-            "stores": .array(stores(of: app).map { .string($0.rawValue) }),
+            "stores": .array(app.stores.map { .string($0.rawValue) }),
             "listings": .array(app.listings.map { listing in
                 [
                     "store": .string(listing.store.rawValue),

@@ -19,5 +19,6 @@ All notable changes to this project are documented here. The format is based on 
 - App Store downloads from the daily sales reports: the connect form asks for your vendor number and shows first-time downloads on the overview, per app and in each app's funnel, also over MCP.
 - App Store net revenue from the same sales reports, on the overview, per app and per country, also over MCP. Amounts are shown in one currency you choose in Settings (`⌘,`), converted with the European Central Bank's latest public reference rates.
 - App Store average rating from Apple's public lookup, weighted by rating count over the storefronts where your apps sell most and your Mac's region: on the overview, per app and in each app's release health, also over MCP. `get_overview` also returns the display currency and the day of the exchange rates in use.
+- Connect Google Play with a service-account key and the package names of your apps: their reviews from the last week, with your replies, next to the App Store ones, also over MCP. Reply to Google Play reviews that wait for one, up to 350 characters. Google Play apps show no version status, and numbers say "Not available from Google Play".
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.

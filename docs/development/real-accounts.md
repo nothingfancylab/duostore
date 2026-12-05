@@ -104,6 +104,20 @@ DUOSTORE_LIVE=1 swift test --package-path Packages/DuostoreKit --filter ASCLiveT
 
 macOS may ask for permission to read each item, and again after a rebuild, because the test binary is not signed. Remove the items with `security delete-generic-password -s com.nothingfancylab.duostore.live-test -a <account>` when done. Keep these commands out of a shell history that is shared or backed up.
 
+## The Google Play live test
+
+`GooglePlayLiveTests` reads a real Google Play account once: a token, one review of each package name, then the reviews of the last week. It follows the App Store Connect live test: skipped unless `DUOSTORE_LIVE=1`, it writes no file and prints only counts (no name, id or review text).
+
+It reads two generic-password items from the same Keychain service, with the accounts `googlePlayKey` (the text of the service account's JSON key file) and `googlePlayPackages` (the package names, separated by spaces). The owner adds them in their own terminal, never through an assistant:
+
+```sh
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a googlePlayKey -w "$(cat <path to the JSON key file>)"
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a googlePlayPackages -w '<package names>'
+DUOSTORE_LIVE=1 swift test --package-path Packages/DuostoreKit --filter GooglePlayLiveTests
+```
+
+The same rules apply: remove the items when done, and the first live run is the owner's.
+
 The app itself uses a different service (`com.nothingfancylab.duostore.sources`), filled only by its connect form. An unsigned Debug build falls back to the file-based keychain, so a rebuilt app may ask again for access to its own item.
 
 **The first live run is the owner's.** An assistant never enters, reads or prints the key, and does not run the live test. What the owner reports back from a live run (a count, an unmapped state, a sentence shown in the app) can be used; real app names, ids and review text stay in that conversation and never reach code, fixtures, commit messages or pull requests.

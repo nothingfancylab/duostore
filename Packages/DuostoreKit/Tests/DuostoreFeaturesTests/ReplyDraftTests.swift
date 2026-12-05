@@ -98,7 +98,9 @@ struct ReplyDraftTests {
         #expect(!draft.canSend)
         #expect(draft.isOverLimit)
         #expect(draft.counter == "351 / 350")
-        #expect(draft.note == "Google Play rejects replies longer than about 350 characters.")
+        #expect(draft.note == "Google Play rejects replies longer than about 350 characters. "
+            + "Posted publicly on Google Play in your name; change it later in Play Console.")
+        #expect(!draft.note.contains("App Store"))
     }
 
     @Test func blankTextCannotBeSent() async throws {

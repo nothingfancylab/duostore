@@ -35,6 +35,24 @@ struct ModelTests {
 
     @Test func noListings() {
         #expect(app([]).worstStatus == StatusSentence(level: .inactive, sentence: "not on any store yet"))
+        #expect(app([]).stores.isEmpty)
+    }
+
+    @Test func aStoreWithoutAListingIsAStoreButNoStatus() {
+        var play = app([])
+        play.unlistedStores = [.googlePlay]
+        #expect(play.stores == [.googlePlay])
+        #expect(play.worstStatus == StatusSentence(
+            level: .inactive,
+            sentence: "on Google Play, release status not read"
+        ))
+        let both = AppSummary(
+            id: AppID(rawValue: "b"), name: "Sample", tint: .lime,
+            listings: [StoreListing(store: .appStore, version: "1.0", status: .live)], isPinned: false,
+            unlistedStores: [.googlePlay, .appStore]
+        )
+        #expect(both.stores == [.appStore, .googlePlay])
+        #expect(both.worstStatus.sentence == "live on App Store")
     }
 
     @Test func sourceKindFlags() {

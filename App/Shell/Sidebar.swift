@@ -340,7 +340,7 @@ extension AppModel {
         guard case let .loaded(apps) = apps else { return " " }
         guard filtersEnabled || !apps.isEmpty else { return "No sources connected" }
         let count = apps.count == 1 ? "1 app" : "\(apps.count) apps"
-        let present = Set(apps.flatMap { $0.listings.map(\.store) })
+        let present = Set(apps.flatMap(\.stores))
         let stores = Store.allCases.filter(present.contains).map(\.displayName)
         guard !stores.isEmpty else { return count }
         return "\(count) · \(stores.joined(separator: " and "))"

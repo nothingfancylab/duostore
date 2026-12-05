@@ -34,7 +34,7 @@ This version reads App Store Connect and changes nothing there.
 2. In Duostore, press `⌘N`, choose "Connect" next to App Store Connect, enter the two ids and choose the key file (or paste its text with the Paste button). The key's text is never shown.
 3. Choose "Test and Connect". Duostore makes one read to check the key, saves it in this Mac's Keychain and starts the first sync. A refused key is not saved.
 
-What syncs: your apps, the newest version and its status for each platform, and the newest 500 reviews of each app with your replies. It syncs at launch, every 15 minutes while the app is open, and on `⌘R`. The data is kept in memory only, so it is read again at each launch.
+What syncs: your apps, the live version and any newer one in preparation or review for each platform, and the newest 500 reviews of each app with your replies. It syncs at launch, every 15 minutes while the app is open, and on `⌘R`. The data is kept in memory only, so it is read again at each launch.
 
 What this version does not give: revenue, subscribers, downloads, ratings, the conversion funnel, traffic and countries show "Not available from App Store Connect", and a review has no app version or language. Replying is read-only: answer in App Store Connect and the reply appears at the next sync.
 

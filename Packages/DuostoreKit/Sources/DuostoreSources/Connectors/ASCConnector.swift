@@ -73,9 +73,10 @@ public struct ASCConnector: SourceConnector {
 
     // MARK: - Mapping
 
-    /// One listing per platform, in order of first appearance: its newest version whose state maps to a
-    /// status (so an unknown state never hides the app). `previous` is the next-older version string on
-    /// the first listing's platform.
+    /// Per platform, in order of first appearance: the live version, then the newest version with a
+    /// status when it is newer than the live one (a draft, one in review, a rejected one). So a version
+    /// in preparation never hides the one on the store, and an unknown state never hides the app.
+    /// `previous` is the next-older version string after the first listing, on its platform.
     static func listings(_ versions: [ASCVersion]) -> (listings: [StoreListing], previous: String?) {
         var order: [String] = []
         var byPlatform: [String: [ASCVersion]] = [:]
@@ -89,13 +90,22 @@ public struct ASCConnector: SourceConnector {
         var previous: String?
         for platform in order {
             let newestFirst = (byPlatform[platform] ?? []).sorted { $0.createdDate > $1.createdDate }
-            guard let index = newestFirst.firstIndex(where: { ASCMapping.releaseStatus(forState: $0.state) != nil }),
-                  let status = ASCMapping.releaseStatus(forState: newestFirst[index].state)
-            else { continue }
-            if listings.isEmpty, newestFirst.indices.contains(index + 1) {
-                previous = newestFirst[index + 1].versionString
+            let statuses = newestFirst.map { ASCMapping.releaseStatus(forState: $0.state) }
+            guard let newest = statuses.firstIndex(where: { $0 != nil }) else { continue }
+            let live = statuses.firstIndex(of: .live)
+            // The live version first; the newer one after it.
+            let shown = live.map { $0 == newest ? [$0] : [$0, newest] } ?? [newest]
+            if listings.isEmpty, newestFirst.indices.contains(shown[0] + 1) {
+                previous = newestFirst[shown[0] + 1].versionString
             }
-            listings.append(StoreListing(store: .appStore, version: newestFirst[index].versionString, status: status))
+            for index in shown {
+                guard let status = statuses[index] else { continue }
+                listings.append(StoreListing(
+                    store: .appStore,
+                    version: newestFirst[index].versionString,
+                    status: status
+                ))
+            }
         }
         return (listings, previous)
     }

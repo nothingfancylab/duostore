@@ -136,12 +136,13 @@ struct ASCConnectorTests {
         #expect(snapshot.apps.map(\.tint) == [.lime, .cyan])
         #expect(snapshot.apps.map(\.isPinned) == [true, true])
         #expect(snapshot.apps[0].listings == [
+            StoreListing(store: .appStore, version: "2.0", status: .live),
             StoreListing(store: .appStore, version: "2.1", status: .inReview),
             StoreListing(store: .appStore, version: "1.4", status: .live)
         ])
         #expect(snapshot.apps[1].listings.isEmpty)
         #expect(snapshot.apps[1].worstStatus.sentence == "not on any store yet")
-        #expect(snapshot.previousVersions == [AppID(rawValue: first.id): "2.0"])
+        #expect(snapshot.previousVersions == [AppID(rawValue: first.id): "1.9"])
         #expect(log.values == [0.5, 1])
         #expect(transport.unscriptedRequests.isEmpty)
         #expect(transport.requests.compactMap(\.url?.path) == [
@@ -171,6 +172,33 @@ struct ASCConnectorTests {
         ))
         // A response that is not published yet still counts as replied.
         #expect(snapshot.reviews[2].state == .replied)
+    }
+
+    @Test func aVersionInPreparationDoesNotHideTheLiveOne() {
+        func version(_ name: String, _ state: String, _ seconds: TimeInterval) -> ASCVersion {
+            ASCVersion(id: name, versionString: name, platform: "IOS", state: state,
+                       createdDate: Date(timeIntervalSince1970: seconds))
+        }
+        let draft = ASCConnector.listings([
+            version("1.1", "PREPARE_FOR_SUBMISSION", 300), version("1.0", "READY_FOR_DISTRIBUTION", 200),
+            version("0.9", "REPLACED_WITH_NEW_VERSION", 100)
+        ])
+        #expect(draft.listings == [
+            StoreListing(store: .appStore, version: "1.0", status: .live),
+            StoreListing(store: .appStore, version: "1.1", status: .draft)
+        ])
+        // The previous version is the one before the live one, not the live one itself.
+        #expect(draft.previous == "0.9")
+        let rejected = ASCConnector.listings([
+            version("1.4", "REJECTED", 300), version("1.3", "READY_FOR_DISTRIBUTION", 200)
+        ])
+        #expect(rejected.listings.map(\.status) == [.live, .rejected])
+        #expect(rejected.previous == nil)
+        // An older version that is not live adds nothing next to the live one.
+        let liveNewest = ASCConnector.listings([
+            version("2.0", "READY_FOR_DISTRIBUTION", 300), version("1.9", "DEVELOPER_REJECTED", 200)
+        ])
+        #expect(liveNewest.listings == [StoreListing(store: .appStore, version: "2.0", status: .live)])
     }
 
     @Test func anUnknownStateOnTheNewestVersionFallsBackToTheNextMappedOne() {

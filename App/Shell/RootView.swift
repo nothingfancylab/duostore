@@ -8,15 +8,22 @@ struct RootView: View {
     static let minimumSize = CGSize(width: 1100, height: 720)
 
     let scenarios: ScenarioController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var model = scenarios.model
+        // Read here, so the sheet follows every change of the request or of the sheets that hold it back.
+        let signIn = model.visibleSignInRequest
         HStack(spacing: 0) {
             Sidebar(model: model)
             VStack(spacing: 0) {
                 TopBar(model: model)
                 RouteHost(model: model, scenarios: scenarios)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Here rather than on the MCP screen, so nothing behind it can take it down.
+                    .sheet(item: Binding(get: { signIn }, set: { _ in })) { request in
+                        SignInSheet(request: request, model: model)
+                    }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -42,7 +49,11 @@ struct RootView: View {
                 MainWindowAccessibility.describe(window)
             }
         })
-        .onAppear { SingleKeyGuard.install(model: model) }
+        .onAppear {
+            SingleKeyGuard.install(model: model)
+            // Kept for a sign-in request that arrives after this window was closed.
+            SignInPresenter.remember(openWindow)
+        }
         .sheet(isPresented: $model.isConnectSheetPresented) {
             ConnectSheet(scenarios: scenarios)
         }

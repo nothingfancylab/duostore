@@ -79,12 +79,17 @@ public protocol MCPRepository: Sendable {
     func revokeClient(_ id: String) async throws
     /// One plain sentence about saved settings that could not be used, or nil.
     func notice() async -> String?
+    /// Answers a sign-in request the app showed. An unknown or already answered id is ignored.
+    /// Only the app calls this; no request to the server can.
+    func decideSignIn(_ id: String, allow: Bool) async
 }
 
 public extension MCPRepository {
     func notice() async -> String? {
         nil
     }
+
+    func decideSignIn(_: String, allow _: Bool) async {}
 }
 
 public enum MCPError: Error, Equatable, Sendable {

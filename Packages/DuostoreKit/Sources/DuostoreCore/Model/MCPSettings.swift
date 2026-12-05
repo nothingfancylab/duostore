@@ -19,14 +19,40 @@ public struct MCPTool: Identifiable, Hashable, Sendable {
 }
 
 public struct MCPClient: Identifiable, Hashable, Sendable {
+    /// How a client gets in.
+    public enum Access: Hashable, Sendable {
+        /// A token the person created on the MCP screen and copied into the client.
+        case token
+        /// The client signed in by itself, after the person allowed it in the app.
+        case signIn
+    }
+
     public let id: String
     public let name: String
     public let lastUsed: Date?
+    public let access: Access
 
-    public init(id: String, name: String, lastUsed: Date?) {
+    public init(id: String, name: String, lastUsed: Date?, access: Access = .token) {
         self.id = id
         self.name = name
         self.lastUsed = lastUsed
+        self.access = access
+    }
+}
+
+/// A client asking to sign in, waiting for the person to allow it in the app.
+public struct MCPSignInRequest: Identifiable, Hashable, Sendable {
+    /// Unguessable; only the app uses it to answer.
+    public let id: String
+    /// What the client calls itself, cleaned; never verified.
+    public let clientName: String
+    /// The host the browser returns to, such as "localhost".
+    public let redirectHost: String
+
+    public init(id: String, clientName: String, redirectHost: String) {
+        self.id = id
+        self.clientName = clientName
+        self.redirectHost = redirectHost
     }
 }
 

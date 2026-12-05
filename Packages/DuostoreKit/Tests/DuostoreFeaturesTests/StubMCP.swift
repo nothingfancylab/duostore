@@ -34,6 +34,13 @@ final class StubMCP: MCPRepository {
 
     func revokeClient(_: String) async throws {}
 
+    /// Every sign-in answer, in order.
+    let decisions = Mutex<[String]>([])
+
+    func decideSignIn(_ id: String, allow: Bool) async {
+        decisions.withLock { $0.append("\(id):\(allow)") }
+    }
+
     func isServerOn() async throws -> Bool {
         state.withLock { $0.on }
     }

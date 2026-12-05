@@ -68,4 +68,29 @@ enum RequestAdapter {
     static func plain(_ code: Int, _ headers: HTTPFields = .init()) -> Response {
         Response(status: .init(code: code), headers: headers)
     }
+
+    /// A JSON body. `noStore` adds the headers a token response must carry.
+    static func json(_ code: Int, _ value: JSONValue, noStore: Bool = false) -> Response {
+        var headers: HTTPFields = [.contentType: "application/json"]
+        if noStore {
+            headers[.cacheControl] = "no-store"
+        }
+        return Response(
+            status: .init(code: code), headers: headers,
+            body: .init(byteBuffer: ByteBuffer(string: value.encodedString()))
+        )
+    }
+
+    /// The fields of a query or an `application/x-www-form-urlencoded` body (`+` is a space). Nil when a
+    /// name repeats or a part does not decode, since OAuth parameters may appear once only.
+    static func formFields(_ text: String) -> [String: String]? {
+        var fields: [String: String] = [:]
+        for part in text.split(separator: "&", omittingEmptySubsequences: true) {
+            let pair = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let decode = { (raw: Substring) in raw.replacingOccurrences(of: "+", with: " ").removingPercentEncoding }
+            guard let name = decode(pair[0]), let value = decode(pair.count > 1 ? pair[1] : ""),
+                  fields.updateValue(value, forKey: name) == nil else { return nil }
+        }
+        return fields
+    }
 }

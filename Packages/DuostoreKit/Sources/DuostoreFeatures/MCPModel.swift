@@ -278,6 +278,12 @@ public final class MCPModel {
         }
     }
 
+    /// The command that adds this server to Claude Code by its address alone: the client then signs in
+    /// by itself, after the person allows it in the app.
+    public var addByAddressLine: String {
+        "claude mcp add --transport http duostore \(address)"
+    }
+
     // MARK: Text
 
     /// "08:12" for a time on the same day as `now`, otherwise "Nov 26".

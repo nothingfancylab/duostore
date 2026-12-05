@@ -38,6 +38,8 @@ public struct MCPState: Codable, Equatable, Sendable {
     public var port: Int?
     public var toolSwitches: [String: Bool]
     public var clients: [StoredClient]
+    /// Clients that signed in by themselves after the person allowed them.
+    public var signIns: [StoredSignIn] = []
     /// Clients dropped while decoding; the file store reads it once at load and resets it.
     var droppedClientCount = 0
 
@@ -64,14 +66,15 @@ public struct MCPState: Codable, Equatable, Sendable {
     public static let currentVersion = 2
 
     private enum CodingKeys: String, CodingKey {
-        case version, isServerOn, port, toolSwitches, clients
+        case version, isServerOn, port, toolSwitches, clients, signIns
     }
 
     /// Fails closed. A missing version reads as 1; a higher one throws `unsupportedVersion`. Missing
     /// fields take their defaults, unknown tool names are dropped, a tool added later takes its
     /// default and a port outside 1...65535 is ignored. Client names are cleaned (an empty one drops the
     /// client), a hash that is not 64 lowercase hex characters drops the client, and duplicate ids or
-    /// duplicate hashes make the file corrupt.
+    /// duplicate hashes make the file corrupt. Sign-ins follow the same rules (ids and hashes are unique
+    /// across both lists); a file without them, from an earlier version, has none.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
@@ -88,7 +91,9 @@ public struct MCPState: Codable, Equatable, Sendable {
         }
         toolSwitches = switches
         let decoded = try container.decodeIfPresent([StoredClient].self, forKey: .clients) ?? []
-        guard Set(decoded.map(\.id)).count == decoded.count else { throw MCPStateIssue.Failure.duplicate }
+        let decodedSignIns = try container.decodeIfPresent([StoredSignIn].self, forKey: .signIns) ?? []
+        let ids = decoded.map(\.id) + decodedSignIns.map(\.id)
+        guard Set(ids).count == ids.count else { throw MCPStateIssue.Failure.duplicate }
         var seenHashes: Set<String> = []
         var kept: [StoredClient] = []
         for var client in decoded {
@@ -98,7 +103,30 @@ public struct MCPState: Codable, Equatable, Sendable {
             kept.append(client)
         }
         clients = kept
-        droppedClientCount = decoded.count - kept.count
+        signIns = try Self.validated(decodedSignIns, seenHashes: &seenHashes)
+        droppedClientCount = decoded.count - kept.count + decodedSignIns.count - signIns.count
+    }
+
+    /// Drops a sign-in with an empty name, a bad hash, an access hash without an expiry or no loopback
+    /// redirect address; a hash seen before makes the file corrupt.
+    private static func validated(
+        _ decoded: [StoredSignIn], seenHashes: inout Set<String>
+    ) throws -> [StoredSignIn] {
+        var kept: [StoredSignIn] = []
+        for var signIn in decoded {
+            guard isHash(signIn.refreshHash), let name = ClientName.clean(signIn.name),
+                  signIn.accessHash.map(isHash) ?? true, (signIn.accessHash == nil) == (signIn.accessExpiry == nil)
+            else { continue }
+            let redirects = signIn.redirectURIs.filter { LoopbackRedirect($0) != nil }
+            guard !redirects.isEmpty else { continue }
+            for hash in [signIn.refreshHash] + (signIn.accessHash.map { [$0] } ?? []) {
+                guard seenHashes.insert(hash).inserted else { throw MCPStateIssue.Failure.duplicate }
+            }
+            signIn.name = name
+            signIn.redirectURIs = redirects
+            kept.append(signIn)
+        }
+        return kept
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -108,16 +136,18 @@ public struct MCPState: Codable, Equatable, Sendable {
         try container.encodeIfPresent(port, forKey: .port)
         try container.encode(toolSwitches, forKey: .toolSwitches)
         try container.encode(clients, forKey: .clients)
+        try container.encode(signIns, forKey: .signIns)
     }
 
-    private static func isHash(_ text: String) -> Bool {
+    static func isHash(_ text: String) -> Bool {
         text.utf8.count == 64 && text.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }
     }
 }
 
 extension MCPState: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public var description: String {
-        "MCPState(isServerOn: \(isServerOn), port: \(port.map(String.init) ?? "nil"), clients: \(clients.count))"
+        "MCPState(isServerOn: \(isServerOn), port: \(port.map(String.init) ?? "nil"), clients: \(clients.count), "
+            + "signIns: \(signIns.count))"
     }
 
     public var debugDescription: String {
@@ -126,7 +156,8 @@ extension MCPState: CustomStringConvertible, CustomDebugStringConvertible, Custo
 
     public var customMirror: Mirror {
         Mirror(self, children: [
-            "isServerOn": isServerOn, "port": port as Any, "toolSwitches": toolSwitches, "clientCount": clients.count
+            "isServerOn": isServerOn, "port": port as Any, "toolSwitches": toolSwitches, "clientCount": clients.count,
+            "signInCount": signIns.count
         ], displayStyle: .struct)
     }
 }

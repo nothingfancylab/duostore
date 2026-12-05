@@ -39,6 +39,15 @@ struct DuostoreApp: App {
                 await owner.startIfSaved()
                 await model.reload()
             }
+            Task {
+                // A client asks to sign in: the app comes forward and the MCP screen asks the person.
+                for await request in owner.signInRequests {
+                    model.presentSignIn(request)
+                    if request != nil {
+                        SignInPresenter.bringForward()
+                    }
+                }
+            }
         }
         if let sync {
             Task {

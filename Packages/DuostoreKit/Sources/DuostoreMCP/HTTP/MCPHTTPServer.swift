@@ -12,7 +12,8 @@ public enum MCPHTTPServerError: Error, Equatable {
     case noFreePort
 }
 
-/// Serves the tool router over HTTP on `127.0.0.1` at `POST /mcp`.
+/// Serves the tool router over HTTP on `127.0.0.1` at `POST /mcp`, and the endpoints a client signs in
+/// with (`MCPHTTPServer+OAuth.swift`).
 public actor MCPHTTPServer: MCPServerControl {
     private struct Running {
         let port: Int
@@ -21,7 +22,10 @@ public actor MCPHTTPServer: MCPServerControl {
 
     /// Replaced when the app's data changes; each request reads the current one.
     private let router: Mutex<ToolRouter>
-    private let tokens: TokenStore
+    let tokens: TokenStore
+    let broker: SignInBroker
+    /// How long one `/authorize/wait` request is held before the browser is asked to wait again.
+    let holdDuration: Duration
     private let portRange: ClosedRange<Int>
     private let serverName: String
     private let version: String
@@ -31,30 +35,36 @@ public actor MCPHTTPServer: MCPServerControl {
     private var preferredPort: Int?
     private var starting: Task<Int, any Error>?
 
+    /// `broker` holds sign-ins; without one the server makes its own on the system clock.
     public init(
         router: ToolRouter,
         tokens: TokenStore,
+        broker: SignInBroker? = nil,
         portRange: ClosedRange<Int> = 8765 ... 8775,
         serverName: String = "duostore",
         version: String
     ) {
         self.init(
-            router: router, tokens: tokens, portRange: portRange, serverName: serverName, version: version,
-            requestDeadline: .seconds(30)
+            router: router, tokens: tokens, broker: broker, portRange: portRange, serverName: serverName,
+            version: version, requestDeadline: .seconds(30)
         )
     }
 
     init(
         router: ToolRouter,
         tokens: TokenStore,
+        broker: SignInBroker? = nil,
         portRange: ClosedRange<Int>,
         serverName: String,
         version: String,
-        requestDeadline: Duration
+        requestDeadline: Duration,
+        holdDuration: Duration = .seconds(25)
     ) {
         self.requestDeadline = requestDeadline
+        self.holdDuration = holdDuration
         self.router = Mutex(router)
         self.tokens = tokens
+        self.broker = broker ?? SignInBroker(tokens: tokens, now: { Date() })
         self.portRange = portRange
         self.serverName = serverName
         self.version = version
@@ -89,10 +99,12 @@ public actor MCPHTTPServer: MCPServerControl {
         return try await attempt.value
     }
 
-    /// Stops listening and gives requests in flight up to two seconds to finish.
+    /// Stops listening and gives requests in flight up to two seconds to finish. A sign-in waiting for the
+    /// person is denied.
     public func stop() async {
         guard let current = running else { return }
         running = nil
+        await broker.cancelPending()
         current.task.cancel()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await current.task.value }
@@ -168,19 +180,21 @@ public actor MCPHTTPServer: MCPServerControl {
     // MARK: Request handling
 
     private nonisolated func handle(_ request: Request, port: Int) async -> Response {
-        guard request.uri.path == "/mcp" else { return RequestAdapter.plain(404) }
+        guard request.uri.path == "/mcp" else { return await handleSignIn(request, port: port) }
         guard request.method == .post else {
             return RequestAdapter.plain(405, [.allow: "POST"])
         }
         // Rejected before any work: no token lookup, no body.
-        guard let token = RequestAdapter.bearerToken(in: request.headers) else { return unauthorized() }
+        guard let token = RequestAdapter.bearerToken(in: request.headers) else {
+            return unauthorized(request, port: port)
+        }
         guard RequestAdapter.isAllowedHost(request.head.authority, port: port) else {
             return RequestAdapter.plain(421)
         }
         guard RequestAdapter.isAllowedOrigin(request.headers[.origin], port: port) else {
             return RequestAdapter.plain(403)
         }
-        guard let client = await tokens.client(for: token) else { return unauthorized() }
+        guard let client = await tokens.client(for: token) else { return unauthorized(request, port: port) }
         let declared = request.headers[.contentLength].flatMap { Int($0) } ?? 0
         guard declared <= RequestAdapter.maxBodyBytes else { return RequestAdapter.plain(413) }
         var request = request
@@ -203,7 +217,11 @@ public actor MCPHTTPServer: MCPServerControl {
         return RequestAdapter.response(from: answer)
     }
 
-    private nonisolated func unauthorized() -> Response {
-        RequestAdapter.plain(401, [.wwwAuthenticate: "Bearer"])
+    /// Points the client at the metadata it signs in with. The address uses the request's `Host` only when
+    /// it is one the server accepts; otherwise `127.0.0.1`.
+    private nonisolated func unauthorized(_ request: Request, port: Int) -> Response {
+        let origin = OAuthAddresses.origin(request.head.authority, port: port)
+        let metadata = origin + OAuthAddresses.resourceMetadataPath
+        return RequestAdapter.plain(401, [.wwwAuthenticate: "Bearer resource_metadata=\"\(metadata)\""])
     }
 }

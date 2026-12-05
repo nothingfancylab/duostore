@@ -39,6 +39,7 @@ struct MCPScreen: View {
                     FlexRow(minimumWidths: [480, 360], weights: [2, 1]) {
                         ToolsCard(mcp: mcp)
                         VStack(alignment: .leading, spacing: Theme.Space.cardGap) {
+                            AddByAddressCard(mcp: mcp)
                             ClientsCard(mcp: mcp)
                             ActivityCard(mcp: mcp)
                         }

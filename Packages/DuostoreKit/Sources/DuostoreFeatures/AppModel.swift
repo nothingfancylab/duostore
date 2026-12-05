@@ -39,6 +39,10 @@ public final class AppModel {
     /// The palette reads and clears it when it appears.
     public var paletteListsAllApps = false
     public var isConnectSheetPresented = false
+    /// A client asking to sign in over MCP, waiting for "Allow" or "Don't Allow" (`decideSignIn`).
+    public internal(set) var signInRequest: MCPSignInRequest?
+    /// True while the MCP screen's "New token" sheet is up; a sign-in waits until it closes.
+    public var isTokenSheetPresented = false
     /// The source whose connect form the sheet opens on ("Connect" or "Fix" on a Sources row); nil
     /// opens the list of sources.
     public var connectSheetSource: SourceKind?

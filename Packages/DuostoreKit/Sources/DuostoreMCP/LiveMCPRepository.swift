@@ -29,13 +29,18 @@ public struct LiveMCPRepository: MCPRepository {
     private let state: any MCPStateStore
     private let activityLog: ActivityLog
     private let server: any MCPServerControl
+    private let signIns: SignInBroker?
     private let launchFailure = LaunchFailure()
 
-    public init(tokens: TokenStore, state: any MCPStateStore, activity: ActivityLog, server: any MCPServerControl) {
+    public init(
+        tokens: TokenStore, state: any MCPStateStore, activity: ActivityLog, server: any MCPServerControl,
+        signIns: SignInBroker? = nil
+    ) {
         self.tokens = tokens
         self.state = state
         activityLog = activity
         self.server = server
+        self.signIns = signIns
     }
 
     /// True while the server is listening.
@@ -130,6 +135,11 @@ public struct LiveMCPRepository: MCPRepository {
 
     public func revokeClient(_ id: String) async throws {
         try await tokens.revoke(id)
+    }
+
+    /// The person's answer to a sign-in the app showed.
+    public func decideSignIn(_ id: String, allow: Bool) async {
+        await signIns?.decide(id, allow: allow)
     }
 
     /// Set when the saved state had to be set aside at load; the app shows it.

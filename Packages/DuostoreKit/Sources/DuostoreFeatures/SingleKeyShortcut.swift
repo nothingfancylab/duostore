@@ -107,11 +107,13 @@ public enum SingleKeyShortcut: CaseIterable, Equatable, Sendable {
 
 @MainActor
 public extension SingleKeyShortcut.State {
-    /// The app's state, with `textHasFocus` from the key monitor.
+    /// The app's state, with `textHasFocus` from the key monitor. A sign-in request blocks like the
+    /// connect sheet: the window behind it does not navigate.
     init(_ app: AppModel, textHasFocus: Bool = false) {
         self.init(
             textHasFocus: textHasFocus, filtersEnabled: app.filtersEnabled,
-            isConnectSheetPresented: app.isConnectSheetPresented, isOnReviews: app.route == .reviews
+            isConnectSheetPresented: app.isConnectSheetPresented || app.signInRequest != nil,
+            isOnReviews: app.route == .reviews
         )
     }
 }

@@ -22,6 +22,7 @@ final class MCPHost {
     private let tokens: TokenStore
     private let activity: ActivityLog
     private let server: MCPHTTPServer
+    private let signIns: SignInBroker
     private let clock: @Sendable () -> Date
 
     /// The state file lives in `directory`, created when first written.
@@ -40,12 +41,16 @@ final class MCPHost {
             clock: clock
         )
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        let server = MCPHTTPServer(router: router, tokens: tokens, version: version)
+        let signIns = SignInBroker(tokens: tokens, now: clock)
+        let server = MCPHTTPServer(router: router, tokens: tokens, broker: signIns, version: version)
         self.state = state
         self.tokens = tokens
         self.activity = activity
         self.server = server
-        let live = LiveMCPRepository(tokens: tokens, state: state, activity: activity, server: server)
+        self.signIns = signIns
+        let live = LiveMCPRepository(
+            tokens: tokens, state: state, activity: activity, server: server, signIns: signIns
+        )
         self.live = live
         repository = lock == nil ? ManagedElsewhereRepository() : live
     }
@@ -67,6 +72,11 @@ final class MCPHost {
             activity: activity,
             clock: clock
         ))
+    }
+
+    /// A client's sign-in waiting for the person whenever it changes; nil once it ended. Read by the app only.
+    var signInRequests: AsyncStream<MCPSignInRequest?> {
+        signIns.requests
     }
 
     /// Starts the server when the saved state says on. The saved port is tried first, so the address clients

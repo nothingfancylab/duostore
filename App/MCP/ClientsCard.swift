@@ -2,8 +2,8 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// "Connected clients": each client and when it was last used, "+ New token" and "Revoke".
-/// In the interface preview (no server) both buttons are off.
+/// "Connected clients": each client and when it was last used, "+ New token" and "Revoke". A client that
+/// signed in by itself is marked "Signed in". In the interface preview (no server) both buttons are off.
 struct ClientsCard: View {
     let mcp: MCPModel
 
@@ -26,7 +26,7 @@ struct ClientsCard: View {
                     .accessibilityIdentifier("mcp.newToken")
             }
             if mcp.clients.isEmpty {
-                CardNote(text: "No clients yet. A client shows here after it connects with a token.")
+                CardNote(text: "No clients yet. A client shows here after it connects with a token or signs in.")
             } else {
                 let shown = showsAll ? mcp.clients : Array(mcp.clients.prefix(Self.limit))
                 ForEach(shown) { client in
@@ -51,6 +51,9 @@ struct ClientsCard: View {
         .sheet(isPresented: $showsNewToken) {
             NewTokenSheet(mcp: mcp)
         }
+        // A sign-in request waits until this sheet closes.
+        .onChange(of: showsNewToken) { _, shown in mcp.app.isTokenSheetPresented = shown }
+        .onDisappear { mcp.app.isTokenSheetPresented = false }
         .confirmationDialog(
             "Revoke \(revoking?.name ?? "this client")?",
             isPresented: Binding(get: { revoking != nil }, set: {
@@ -61,12 +64,16 @@ struct ClientsCard: View {
             titleVisibility: .visible,
             presenting: revoking
         ) { client in
-            Button("Revoke token", role: .destructive) {
+            Button(client.access == .signIn ? "Revoke sign-in" : "Revoke token", role: .destructive) {
                 Task { await mcp.revoke(client) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { client in
-            Text("\(client.name) stops working right away. This cannot be undone.")
+            Text(
+                client.access == .signIn
+                    ? "\(client.name) is signed out right away. It can ask to sign in again."
+                    : "\(client.name) stops working right away. This cannot be undone."
+            )
         }
     }
 
@@ -88,7 +95,8 @@ struct ClientsCard: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(client.name)
-                Text(mcp.lastUsedText(client.lastUsed))
+                Text(client.access == .signIn
+                    ? "Signed in · \(mcp.lastUsedText(client.lastUsed))" : mcp.lastUsedText(client.lastUsed))
                     .font(Theme.Font.sub)
                     .foregroundStyle(Theme.Color.textMuted)
                     .monospacedDigit()

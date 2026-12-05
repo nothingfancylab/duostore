@@ -29,7 +29,7 @@ struct AppCommands: Commands {
                 model.isConnectSheetPresented = true
             }
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(model.isConnectSheetPresented)
+            .disabled(isBlocked)
 
             Button("Refresh all sources") {
                 model.refreshInBackground()
@@ -69,7 +69,7 @@ struct AppCommands: Commands {
                 model.isPalettePresented.toggle()
             }
             .keyboardShortcut("k", modifiers: .command)
-            .disabled(model.isConnectSheetPresented)
+            .disabled(isBlocked)
         }
     }
 
@@ -83,9 +83,9 @@ struct AppCommands: Commands {
             .disabled(!shortcut.isEnabled(in: SingleKeyShortcut.State(model)))
     }
 
-    /// True while the connect sheet is up: the window behind it does not navigate.
+    /// True while the connect sheet or a sign-in request is up: the window behind it does not navigate.
     private var isBlocked: Bool {
-        model.isConnectSheetPresented
+        model.isConnectSheetPresented || model.signInRequest != nil
     }
 
     private func go(_ route: Route) {

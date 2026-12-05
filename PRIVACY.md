@@ -52,7 +52,7 @@ Data stored on this Mac:
 - They stay until you disconnect: "Disconnect…" on the Sources screen removes the key from the Keychain first, then deletes that source's file. "Edit…" keeps it. If the app finds a file for a source whose key is no longer in the Keychain, it deletes it at launch. A file it cannot read is deleted, never shown.
 - Sample data, screenshots and the app's own tests never read or write these files.
 
-The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created, and keeps its settings (a fingerprint of each token, the tool switches and the port) in the app's own folder. Its activity list is kept in memory and is gone when the app quits.
+The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created or one a client got after you allowed it to sign in, and keeps its settings (a fingerprint of each token, the tool switches, the port, and for a signed-in client its name, id and return addresses on this Mac) in the app's own folder. Signing in opens a page served by Duostore itself on this Mac in your browser; nothing is sent elsewhere. Its activity list is kept in memory and is gone when the app quits.
 
 From the first release:
 

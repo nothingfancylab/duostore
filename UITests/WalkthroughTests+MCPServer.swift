@@ -99,7 +99,7 @@ extension WalkthroughTests {
         return token
     }
 
-    private static func port(in text: String) -> Int? {
+    static func port(in text: String) -> Int? {
         guard let range = text.range(of: #"127\.0\.0\.1:(\d+)/mcp"#, options: .regularExpression) else { return nil }
         let digits = text[range].drop { $0 != ":" }.dropFirst().prefix { $0.isNumber }
         return Int(digits)
@@ -109,17 +109,17 @@ extension WalkthroughTests {
         text.range(of: #"dsk_[A-Za-z0-9_-]{43}"#, options: .regularExpression).map { String(text[$0]) }
     }
 
-    private func waitUntilGone(_ element: XCUIElement) -> Bool {
+    func waitUntilGone(_ element: XCUIElement) -> Bool {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         return XCTWaiter().wait(for: [gone], timeout: 10) == .completed
     }
 
-    private struct Envelope {
+    struct Envelope {
         let data: [String: Any]
     }
 
     /// `tools/call` over loopback with the bearer token; the tool's JSON envelope.
-    private func call(port: Int, token: String, tool: String, arguments: [String: Any]) throws -> Envelope {
+    func call(port: Int, token: String, tool: String, arguments: [String: Any]) throws -> Envelope {
         let (code, data) = try post(port: port, token: token, tool: tool, arguments: arguments)
         XCTAssertEqual(code, 200)
         let reply = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -130,7 +130,7 @@ extension WalkthroughTests {
         return try Envelope(data: XCTUnwrap(envelope["data"] as? [String: Any]))
     }
 
-    private func status(port: Int, token: String, tool: String, arguments: [String: Any]) throws -> Int {
+    func status(port: Int, token: String, tool: String, arguments: [String: Any]) throws -> Int {
         try post(port: port, token: token, tool: tool, arguments: arguments).0
     }
 

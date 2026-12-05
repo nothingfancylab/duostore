@@ -129,14 +129,13 @@ struct SingleKeyShortcutTests {
     }
 
     @MainActor
-    @Test func replyIsOffOnOwnData() async {
+    @Test func replyWorksOnOwnData() async {
         let own = Demo.repositories(.sample, now: reviewsFixedNow)
         let app = AppModel(ownData: own, clock: { reviewsFixedNow })
         await app.reload()
         app.route = .reviews
         #expect(app.filtersEnabled)
-        #expect(!Shortcut.replyToFirstReview.perform(on: app))
-        #expect(app.replyRequests == 0)
-        #expect(Shortcut.cycleRange.perform(on: app))
+        #expect(Shortcut.replyToFirstReview.perform(on: app))
+        #expect(app.replyRequests == 1)
     }
 }

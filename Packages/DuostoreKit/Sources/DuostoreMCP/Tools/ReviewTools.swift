@@ -87,9 +87,6 @@ extension ToolRouter {
     }
 
     func replyToReview(_ args: Arguments) async throws -> ToolResult {
-        if isLive() {
-            throw ToolFailure(Message.readOnly, refused: true, summary: "Replies are read-only")
-        }
         let reviewId = try args.requiredString("reviewId")
         let text = try args.requiredString("text")
         do {
@@ -103,6 +100,11 @@ extension ToolRouter {
             throw ToolFailure("The reply is longer than \(limit) characters.")
         } catch ReplyError.unknownReview {
             throw ToolFailure("Unknown review.")
+        } catch ReplyError.readOnly {
+            throw ToolFailure(Message.readOnly, refused: true, summary: "Replies are read-only")
+        } catch let failure as SourceFailure {
+            // A fixed sentence from the source; never a response detail.
+            throw ToolFailure(failure.message)
         }
     }
 }

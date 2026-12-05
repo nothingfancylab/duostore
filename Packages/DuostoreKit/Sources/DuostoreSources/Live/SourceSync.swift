@@ -30,7 +30,7 @@ public actor SourceSync {
 
     private let secrets: any SecretStore
     private let transport: any HTTPTransport
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
     nonisolated let connectorTypes: [SourceKind: any SourceConnector.Type]
     private let log = Logger(subsystem: "com.nothingfancylab.duostore", category: "sync")
@@ -44,6 +44,8 @@ public actor SourceSync {
     private var timer: Task<Void, Never>?
     private var listeners: [Int: AsyncStream<Void>.Continuation] = [:]
     private var listenerCounter = 0
+    /// Reviews with a reply on its way, so the same review is never answered twice at once.
+    var sendingReplies: Set<ReviewID> = []
 
     public init(
         secrets: any SecretStore,
@@ -62,7 +64,7 @@ public actor SourceSync {
     }
 
     public nonisolated func repositories(mcp: any MCPRepository) -> Repositories {
-        Repositories(apps: store, metrics: store, reviews: store, sources: self, mcp: mcp)
+        Repositories(apps: store, metrics: store, reviews: LiveReviews(sync: self), sources: self, mcp: mcp)
     }
 
     // MARK: - Lifecycle

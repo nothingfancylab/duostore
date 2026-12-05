@@ -4,37 +4,6 @@ import DuostoreCore
 import Foundation
 import Testing
 
-/// The MCP screen's repository is not read by the data tools.
-private struct NoMCP: MCPRepository {
-    func isServerOn() async throws -> Bool {
-        false
-    }
-
-    func setServerOn(_: Bool) async throws {}
-    func tools() async throws -> [MCPTool] {
-        []
-    }
-
-    func setTool(_: String, on _: Bool) async throws {}
-    func clients() async throws -> [MCPClient] {
-        []
-    }
-
-    func activity() async throws -> [MCPActivity] {
-        []
-    }
-
-    func address() async throws -> String {
-        ""
-    }
-
-    func createClient(named _: String) async throws -> String {
-        ""
-    }
-
-    func revokeClient(_: String) async throws {}
-}
-
 /// The MCP tools over a synced App Store Connect account: live freshness, real values, and
 /// "not available" for everything the source does not give.
 struct LiveDataToolTests {
@@ -51,7 +20,7 @@ struct LiveDataToolTests {
         await sync.stop()
         let settings = InMemoryToolSettings()
         let router = ToolRouter(
-            repositories: sync.repositories(mcp: NoMCP()), docs: docs, settings: settings,
+            repositories: sync.repositories(mcp: NoMCPRepository()), docs: docs, settings: settings,
             activity: ActivityLog(now: { [clock] in clock.now }), isSampleData: false, now: { [clock] in clock.now }
         )
         return (router, settings)
@@ -128,11 +97,64 @@ struct LiveDataToolTests {
         #expect(data["reviewsWaiting"]?.intValue == 2)
     }
 
-    @Test func repliesAreRefusedOnLiveData() async throws {
-        let (router, settings) = try await synced()
+    @Test func aReplyIsPostedToTheSourceAndComesBackAsReplied() async throws {
+        let secrets = InMemorySecretStore()
+        try secrets.save(SyncTestSupport.secret(), account: SyncTestSupport.account)
+        let transport = ScriptedTransport()
+        SyncTestSupport.scriptSync(transport, SyncTestSupport.apps(1))
+        let sync = SourceSync(secrets: secrets, transport: transport, now: { [clock] in clock.now })
+        await sync.start()
+        await sync.stop()
+        let settings = InMemoryToolSettings()
+        let router = ToolRouter(
+            repositories: sync.repositories(mcp: NoMCPRepository()), docs: docs, settings: settings,
+            activity: ActivityLog(now: { [clock] in clock.now }), isSampleData: false, now: { [clock] in clock.now }
+        )
+        let arguments: [String: JSONValue] = ["reviewId": "review-0", "text": "Thank you"]
+        // Off until the owner turns it on: nothing is sent.
+        #expect(await call(router, "reply_to_review", arguments).isError)
+        #expect(SyncTestSupport.count(transport, path: "/v1/customerReviewResponses") == 0)
+
         try await settings.setOn("reply_to_review", true)
+        transport.enqueue(path: "/v1/customerReviewResponses", status: 201, body: Data("{}".utf8))
+        let result = try await body(call(router, "reply_to_review", arguments))
+        #expect(result["data"]?["review"]?["state"]?.stringValue == "replied")
+        #expect(result["data"]?["review"]?["reply"]?["text"]?.stringValue == "Thank you")
+        #expect(SyncTestSupport.count(transport, path: "/v1/customerReviewResponses") == 1)
+
+        // A second reply to the same review is refused with the source's sentence and sends nothing.
+        let again = await call(router, "reply_to_review", arguments)
+        #expect(again.isError)
+        #expect(again.text == SourceSync.alreadyReplied)
+        #expect(SyncTestSupport.count(transport, path: "/v1/customerReviewResponses") == 1)
+    }
+
+    @Test func aSourceThatCannotReplySaysSo() async throws {
+        let (live, settings) = try await synced()
+        _ = live
+        try await settings.setOn("reply_to_review", true)
+        let store = LiveStore()
+        let router = ToolRouter(
+            repositories: Repositories(
+                apps: store, metrics: store, reviews: store, sources: NoSources(), mcp: NoMCPRepository()
+            ),
+            docs: docs, settings: settings, activity: ActivityLog(now: { [clock] in clock.now }),
+            isSampleData: false, now: { [clock] in clock.now }
+        )
         let outcome = await call(router, "reply_to_review", ["reviewId": "review-0", "text": "Thank you"])
         #expect(outcome.isError)
-        #expect(outcome.text == "Replies are read-only in this version.")
+        #expect(outcome.text == "Duostore cannot reply on this store yet.")
     }
+}
+
+private struct NoSources: SourcesRepository {
+    func sources() async throws -> [SourceStatus] {
+        []
+    }
+
+    func summary(now _: Date) async throws -> SyncSummary {
+        [SourceStatus]().summary(now: Date())
+    }
+
+    func refresh() async throws {}
 }

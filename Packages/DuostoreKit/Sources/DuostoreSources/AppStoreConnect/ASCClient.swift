@@ -1,6 +1,7 @@
 import Foundation
 
-/// Read-only client for the App Store Connect API. It maps HTTP statuses and decoding failures to
+/// Client for the App Store Connect API: reads, and one write (a reply to a review). It maps HTTP statuses and decoding
+/// failures to
 /// `SourceError`; transport failures are already mapped by the transport.
 public struct ASCClient: Sendable {
     /// Following `links.next` past this many pages is a failure, so a looping server cannot hold a sync forever.
@@ -73,6 +74,23 @@ public struct ASCClient: Sendable {
         return Array(result.prefix(max))
     }
 
+    /// Creates your response to a review; a response that is already there is replaced. The only
+    /// request that writes. It is sent once and never retried, so a reply cannot be posted twice.
+    public func respond(toReview reviewID: String, text: String) async throws {
+        guard !reviewID.isEmpty, var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            throw SourceError.badResponse
+        }
+        components.path = "/v1/customerReviewResponses"
+        guard let url = components.url,
+              let body = try? JSONEncoder().encode(ASCResponseCreate(reviewID: reviewID, text: text))
+        else { throw SourceError.badResponse }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        _ = try await send(request)
+    }
+
     // MARK: - Paging and requests
 
     /// App ids are numeric; anything else could change the request path.
@@ -125,16 +143,23 @@ public struct ASCClient: Sendable {
     private func get<T: Decodable>(_ url: URL) async throws -> T {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        let data = try await send(request)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw SourceError.badResponse
+        }
+    }
+
+    /// Signs and sends one request; a status outside 200...299 becomes a `SourceError`.
+    private func send(_ request: URLRequest) async throws -> Data {
+        var request = request
         try await request.setValue("Bearer \(signer.token())", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await transport.send(request)
         switch response.statusCode {
         case 200 ..< 300:
-            do {
-                return try JSONDecoder().decode(T.self, from: data)
-            } catch {
-                throw SourceError.badResponse
-            }
+            return data
         case 401:
             throw SourceError.unauthorized
         case 403:

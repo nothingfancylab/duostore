@@ -8,7 +8,7 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 
 **Privacy promise:** no backend, no telemetry, no analytics. The app talks only to the services you connect. See [PRIVACY.md](PRIVACY.md).
 
-**Status:** early preview. App Store Connect can be connected, read-only: your apps, their version status and their reviews. Everything else runs on sample data for now, and the other sources are not built yet.
+**Status:** early preview. App Store Connect can be connected: your apps, their version status and their reviews, with replies to reviews. Everything else runs on sample data for now, and the other sources are not built yet.
 
 ## What it looks like
 
@@ -28,15 +28,15 @@ The app has a Sample data mode with invented apps, numbers and reviews, so you c
 
 ## Connect App Store Connect
 
-This version reads App Store Connect and changes nothing there.
+This version reads App Store Connect. The only thing it writes there is a reply to a review, and only when you send one.
 
-1. In App Store Connect, open Users and Access › Integrations › App Store Connect API and create a team key. A role that can read apps and reviews is enough. Note the Issuer ID and the Key ID and download the `.p8` file (it can be downloaded once).
+1. In App Store Connect, open Users and Access › Integrations › App Store Connect API and create a team key. A role that can read apps and reviews is enough to look; to reply to reviews from Duostore the role must be allowed to respond to them. Note the Issuer ID and the Key ID and download the `.p8` file (it can be downloaded once).
 2. In Duostore, press `⌘N`, choose "Connect" next to App Store Connect, enter the two ids and choose the key file (or paste its text with the Paste button). The key's text is never shown.
 3. Choose "Test and Connect". Duostore makes one read to check the key, saves it in this Mac's Keychain and starts the first sync. A refused key is not saved.
 
 What syncs: your apps, the live version and any newer one in preparation or review for each platform, and the newest 500 reviews of each app with your replies. It syncs at launch, every 15 minutes while the app is open, and on `⌘R`. The data is kept in memory only, so it is read again at each launch.
 
-What this version does not give: revenue, subscribers, downloads, ratings, the conversion funnel, traffic and countries show "Not available from App Store Connect", and a review has no app version or language. Replying is read-only: answer in App Store Connect and the reply appears at the next sync.
+What this version does not give: revenue, subscribers, downloads, ratings, the conversion funnel, traffic and countries show "Not available from App Store Connect", and a review has no app version or language. A reply can be sent to a review that waits for one; it is posted publicly on the App Store and can take up to a day to show. A reply that is already there is changed in App Store Connect.
 
 To disconnect, open Sources and choose "Disconnect…" on the App Store Connect row. The key is removed from the Keychain and its data is cleared from Duostore; nothing changes in App Store Connect. While a source is connected, File › Show My Data returns from the sample data to your own.
 
@@ -48,7 +48,7 @@ Duostore runs an MCP server on this Mac, so an assistant such as Claude Code or 
 2. Choose "+ New token", name the assistant, and copy the set-up line. The token is shown once and only a fingerprint of it is kept. For Claude Code the line is `claude mcp add --transport http duostore <address> --header "Authorization: Bearer <token>"`; the sheet also gives the Cursor form.
 3. Revoke a token on the same screen and the assistant is refused at its next request.
 
-What the tools do: `list_sources`, `list_apps`, `get_overview`, `get_app_metrics`, `list_reviews` and `list_saved_replies` read; `reply_to_review` replies to a review and is off by default (switching it on asks you to confirm; it never sends on live data). Every tool has its own switch on the MCP screen, and recent calls are listed there with the name of the token that made them.
+What the tools do: `list_sources`, `list_apps`, `get_overview`, `get_app_metrics`, `list_reviews` and `list_saved_replies` read; `reply_to_review` replies to a review and is off by default (switching it on asks you to confirm; with a store connected it posts the reply publicly on that store in your name). Every tool has its own switch on the MCP screen, and recent calls are listed there with the name of the token that made them.
 
 Documentation gate: an assistant must call `read_doc` for a tool and pass the `docHash` it returns on every call to that tool, so it has read how the tool works first. A call without the current `docHash` is refused with a one-sentence error that says what to read.
 

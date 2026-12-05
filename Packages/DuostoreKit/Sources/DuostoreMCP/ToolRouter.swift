@@ -182,6 +182,6 @@ public struct ToolRouter: Sendable {
 enum Message {
     static let cannotRead = "Duostore could not read that right now."
     static let turnedOff = "This tool is turned off in Duostore."
-    static let readOnly = "Replies are read-only in this version."
+    static let readOnly = "Duostore cannot reply on this store yet."
     static let unknownApp = "Unknown app."
 }

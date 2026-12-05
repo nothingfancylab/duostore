@@ -83,7 +83,7 @@ final class MCPHost {
         activity: ActivityLog,
         clock: @escaping @Sendable () -> Date
     ) -> ToolRouter {
-        // Anything not known to be sample data is live, and `reply_to_review` never sends on live data.
+        // Anything not known to be sample data is reported as live.
         ToolRouter(
             repositories: repositories, docs: DocRegistry(), settings: tokens, activity: activity,
             isSampleData: isSampleData, now: clock

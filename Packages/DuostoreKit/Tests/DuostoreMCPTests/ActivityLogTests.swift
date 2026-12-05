@@ -68,14 +68,12 @@ struct ActivityLogTests {
         #expect(clients[0] == nil)
     }
 
-    @Test func offAndUnknownAndLiveReplyAreRefusedToo() async {
+    @Test func offAndUnknownAreRefusedToo() async {
         let harness = Harness(isLive: true)
         _ = await harness.call("reply_to_review", ["reviewId": "a", "text": "b"])
         _ = await harness.router.call("nope", arguments: .null, client: nil)
-        await harness.set("reply_to_review", on: true)
-        _ = await harness.call("reply_to_review", ["reviewId": "a", "text": "b"])
         let entries = await harness.activity.entries()
-        #expect(entries.count == 3)
+        #expect(entries.count == 2)
         #expect(entries.allSatisfy { $0.summary.hasPrefix("Refused · ") })
         #expect(entries.allSatisfy { !$0.wrote })
     }

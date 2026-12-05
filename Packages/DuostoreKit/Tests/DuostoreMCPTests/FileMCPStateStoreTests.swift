@@ -200,16 +200,32 @@ struct FileMCPStateStoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         try await FileMCPStateStore(directory: directory).update { _ in }
         let text = try String(contentsOf: directory.appendingPathComponent("mcp-state.json"), encoding: .utf8)
-        #expect(text.contains("\"version\" : 1"))
+        #expect(text.contains("\"version\" : 2"))
         let loaded = try await load("{\"isServerOn\": true}")
         defer { try? FileManager.default.removeItem(at: loaded.directory) }
         #expect(loaded.state.isServerOn)
         #expect(loaded.issue == nil)
     }
 
+    /// Before version 2 the reply tool could only reach sample data; its saved "on" must not let it
+    /// post to a real store.
+    @Test func anOlderFileNeverLeavesAWritingToolOn() async throws {
+        let switches = "\"toolSwitches\": {\"reply_to_review\": true, \"list_apps\": false}"
+        for version in ["", "\"version\": 1, "] {
+            let old = try await load("{\(version)\(switches)}")
+            defer { try? FileManager.default.removeItem(at: old.directory) }
+            #expect(old.state.toolSwitches["reply_to_review"] == false)
+            #expect(old.state.toolSwitches["list_apps"] == false)
+            #expect(old.issue == nil)
+        }
+        let current = try await load("{\"version\": 2, \(switches)}")
+        defer { try? FileManager.default.removeItem(at: current.directory) }
+        #expect(current.state.toolSwitches["reply_to_review"] == true)
+    }
+
     @Test func aNewerVersionStartsEmptyAndOffAndIsKept() async throws {
         let loaded = try await load(
-            "{\"version\": 2, \"isServerOn\": true, \"clients\": [\(client("1", "A", Self.hashA))]}"
+            "{\"version\": 3, \"isServerOn\": true, \"clients\": [\(client("1", "A", Self.hashA))]}"
         )
         defer { try? FileManager.default.removeItem(at: loaded.directory) }
         #expect(loaded.state == .defaults)

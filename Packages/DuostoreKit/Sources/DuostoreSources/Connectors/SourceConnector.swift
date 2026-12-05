@@ -15,6 +15,15 @@ public protocol SourceConnector: Sendable {
     func test() async throws
     /// Everything the source gives, built in full before it is returned. `progress` gets 0...1.
     func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot
+    /// Posts the reply to one review of this source, replacing a reply that is there. One request,
+    /// never retried. A source that cannot reply throws `ReplyError.readOnly`.
+    func reply(_ text: String, toReview id: String) async throws
+}
+
+public extension SourceConnector {
+    func reply(_: String, toReview _: String) async throws {
+        throw ReplyError.readOnly
+    }
 }
 
 /// What one sync of one source brought. It replaces the previous snapshot as a whole.

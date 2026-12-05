@@ -300,7 +300,7 @@ extension AppModelTests {
         let model = AppModel(ownData: own, clock: { fixedNow })
         #expect(!model.isSampleData)
         #expect(model.isShowingOwnData)
-        #expect(!model.canReply)
+        #expect(!model.canEditReplies)
         #expect(!model.canShowOwnData)
         let server = Demo.repositories(.empty, now: fixedNow).mcp
         model.useServerRepository(server)
@@ -310,7 +310,7 @@ extension AppModelTests {
         #expect(model.isSampleData)
         #expect(!model.isShowingOwnData)
         #expect(model.canShowOwnData)
-        #expect(model.canReply)
+        #expect(model.canEditReplies)
         #expect((model.repositories.mcp as AnyObject) === (server as AnyObject))
         #expect((model.repositories.apps as AnyObject) !== (own.apps as AnyObject))
         #expect(model.pinnedApps.count == 5)
@@ -321,7 +321,7 @@ extension AppModelTests {
         #expect(!model.isSampleData)
         #expect(model.isShowingOwnData)
         #expect(!model.canShowOwnData)
-        #expect(!model.canReply)
+        #expect(!model.canEditReplies)
         #expect((model.repositories.apps as AnyObject) === (own.apps as AnyObject))
         #expect((model.repositories.mcp as AnyObject) === (server as AnyObject))
         #expect(model.route == .overview)
@@ -332,7 +332,7 @@ extension AppModelTests {
     @Test func withoutOwnDataThereIsNothingToGoBackTo() async {
         let model = makeModel(.sample)
         #expect(!model.canShowOwnData)
-        #expect(model.canReply)
+        #expect(model.canEditReplies)
         model.route = .sources
         await model.useOwnData().value
         #expect(model.isSampleData)

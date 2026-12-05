@@ -11,6 +11,9 @@ public actor LiveStore {
     var snapshots: [SourceKind: SourceSnapshot] = [:]
     var firstSyncFractions: [SourceKind: Double] = [:]
     private var floors: [SourceKind: Int] = [:]
+    /// Replies sent from this Mac that the source's own data does not show yet. A sync that started
+    /// before the reply was sent would otherwise bring the review back as waiting.
+    private var sentReplies: [SourceKind: [ReviewID: ReviewReply]] = [:]
 
     public init() {}
 
@@ -28,7 +31,40 @@ public actor LiveStore {
                 next.apps[index].isPinned = pins[next.apps[index].id] ?? next.apps[index].isPinned
             }
         }
+        var sent = sentReplies[kind] ?? [:]
+        for (id, reply) in sent {
+            guard let index = next.reviews.firstIndex(where: { $0.id == id }), next.reviews[index].reply == nil else {
+                // The source shows the reply now, or the review is gone.
+                sent[id] = nil
+                continue
+            }
+            next.reviews[index].reply = reply
+            next.reviews[index].state = .replied
+        }
+        sentReplies[kind] = sent
         snapshots[kind] = next
+    }
+
+    /// The review and the source it came from.
+    func located(_ id: ReviewID) -> (kind: SourceKind, review: Review)? {
+        for kind in syncedKinds {
+            if let review = snapshots[kind]?.reviews.first(where: { $0.id == id }) {
+                return (kind, review)
+            }
+        }
+        return nil
+    }
+
+    /// Marks the review as replied after the source accepted the reply. Returns the review, or nil
+    /// when it is no longer here (the source was disconnected meanwhile).
+    func recordReply(_ reply: ReviewReply, to id: ReviewID, kind: SourceKind, generation: Int) -> Review? {
+        guard accepts(kind, generation),
+              let index = snapshots[kind]?.reviews.firstIndex(where: { $0.id == id })
+        else { return nil }
+        snapshots[kind]?.reviews[index].reply = reply
+        snapshots[kind]?.reviews[index].state = .replied
+        sentReplies[kind, default: [:]][id] = reply
+        return snapshots[kind]?.reviews[index]
     }
 
     /// Removes the source's data and first-sync row. With `through`, later writes from that
@@ -36,6 +72,7 @@ public actor LiveStore {
     func clear(_ kind: SourceKind, through generation: Int? = nil) {
         snapshots[kind] = nil
         firstSyncFractions[kind] = nil
+        sentReplies[kind] = nil
         if let generation {
             floors[kind] = max(generation, floors[kind, default: -1])
         }
@@ -94,7 +131,7 @@ extension LiveStore: ReviewsRepository {
         allReviews.needsReplyCount(store)
     }
 
-    /// Nothing is written to a store in this version.
+    /// The store only holds data. A reply goes through `SourceSync`, which has the connection.
     public func sendReply(_: String, to _: ReviewID) async throws -> Review {
         throw ReplyError.readOnly
     }

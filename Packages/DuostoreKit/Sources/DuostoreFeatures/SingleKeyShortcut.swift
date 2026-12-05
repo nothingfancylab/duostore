@@ -30,18 +30,14 @@ public enum SingleKeyShortcut: CaseIterable, Equatable, Sendable {
         public var isConnectSheetPresented: Bool
         /// All reviews is the screen showing.
         public var isOnReviews: Bool
-        /// Replies can be sent from the data that is showing.
-        public var canReply: Bool
 
         public init(
-            textHasFocus: Bool, filtersEnabled: Bool, isConnectSheetPresented: Bool, isOnReviews: Bool = false,
-            canReply: Bool = true
+            textHasFocus: Bool, filtersEnabled: Bool, isConnectSheetPresented: Bool, isOnReviews: Bool = false
         ) {
             self.textHasFocus = textHasFocus
             self.filtersEnabled = filtersEnabled
             self.isConnectSheetPresented = isConnectSheetPresented
             self.isOnReviews = isOnReviews
-            self.canReply = canReply
         }
     }
 
@@ -90,7 +86,7 @@ public enum SingleKeyShortcut: CaseIterable, Equatable, Sendable {
         switch self {
         case .overview, .reviews: return true
         case .appStoreOnly, .googlePlayOnly, .cycleRange: return state.filtersEnabled
-        case .replyToFirstReview: return state.filtersEnabled && state.isOnReviews && state.canReply
+        case .replyToFirstReview: return state.filtersEnabled && state.isOnReviews
         }
     }
 
@@ -115,8 +111,7 @@ public extension SingleKeyShortcut.State {
     init(_ app: AppModel, textHasFocus: Bool = false) {
         self.init(
             textHasFocus: textHasFocus, filtersEnabled: app.filtersEnabled,
-            isConnectSheetPresented: app.isConnectSheetPresented, isOnReviews: app.route == .reviews,
-            canReply: app.canReply
+            isConnectSheetPresented: app.isConnectSheetPresented, isOnReviews: app.route == .reviews
         )
     }
 }

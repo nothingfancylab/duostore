@@ -88,9 +88,10 @@ struct LaunchStartTests {
             all["docHash"] = .string(docs.document(for: tool)?.hash ?? "")
             return await router.call(tool, arguments: .object(all), client: "Test")
         }
+        // Live data no longer refuses a reply by itself: the repository decides.
         let reply = await call("reply_to_review", ["reviewId": "x", "text": "hi"])
         #expect(reply.isError)
-        #expect(reply.text == "Replies are read-only in this version.")
+        #expect(reply.text == "Unknown review.")
         let apps = await call("list_apps", [:])
         #expect(apps.text.contains("\"mode\":\"live\"") || apps.text.contains("\"mode\" : \"live\""))
     }

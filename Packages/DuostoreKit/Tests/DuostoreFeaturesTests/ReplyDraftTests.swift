@@ -142,13 +142,22 @@ struct ReplyDraftTests {
         #expect(draft.canSend)
     }
 
+    @Test func aSourceFailureShowsItsOwnSentence() async throws {
+        let (review, reviews) = try await waitingReview(on: .appStore)
+        let failure = SourceFailure("The reply may not have been sent.")
+        let draft = ReplyDraft(review: review, reviews: FailingReviews(inner: reviews, failure: failure))
+        draft.text = "Thanks"
+        #expect(await draft.send() == nil)
+        #expect(draft.error == "The reply may not have been sent.")
+    }
+
     @Test func replyErrorsBecomeSentences() async throws {
         let (review, reviews) = try await waitingReview(on: .googlePlay)
         let cases: [(ReplyError, String)] = [
             (.empty, "Write a reply first."),
             (.tooLong(limit: 350), "This reply is longer than Google Play allows."),
             (.unknownReview, "This review is no longer available."),
-            (.readOnly, "Replies are read-only in this version. Reply in App Store Connect.")
+            (.readOnly, "Duostore cannot reply on this store yet. Reply in the store's own console.")
         ]
         for (failure, message) in cases {
             let draft = ReplyDraft(review: review, reviews: FailingReviews(inner: reviews, failure: failure))

@@ -100,8 +100,9 @@ public final class AppModel {
         ownRepositories != nil && !isShowingOwnData
     }
 
-    /// Replies are sent on demo data only: nothing is written to a store in this version.
-    public var canReply: Bool {
+    /// A reply that is already on a store is changed in the store's own console; only demo data
+    /// lets one be edited here.
+    public var canEditReplies: Bool {
         !isShowingOwnData
     }
 

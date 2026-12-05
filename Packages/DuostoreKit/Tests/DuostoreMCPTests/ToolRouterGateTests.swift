@@ -88,7 +88,7 @@ struct ToolRouterGateTests {
         #expect(outcome.text == "This tool is turned off in Duostore.")
     }
 
-    @Test func replyIsReadOnlyWhenLive() async throws {
+    @Test func aReplyOnLiveDataGoesToTheRepository() async throws {
         let harness = Harness(isLive: true)
         await harness.set("reply_to_review", on: true)
         let waiting = try await harness.repositories.reviews.reviews(ReviewQuery(store: .all, view: .needsReply))
@@ -97,11 +97,9 @@ struct ToolRouterGateTests {
             "reply_to_review",
             ["reviewId": .string(target.id.rawValue), "text": "Thanks!"]
         )
-        #expect(outcome.isError)
-        #expect(outcome.text == "Replies are read-only in this version.")
+        #expect(!outcome.isError)
         let after = try await harness.repositories.reviews.reviews(ReviewQuery(store: .all, view: .needsReply))
-        #expect(after.count == waiting.count)
-        #expect(after.first?.reply == nil)
+        #expect(after.count == waiting.count - 1)
     }
 
     @Test func replyInSampleModeRepliesAndTheReviewShowsAsReplied() async throws {

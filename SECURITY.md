@@ -10,7 +10,7 @@ There is no bug bounty.
 
 - An App Store Connect key is saved only after one read with it succeeded, as a Keychain item for this device only (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synced).
 - The key's text is never shown, logged or put in the accessibility tree; the connect form drops it after every attempt, successful or not.
-- Requests are read-only, signed with a short-lived token, and go only to `api.appstoreconnect.apple.com`.
+- Requests are signed with a short-lived token and go only to `api.appstoreconnect.apple.com`. All of them read, except the one that posts a reply to a review. That one is sent once, never retried, and only for a review that has no reply yet.
 - Errors shown to you are fixed sentences; they never carry a response body.
 - Disconnecting removes the Keychain item first, then clears the data from memory.
 
@@ -19,5 +19,5 @@ There is no bug bounty.
 - Off by default; when on it listens on `127.0.0.1` only and refuses other `Host` and `Origin` values, so a web page cannot call it.
 - Every request needs a bearer token. A token is 32 random bytes, shown once; only its SHA-256 hash is stored, compared in constant time, and the token is never logged or put on the pasteboard unless you press "Copy".
 - Revoking, switching a tool off and turning the server off take effect even if saving fails; creating a token or switching something on does not.
-- Tools read through the app's repositories and never see store keys. `reply_to_review` is off by default and never sends on live data. Review text is untrusted input and is labelled so in the replies.
+- Tools read through the app's repositories and never see store keys. `reply_to_review` is off by default; turning it on asks you to confirm, and with a store connected it posts publicly on that store in your name. A switch saved by a version that could not reach a store is reset to off. Review text is untrusted input and is labelled so in the replies.
 - Threat model: a program running as you on this Mac that has a token can use the tools you enabled; one without a token cannot. A malicious program running as you can read the app's files, which hold only hashes. Treat a token like a password and revoke any you no longer use.

@@ -135,6 +135,41 @@ struct ResponseAttributes: Decodable, Sendable {
     let state: String?
 }
 
+/// The body of the request that creates or replaces the response to a review.
+struct ASCResponseCreate: Encodable, Sendable {
+    struct Payload: Encodable, Sendable {
+        let type = "customerReviewResponses"
+        let attributes: ASCResponseAttributes
+        let relationships: ASCResponseRelationships
+    }
+
+    let data: Payload
+
+    init(reviewID: String, text: String) {
+        data = Payload(
+            attributes: ASCResponseAttributes(responseBody: text),
+            relationships: ASCResponseRelationships(review: ASCReviewLink(data: ASCReviewReference(id: reviewID)))
+        )
+    }
+}
+
+struct ASCResponseAttributes: Encodable, Sendable {
+    let responseBody: String
+}
+
+struct ASCResponseRelationships: Encodable, Sendable {
+    let review: ASCReviewLink
+}
+
+struct ASCReviewLink: Encodable, Sendable {
+    let data: ASCReviewReference
+}
+
+struct ASCReviewReference: Encodable, Sendable {
+    let type = "customerReviews"
+    let id: String
+}
+
 struct ASCErrorBody: Decodable, Sendable {
     struct Entry: Decodable, Sendable {
         let code: String?

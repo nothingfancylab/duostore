@@ -110,7 +110,7 @@ struct LiveStoreTests {
         }
     }
 
-    @Test func repliesAreReadOnly() async {
+    @Test func theStoreAloneSendsNoReply() async {
         let store = await filled()
         await #expect(throws: ReplyError.readOnly) {
             _ = try await store.sendReply("Thank you", to: ReviewID(rawValue: "r1"))

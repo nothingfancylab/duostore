@@ -82,7 +82,7 @@ struct ReviewCard: View {
                     onCancel: { model.composing = nil },
                     onSent: { sent in Task { await model.didSend(sent) } }
                 )
-            } else if app.canReply {
+            } else if review.reply == nil || app.canEditReplies {
                 Button(review.reply == nil ? "Reply" : "Edit reply") {
                     _ = model.draft(for: review)
                     model.composing = review.id

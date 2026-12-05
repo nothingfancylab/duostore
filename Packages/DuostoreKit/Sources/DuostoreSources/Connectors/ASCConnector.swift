@@ -1,7 +1,7 @@
 import DuostoreCore
 import Foundation
 
-/// App Store Connect: apps, their version status per platform, and customer reviews. Read-only.
+/// App Store Connect: apps, their version status per platform, and customer reviews, with replies to them.
 public struct ASCConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -69,6 +69,10 @@ public struct ASCConnector: SourceConnector {
             progress(1)
         }
         return snapshot
+    }
+
+    public func reply(_ text: String, toReview id: String) async throws {
+        try await client.respond(toReview: id, text: text)
     }
 
     // MARK: - Mapping

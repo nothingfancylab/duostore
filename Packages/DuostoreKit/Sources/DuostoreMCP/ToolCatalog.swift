@@ -41,9 +41,14 @@ public enum ToolCatalog {
                  "offset": integer("Reviews to skip. Default 0. Below 0 becomes 0.")
              ]),
         tool("list_saved_replies", "List the saved reply templates.", properties: [:]),
-        tool("reply_to_review", "Send a reply to a review. Off by default; read-only for live data.",
-             properties: ["reviewId": string("A review id from list_reviews."), "text": string("The reply text.")],
-             required: ["reviewId", "text"], writes: true, defaultOn: false)
+        tool(
+            "reply_to_review",
+            "Send a reply to a review. Off by default; on live data it posts publicly on the store.",
+            properties: ["reviewId": string("A review id from list_reviews."), "text": string("The reply text.")],
+            required: ["reviewId", "text"],
+            writes: true,
+            defaultOn: false
+        )
     ]
 
     // MARK: Schema building

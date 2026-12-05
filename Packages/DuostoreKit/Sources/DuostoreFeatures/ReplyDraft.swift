@@ -111,11 +111,14 @@ public final class ReplyDraft {
     }
 
     static func message(for error: any Error) -> String {
-        switch error as? ReplyError {
+        if let failure = error as? SourceFailure {
+            return failure.message
+        }
+        return switch error as? ReplyError {
         case .empty: "Write a reply first."
         case .tooLong: "This reply is longer than Google Play allows."
         case .unknownReview: "This review is no longer available."
-        case .readOnly: "Replies are read-only in this version. Reply in App Store Connect."
+        case .readOnly: "Duostore cannot reply on this store yet. Reply in the store's own console."
         case nil: "The reply could not be sent. Try again."
         }
     }

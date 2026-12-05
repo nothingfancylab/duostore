@@ -59,7 +59,9 @@ public struct MCPState: Codable, Equatable, Sendable {
             .map { ($0.name, $0.defaultOn) })
     }
 
-    public static let currentVersion = 1
+    /// Version 2: a tool that writes can reach a real store. A switch saved before that was turned
+    /// on for sample data only, so it does not carry over.
+    public static let currentVersion = 2
 
     private enum CodingKeys: String, CodingKey {
         case version, isServerOn, port, toolSwitches, clients
@@ -79,8 +81,10 @@ public struct MCPState: Codable, Equatable, Sendable {
         port = decodedPort.flatMap { (1 ... 65535).contains($0) ? $0 : nil }
         let saved = try container.decodeIfPresent([String: Bool].self, forKey: .toolSwitches) ?? [:]
         var switches = Self.defaultSwitches
+        let writers = Set(ToolCatalog.all.filter(\.writes).map(\.name))
         for (name, value) in saved where switches[name] != nil {
-            switches[name] = value
+            // Fails closed: an older file never leaves a writing tool on.
+            switches[name] = version < 2 && writers.contains(name) ? false : value
         }
         toolSwitches = switches
         let decoded = try container.decodeIfPresent([StoredClient].self, forKey: .clients) ?? []

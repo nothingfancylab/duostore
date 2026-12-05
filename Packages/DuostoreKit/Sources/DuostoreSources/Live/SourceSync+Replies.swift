@@ -56,6 +56,8 @@ extension SourceSync {
         let recorded = await store.recordReply(reply, to: id, kind: found.kind, generation: connection.generation)
         emit()
         if let recorded {
+            // Kept, so the review does not show as waiting again after a relaunch.
+            await persist(found.kind)
             return recorded
         }
         // Sent, but the source was disconnected meanwhile: the caller still learns it went out.

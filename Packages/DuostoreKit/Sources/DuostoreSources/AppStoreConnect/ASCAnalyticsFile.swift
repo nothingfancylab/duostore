@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// One line of an App Store Discovery and Engagement report, reduced to the columns this app reads.
-public struct ASCAnalyticsRow: Equatable, Sendable {
+public struct ASCAnalyticsRow: Equatable, Codable, Sendable {
     /// The UTC start of the line's day ("Date").
     public let day: Date
     /// "App Apple Identifier".

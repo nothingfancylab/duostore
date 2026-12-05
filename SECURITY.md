@@ -2,7 +2,7 @@
 
 Report vulnerabilities privately: use the repository's Security tab → Report a vulnerability. Please do not open a public issue.
 
-Scope note: Duostore stores store credentials only in the macOS Keychain; any path that writes them elsewhere is in scope.
+Scope note: Duostore stores store credentials only in the macOS Keychain; any path that writes them elsewhere, including the stored snapshots described below, is in scope.
 
 There is no bug bounty.
 
@@ -17,7 +17,14 @@ There is no bug bounty.
 - A Google Play service-account key is saved the same way, after Duostore got a token with it and read one review of each package name. Only the email, the private key, the token address and the package names are kept; the rest of the key file is dropped. The token address must be https on `googleapis.com` or one of its subdomains, so the signed assertion cannot be sent elsewhere.
 - Google Play requests use a token from `oauth2.googleapis.com`: an RS256 assertion valid for one hour is signed on this Mac with the Security framework and exchanged once; the token is kept in memory until a minute before it expires and is never logged. Requests then go only to `androidpublisher.googleapis.com`. Package names are checked against the Android application-id pattern and review ids are percent-encoded, so neither can change a request path. A reply is sent once, never retried, only for a review that has no reply yet and only up to 350 characters.
 - Errors shown to you are fixed sentences; they never carry a response body.
-- Disconnecting removes the Keychain item first, then clears the data from memory.
+- Disconnecting removes the Keychain item first, then clears the data from memory and deletes that source's stored snapshot.
+
+## Stored data
+
+- What each connected source gave is kept between launches in one JSON file per source (`source-<kind>.json`) in the app's Application Support folder inside its sandbox container, the folder that holds the MCP settings. The folder is 0700 and each file 0600, written atomically (a new file opened without following links, flushed, then renamed) and excluded from backups. The files are not encrypted by Duostore.
+- A file holds only data read from the source and the public hosts (apps, reviews and replies, sales report lines, analytics rows and states, ratings, exchange rates, the time of the last sync). It never holds a key, a token, the account line, a Key ID, an Issuer ID, a vendor number or a service account's email; a test checks the written bytes for each of them.
+- A file that cannot be read, does not decode, has another format version or names another source is deleted and read as nothing; it never stops a launch or a sync. A file of a source with no Keychain item is deleted at launch. A failed save is logged by source kind only and never fails a sync; no log line carries a file's content.
+- Scripted runs (UI tests, screenshots, sample data) use a store in memory and never touch these files.
 
 ## MCP server
 

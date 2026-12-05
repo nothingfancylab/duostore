@@ -1,8 +1,9 @@
 import DuostoreCore
 import Foundation
 
-/// What the connected sources gave, kept in memory and rebuilt by a sync. Serves the apps, metrics
-/// and reviews repositories; everything a source does not give reads as "not available".
+/// What the connected sources gave, rebuilt by a sync (and restored at launch from the stored snapshots).
+/// Serves the apps, metrics and reviews repositories; everything a source does not give reads as
+/// "not available".
 ///
 /// Writes carry the connection's generation. After `clear(_:through:)` any write from that
 /// generation or an older one is ignored, so a result that arrives after a disconnect cannot
@@ -13,7 +14,7 @@ public actor LiveStore {
     private var floors: [SourceKind: Int] = [:]
     /// Replies sent from this Mac that the source's own data does not show yet. A sync that started
     /// before the reply was sent would otherwise bring the review back as waiting.
-    private var sentReplies: [SourceKind: [ReviewID: ReviewReply]] = [:]
+    var sentReplies: [SourceKind: [ReviewID: ReviewReply]] = [:]
     /// The latest exchange rates; nil until a fetch succeeded.
     var rates: CurrencyRates?
     /// The code every amount is shown in.
@@ -43,11 +44,15 @@ public actor LiveStore {
         generation > floors[kind, default: -1]
     }
 
-    /// Replaces the source's data as a whole. Apps that were there before keep the person's pin.
-    func replace(_ kind: SourceKind, with snapshot: SourceSnapshot, generation: Int = 0) {
+    /// Replaces the source's data as a whole. Apps that were there before keep the person's pin. With
+    /// `keepingReviews`, earlier reviews of the snapshot's apps stay too (see `mergedReviews`).
+    func replace(_ kind: SourceKind, with snapshot: SourceSnapshot, generation: Int = 0, keepingReviews: Int? = nil) {
         guard accepts(kind, generation) else { return }
         var next = snapshot
         if let old = snapshots[kind] {
+            if let keepingReviews {
+                next.reviews = Self.mergedReviews(snapshot, old.reviews, perApp: keepingReviews)
+            }
             let pins = Dictionary(old.apps.map { ($0.id, $0.isPinned) }, uniquingKeysWith: { first, _ in first })
             for index in next.apps.indices {
                 next.apps[index].isPinned = pins[next.apps[index].id] ?? next.apps[index].isPinned

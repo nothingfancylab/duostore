@@ -1,5 +1,5 @@
 /// Accent colour slot for an app; hex values live in the theme.
-public enum AppTint: Int, CaseIterable, Hashable, Sendable {
+public enum AppTint: Int, CaseIterable, Hashable, Codable, Sendable {
     case lime, cyan, amber, violet, rose, blue, fuchsia
 }
 
@@ -14,7 +14,7 @@ public struct StatusSentence: Hashable, Sendable {
     }
 }
 
-public struct AppSummary: Identifiable, Hashable, Sendable {
+public struct AppSummary: Identifiable, Hashable, Codable, Sendable {
     public let id: AppID
     public var name: String
     public var tint: AppTint

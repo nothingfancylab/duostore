@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ReviewState: Hashable, Sendable {
+public enum ReviewState: Hashable, Codable, Sendable {
     case needsReply
     case replied
 }
@@ -13,7 +13,7 @@ public struct ReviewID: Hashable, Codable, Sendable {
     }
 }
 
-public struct ReviewReply: Hashable, Sendable {
+public struct ReviewReply: Hashable, Codable, Sendable {
     public let text: String
     public let date: Date
     public let viaMCP: Bool
@@ -35,7 +35,7 @@ public struct ReviewReply: Hashable, Sendable {
     }
 }
 
-public struct Review: Identifiable, Hashable, Sendable {
+public struct Review: Identifiable, Hashable, Codable, Sendable {
     public let id: ReviewID
     public let app: AppID
     public let store: Store

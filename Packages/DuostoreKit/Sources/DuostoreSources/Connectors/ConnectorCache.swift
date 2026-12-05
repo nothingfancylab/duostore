@@ -1,0 +1,61 @@
+import DuostoreCore
+import Foundation
+
+/// The report days a connection has read, kept between launches so a sync asks only for the missing ones.
+/// Only what the source returned: never a key, token, vendor number or other credential.
+public struct ConnectorCache: Equatable, Codable, Sendable {
+    /// Report days kept, counted back from today; older ones are pruned when the cache is stored.
+    public static let keptDayCount = 400
+
+    /// Sales report rows per UTC report day; an empty day is final (no report is coming).
+    public var salesDays: [Date: [ASCSalesRow]]
+    /// Analytics rows per app id and processing day of the file they came from.
+    public var analyticsFiles: [String: [Date: [ASCAnalyticsRow]]]
+    /// The UTC day an analytics request was made from this Mac, per app id.
+    public var analyticsRequested: [String: Date]
+
+    public init(
+        salesDays: [Date: [ASCSalesRow]] = [:], analyticsFiles: [String: [Date: [ASCAnalyticsRow]]] = [:],
+        analyticsRequested: [String: Date] = [:]
+    ) {
+        self.salesDays = salesDays
+        self.analyticsFiles = analyticsFiles
+        self.analyticsRequested = analyticsRequested
+    }
+
+    /// The first UTC day kept when today is the day of `now`.
+    static func horizon(_ now: Date) -> Date {
+        UTCDays.start(of: now).addingTimeInterval(-Double(keptDayCount) * 86400)
+    }
+}
+
+public extension ASCConnector {
+    func cache() async -> ConnectorCache? {
+        let horizon = ConnectorCache.horizon(now())
+        await salesDays.prune(before: horizon)
+        await analyticsCache.prune(before: horizon)
+        return await ConnectorCache(
+            salesDays: salesDays.all(), analyticsFiles: analyticsCache.allFiles(),
+            analyticsRequested: analyticsCache.allRequested()
+        )
+    }
+
+    func seed(_ cache: ConnectorCache) async {
+        let horizon = ConnectorCache.horizon(now())
+        await salesDays.seed(cache.salesDays.filter { $0.key >= horizon })
+        await analyticsCache.seed(
+            files: cache.analyticsFiles.mapValues { $0.filter { $0.key >= horizon } },
+            requested: cache.analyticsRequested
+        )
+    }
+
+    /// The analytics files always carry over: they belong to the same key's apps. The sales days carry over
+    /// only when the vendor number did not change, since another number names another account's reports.
+    func adopt(_ previous: any SourceConnector) async {
+        guard let previous = previous as? ASCConnector, var cache = await previous.cache() else { return }
+        if previous.vendorNumber != vendorNumber {
+            cache.salesDays = [:]
+        }
+        await seed(cache)
+    }
+}

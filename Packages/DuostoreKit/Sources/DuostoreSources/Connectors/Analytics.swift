@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// The analytics report events Duostore reads.
-public enum AnalyticsEvent: String, Sendable, CaseIterable {
+public enum AnalyticsEvent: String, Codable, Sendable, CaseIterable {
     case impression
     case pageView
 
@@ -17,7 +17,7 @@ public enum AnalyticsEvent: String, Sendable, CaseIterable {
 }
 
 /// Counts of one app, day, event and source type, from Apple's App Store Discovery and Engagement report.
-public struct AnalyticsEntry: Equatable, Sendable {
+public struct AnalyticsEntry: Equatable, Codable, Sendable {
     /// The UTC start of the report's "Date".
     public let day: Date
     public let event: AnalyticsEvent
@@ -34,7 +34,7 @@ public struct AnalyticsEntry: Equatable, Sendable {
 }
 
 /// One app's analytics: where its report request stands and the counts read so far.
-public struct AppAnalytics: Equatable, Sendable {
+public struct AppAnalytics: Equatable, Codable, Sendable {
     public var state: AnalyticsState
     public var entries: [AnalyticsEntry]
     /// The first day the files read cover. Days before it are not counted, not zero.
@@ -50,8 +50,8 @@ public struct AppAnalytics: Equatable, Sendable {
     }
 }
 
-/// The analytics files a connection has read, and the requests it made, for the life of the connection.
-/// Apple keeps a file 35 days; what was read stays here so the 62 days shown keep their older part.
+/// The analytics files a connection has read, and the requests it made. Apple keeps a file 35 days; what was
+/// read stays here, and in the stored snapshot across launches, so the 62 days shown keep their older part.
 actor AnalyticsCache {
     /// Rows per app and processing day of the instance they came from.
     private var files: [String: [Date: [ASCAnalyticsRow]]] = [:]
@@ -87,18 +87,40 @@ actor AnalyticsCache {
         requested[app]
     }
 
+    func allFiles() -> [String: [Date: [ASCAnalyticsRow]]] {
+        files
+    }
+
+    func allRequested() -> [String: Date] {
+        requested
+    }
+
+    /// Adds what an earlier launch read; a file or request of this connection stays as it is.
+    func seed(files stored: [String: [Date: [ASCAnalyticsRow]]], requested days: [String: Date]) {
+        for (app, appFiles) in stored {
+            files[app, default: [:]].merge(appFiles) { current, _ in current }
+        }
+        requested.merge(days) { current, _ in current }
+    }
+
+    /// Drops files processed before `day`.
+    func prune(before day: Date) {
+        files = files.mapValues { $0.filter { $0.key >= day } }.filter { !$0.value.isEmpty }
+    }
+
     /// The app's rows for `days`. Apple restates a day in later files, so a day's rows come from the newest
     /// file that has the day, never from several ("use the latest instance"). Files whose processing day
-    /// is before the window are dropped. `firstDay` is the oldest day any kept file covers.
+    /// is before the window are left out here and kept for longer ranges until `prune(before:)`.
+    /// `firstDay` is the oldest day any file in the window covers.
     func rows(app: String, days: [Date]) -> AnalyticsRead {
         guard let start = days.first, let end = days.last else {
             return AnalyticsRead(rows: [], firstDay: nil, lastDay: nil)
         }
-        files[app] = files[app]?.filter { $0.key >= start }
+        let window = files[app]?.filter { $0.key >= start } ?? [:]
         var byDay: [Date: [ASCAnalyticsRow]] = [:]
         var covered: [Date] = []
-        for processingDay in (files[app] ?? [:]).keys.sorted() {
-            let rows = files[app]?[processingDay] ?? []
+        for processingDay in window.keys.sorted() {
+            let rows = window[processingDay] ?? []
             // A file with no rows (every line under Apple's threshold) still covers the day before it.
             covered.append(rows.map(\.day).min() ?? processingDay.addingTimeInterval(-86400))
             let grouped = Dictionary(grouping: rows.filter { $0.appleID == app || $0.appleID.isEmpty }, by: \.day)
@@ -109,7 +131,7 @@ actor AnalyticsCache {
         let shown = byDay.filter { $0.key >= start && $0.key <= end }
         let rows = shown.keys.sorted().flatMap { shown[$0] ?? [] }
         // A file processed on a day covers through the day before it, even when that day has no rows.
-        let newestFile = (files[app]?.keys.max()).map { $0.addingTimeInterval(-86400) }
+        let newestFile = window.keys.max().map { $0.addingTimeInterval(-86400) }
         let last = [shown.keys.max(), newestFile].compactMap(\.self).max()
         let first = covered.min().map { max($0, start) }
         return AnalyticsRead(rows: rows, firstDay: first, lastDay: last.map { min($0, end) })

@@ -14,6 +14,19 @@ actor SalesDayCache {
     func store(_ rows: [ASCSalesRow], for day: Date) {
         reports[day] = rows
     }
+
+    func all() -> [Date: [ASCSalesRow]] {
+        reports
+    }
+
+    /// Adds days read at an earlier launch; a day read by this connection stays as it is.
+    func seed(_ days: [Date: [ASCSalesRow]]) {
+        reports.merge(days) { current, _ in current }
+    }
+
+    func prune(before day: Date) {
+        reports = reports.filter { $0.key >= day }
+    }
 }
 
 /// The sales a fetch brings, and why they may be missing.

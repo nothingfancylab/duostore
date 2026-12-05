@@ -13,7 +13,8 @@ stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
 apps, the state that needs the owner first, in the same shape as get_app_metrics' data.analytics without
 impressions and coverage.
-The detail of a synced Google Play source says that Google Play gives only reviews from the last week.
+The detail of a synced Google Play source says that Google Play gives only reviews from the last week and that
+Duostore keeps the ones it has read since the first sync.
 The detail of a synced App Store Connect source also says what is missing and what the person does in the app:
 without a vendor number, "Add your vendor number in Sources › App Store Connect › Edit…"; with a key whose role
 cannot read sales reports, which roles can and that another key means disconnecting and connecting again.
@@ -23,4 +24,7 @@ button does.
 
 ## Freshness
 
-The state is read when you call. lastSync is when that source last finished a sync; null means never.
+The state is read when you call. lastSync is when that source last finished a sync; null means never. Right after
+the app starts, a source shows the data stored at its last sync with state "cached" and that sync's lastSync until
+the new sync finishes. A failed sync keeps the last good data, with state "cached" (or "needsAction" when the owner
+must fix the connection in the app).

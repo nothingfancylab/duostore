@@ -15,5 +15,6 @@ extension SourceSync {
               await store.ratings != ratings else { return }
         await store.setRatings(ratings, generation: generation)
         emit()
+        await persist(.appStoreConnect)
     }
 }

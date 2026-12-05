@@ -29,5 +29,9 @@ extension SourceSync {
               await store.rates != rates else { return }
         await store.setRates(rates)
         emit()
+        // Kept with every source that has data, so a relaunch within 12 hours does not fetch them again.
+        for kind in SourceKind.allCases where connections[kind] != nil {
+            await persist(kind)
+        }
     }
 }

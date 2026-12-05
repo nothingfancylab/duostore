@@ -24,6 +24,7 @@ public extension SourceSync {
         guard let states, connections[kind]?.generation == connection.generation else { return created.count }
         connections[kind]?.analytics = AnalyticsState.combined(states)
         emit()
+        await persist(kind)
         return created.count
     }
 }

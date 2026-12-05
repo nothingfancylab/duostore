@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// One line of a daily Summary Sales report, reduced to the columns this app reads.
-public struct ASCSalesRow: Equatable, Sendable {
+public struct ASCSalesRow: Equatable, Codable, Sendable {
     public let productType: String
     /// Negative for a refund.
     public let units: Decimal

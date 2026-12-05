@@ -4,9 +4,9 @@ import os
 
 /// The App Store ratings of the connected apps, from Apple's public lookup. One request per storefront
 /// with every app id in it, asked one after the other; fetched at most once every 12 hours for the same
-/// apps and kept in memory only. The request is a plain GET with no header but `Accept`, carrying only
-/// the apps' public ids and a country code. A failed fetch keeps the last good ratings and is tried again
-/// on the next call.
+/// apps, also across launches: the ratings and their fetch time are kept in the stored App Store Connect
+/// snapshot. The request is a plain GET with no header but `Accept`, carrying only the apps' public ids and
+/// a country code. A failed fetch keeps the last good ratings and is tried again on the next call.
 public actor AppRatings {
     public static let maxAge: TimeInterval = 12 * 60 * 60
     static let maxStorefronts = 12
@@ -58,6 +58,20 @@ public actor AppRatings {
             log.error("ratings: fetch failed (\(String(describing: type(of: error)), privacy: .public))")
         }
         return latest
+    }
+
+    /// The last good ratings, when and for which apps they were fetched; nil before a fetch succeeded.
+    public func stored() -> StoredRatings? {
+        guard let latest, let fetchedAt else { return nil }
+        return StoredRatings(ratings: latest, fetchedAt: fetchedAt, apps: fetchedFor)
+    }
+
+    /// Starts from ratings an earlier launch fetched, unless newer ones are in hand.
+    public func restore(_ stored: StoredRatings) {
+        guard stored.fetchedAt > fetchedAt ?? .distantPast else { return }
+        latest = stored.ratings
+        fetchedAt = stored.fetchedAt
+        fetchedFor = stored.apps
     }
 
     private func fetch(_ ids: [AppID], storefronts: [String]) async throws -> StoreRatings {

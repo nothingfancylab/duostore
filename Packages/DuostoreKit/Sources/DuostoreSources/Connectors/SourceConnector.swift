@@ -33,6 +33,16 @@ public protocol SourceConnector: Sendable {
     /// account, so it runs only on the person's action, once, never retried. A source without analytics
     /// reports throws `SourceFailure`.
     func requestAnalytics(apps: [AppID]) async throws -> [AppID]
+    /// The newest reviews kept per app across syncs, when the source gives only recent ones; nil when each
+    /// sync's reviews replace the earlier ones as a whole.
+    static var reviewsKeptPerApp: Int? { get }
+    /// The report days this connection has read, for the stored snapshot; nil for a source that keeps none.
+    /// Days older than `ConnectorCache.keptDayCount` are pruned first.
+    func cache() async -> ConnectorCache?
+    /// Starts from the report days an earlier launch read, so a sync asks only for the missing ones.
+    func seed(_ cache: ConnectorCache) async
+    /// Takes over what `previous` read when the connection is edited, as far as it still applies.
+    func adopt(_ previous: any SourceConnector) async
 }
 
 public extension SourceConnector {
@@ -60,10 +70,22 @@ public extension SourceConnector {
     func requestAnalytics(apps _: [AppID]) async throws -> [AppID] {
         throw SourceFailure("\(Self.descriptor.kind.displayName) has no analytics reports to turn on.")
     }
+
+    static var reviewsKeptPerApp: Int? {
+        nil
+    }
+
+    func cache() async -> ConnectorCache? {
+        nil
+    }
+
+    func seed(_: ConnectorCache) async {}
+
+    func adopt(_: any SourceConnector) async {}
 }
 
 /// What one sync of one source brought. It replaces the previous snapshot as a whole.
-public struct SourceSnapshot: Equatable, Sendable {
+public struct SourceSnapshot: Equatable, Codable, Sendable {
     public var apps: [AppSummary]
     /// The version before the current one, for apps that have one.
     public var previousVersions: [AppID: String]

@@ -88,7 +88,7 @@ public enum StatusLevel: Hashable, Sendable {
     }
 }
 
-public enum ReleaseStatus: Hashable, Sendable {
+public enum ReleaseStatus: Hashable, Codable, Sendable {
     case live
     case waitingForReview
     case inReview
@@ -125,7 +125,7 @@ public enum ReleaseStatus: Hashable, Sendable {
     }
 }
 
-public struct StoreListing: Hashable, Sendable {
+public struct StoreListing: Hashable, Codable, Sendable {
     public let store: Store
     public let version: String
     public let status: ReleaseStatus

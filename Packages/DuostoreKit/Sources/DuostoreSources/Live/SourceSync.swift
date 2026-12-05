@@ -30,6 +30,8 @@ public actor SourceSync {
         var notes: [String] = []
         /// Apple's analytics reports over the apps, after a good sync; nil for a source without them.
         var analytics: AnalyticsState?
+        /// Showing what an earlier launch stored, until this launch's first good sync.
+        var restored = false
     }
 
     let secrets: any SecretStore
@@ -37,7 +39,7 @@ public actor SourceSync {
     let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
     nonisolated let connectorTypes: [SourceKind: any SourceConnector.Type]
-    private let log = Logger(subsystem: "com.nothingfancylab.duostore", category: "sync")
+    let log = Logger(subsystem: "com.nothingfancylab.duostore", category: "sync")
 
     var connections: [SourceKind: Connection] = [:]
     /// Sources whose Keychain item exists but could not be used, with the sentence to show.
@@ -55,6 +57,8 @@ public actor SourceSync {
     let displayCurrencies: any DisplayCurrencyStore
     /// Nil in tests that do not read ratings: no lookup request is made.
     let appRatings: AppRatings?
+    /// What each connected source gave, kept between launches.
+    let snapshotStore: any SnapshotStore
 
     public init(
         secrets: any SecretStore,
@@ -64,8 +68,10 @@ public actor SourceSync {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         exchangeRates: ExchangeRates? = nil,
         displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),
-        appRatings: AppRatings? = nil
+        appRatings: AppRatings? = nil,
+        snapshots: any SnapshotStore = InMemorySnapshotStore()
     ) {
+        snapshotStore = snapshots
         self.exchangeRates = exchangeRates
         self.appRatings = appRatings
         self.displayCurrencies = displayCurrencies
@@ -85,18 +91,25 @@ public actor SourceSync {
 
     // MARK: - Lifecycle
 
-    /// Reads each Keychain item, syncs the connected sources once, then syncs every `interval`.
+    /// Reads each Keychain item and shows what each connected source stored at its last sync, then syncs
+    /// the connected sources once, then every `interval`. Stored data of a source with no Keychain item is
+    /// deleted.
     public func start() async {
         guard timer == nil else { return }
         for kind in SourceKind.allCases {
             guard let type = connectorTypes[kind] else { continue }
             do {
-                guard let secret = try secrets.read(account: kind.rawValue) else { continue }
+                guard let secret = try secrets.read(account: kind.rawValue) else {
+                    snapshotStore.delete(kind)
+                    continue
+                }
                 try install(kind, type.init(secret: secret, transport: transport, now: now))
             } catch {
                 broken[kind] = SourceSentence.keychainRead
                 log.error("\(kind.rawValue, privacy: .public): stored key could not be used")
+                continue
             }
+            await restore(kind)
         }
         emit()
         timer = Task { [weak self, sleep] in
@@ -178,7 +191,7 @@ public actor SourceSync {
         return generation
     }
 
-    private func isCurrent(_ kind: SourceKind, _ generation: Int) -> Bool {
+    func isCurrent(_ kind: SourceKind, _ generation: Int) -> Bool {
         connections[kind]?.generation == generation
     }
 
@@ -262,15 +275,19 @@ public actor SourceSync {
         switch result {
         case let .success(snapshot):
             guard !Task.isCancelled else { return nil }
-            await store.replace(kind, with: snapshot, generation: generation)
+            let keeping = connectorTypes[kind]?.reviewsKeptPerApp
+            await store.replace(kind, with: snapshot, generation: generation, keepingReviews: keeping)
             guard isCurrent(kind, generation) else { return nil }
             connections[kind]?.lastSync = now()
+            connections[kind]?.restored = false
             connections[kind]?.failure = nil
             connections[kind]?.retryNotBefore = nil
             connections[kind]?.apps = snapshot.apps.map(\.id)
             connections[kind]?.notes = connectorTypes[kind]?.notes(for: snapshot) ?? []
             connections[kind]?.analytics = AnalyticsState.combined(snapshot.analytics.values.map(\.state))
             log.info("\(kind.rawValue, privacy: .public): synced")
+            // Saved at once, so a quit or a slow public host after it loses nothing just read.
+            await persist(kind)
             return nil
         case let .failure(error):
             guard !Task.isCancelled, !(error is CancellationError) else { return nil }
@@ -281,7 +298,10 @@ public actor SourceSync {
             return failure.sentence
         }
     }
+}
 
+/// How a failed fetch is shown and logged.
+extension SourceSync {
     private static func failure(for error: any Error, _ kind: SourceKind) -> Failure {
         let needsAction = switch error as? SourceError {
         case .unauthorized, .forbidden, .invalidKey: true

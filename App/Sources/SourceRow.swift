@@ -40,7 +40,8 @@ struct SourceRow: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "The key is removed from this Mac's Keychain and its data is cleared from Duostore. "
+                "The key is removed from this Mac's Keychain and the data Duostore keeps for it on this Mac "
+                    + "is deleted. "
                     + "Nothing changes in \(source.kind.displayName)."
             )
         }

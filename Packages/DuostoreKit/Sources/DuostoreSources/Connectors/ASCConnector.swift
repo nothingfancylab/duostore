@@ -84,9 +84,9 @@ public struct ASCConnector: SourceConnector {
     let client: ASCClient
     let vendorNumber: String?
     let now: @Sendable () -> Date
-    /// Report days already read, kept for the life of this connection.
+    /// Report days already read; seeded from the stored snapshot at launch (see `ConnectorCache`).
     let salesDays = SalesDayCache()
-    /// Analytics files already read and requests made, kept for the life of this connection.
+    /// Analytics files already read and requests made; seeded from the stored snapshot at launch.
     let analyticsCache = AnalyticsCache()
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {

@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// One day's reference rates against the euro: units of each currency per 1 EUR.
-public struct CurrencyRates: Equatable, Sendable {
+public struct CurrencyRates: Equatable, Codable, Sendable {
     public static let base = "EUR"
     /// The currencies the European Central Bank publishes, besides the euro. The dropdown and the default
     /// use this list, so they work before any rates are fetched.

@@ -207,8 +207,8 @@ extension LiveStore: MetricsRepository {
         let isPlay = kind == .googlePlay
         let versions = isPlay ? "Not available from \(name)" : "\(name) version and release status"
         let note = isPlay
-            ? "Reviews written or changed in the last week, up to \(GooglePlayConnector.reviewsPerApp) per app: "
-            + "Google Play gives no older ones."
+            ? "Google Play gives only reviews written or changed in the last week; Duostore keeps them from "
+            + "the first sync on, the newest \(GooglePlayConnector.reviewsPerApp) per app."
             : "The newest \(ASCConnector.reviewsPerApp) reviews of each app."
         return [
             "funnel": absent,

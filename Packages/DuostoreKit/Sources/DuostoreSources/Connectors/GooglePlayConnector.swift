@@ -10,7 +10,11 @@ public struct GooglePlayConnector: SourceConnector {
     /// A service-account key file is about 2.4 KB; anything larger is not one.
     static let maxKeyBytes = 16 * 1024
 
-    public static let syncNote: String? = "Google Play gives only reviews written or changed in the last week."
+    /// Google gives only the last week's reviews, so each sync adds to the ones kept from earlier syncs.
+    public static let reviewsKeptPerApp: Int? = reviewsPerApp
+
+    public static let syncNote: String? = "Google Play gives only reviews written or changed in the last week; "
+        + "Duostore keeps the ones it has read since the first sync."
 
     public static let descriptor = SourceDescriptor(
         kind: .googlePlay,
@@ -32,7 +36,8 @@ public struct GooglePlayConnector: SourceConnector {
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .googlePlay),
         note: "Reads the reviews of the apps you name and sends your replies. Google gives only reviews "
-            + "written or changed in the last week, so older reviews do not appear.",
+            + "written or changed in the last week, so Duostore shows those and keeps them from the first sync on; "
+            + "older ones do not appear.",
         steps: [
             "In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).",
             "In the same project, enable the Google Play Android Developer API.",

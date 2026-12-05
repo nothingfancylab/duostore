@@ -18,9 +18,9 @@ public extension SourceSync {
     }
 
     /// Builds the updated secret from the stored one, makes one read with it, then replaces the Keychain
-    /// item and the live connector and syncs. Any failure leaves the old connection as it was. The data
-    /// stays until the new connection's sync replaces it; the last sync time and apps carry over, so no
-    /// first-sync progress shows.
+    /// item and the live connector and syncs. Any failure leaves the old connection as it was. The data,
+    /// stored too, stays until the new connection's sync replaces it; the last sync time, apps and the report
+    /// days that still apply carry over, so no first-sync progress shows and no read day is asked for again.
     func update(_ kind: SourceKind, fields: [String: String]) async throws {
         guard let type = connectorType(kind), let old = connections[kind] else { throw Self.notConnected(kind) }
         let editable = Set(type.descriptor.fields.filter(\.isEditable).map(\.id))
@@ -39,6 +39,7 @@ public extension SourceSync {
         } catch {
             throw SourceFailure(SourceSentence.sentence(for: error, kind: kind))
         }
+        await connector.adopt(old.connector)
         // Disconnected or connected again while the read ran: that newer state wins.
         guard connections[kind]?.generation == old.generation else { throw Self.notConnected(kind) }
         do {
@@ -49,10 +50,12 @@ public extension SourceSync {
         let stale = drop(kind)
         install(kind, connector)
         connections[kind]?.lastSync = old.lastSync
+        connections[kind]?.restored = old.restored
         connections[kind]?.apps = old.apps
         connections[kind]?.notes = old.notes
         connections[kind]?.analytics = old.analytics
         await store.fence(kind, through: stale)
+        await persist(kind)
         emit()
         Task { _ = await self.sync() }
     }

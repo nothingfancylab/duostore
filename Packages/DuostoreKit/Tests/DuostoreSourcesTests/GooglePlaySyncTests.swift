@@ -50,7 +50,8 @@ struct GooglePlaySyncTests {
         #expect(row.state == .synced)
         #expect(row.account == "Service account · \(Fixtures.email)")
         #expect(row.detail == "Last pull finished without errors. "
-            + "Google Play gives only reviews written or changed in the last week.")
+            + "Google Play gives only reviews written or changed in the last week; "
+            + "Duostore keeps the ones it has read since the first sync.")
         #expect(row.apps == [AppID(rawValue: Self.package)])
     }
 

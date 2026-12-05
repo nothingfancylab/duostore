@@ -3,7 +3,7 @@ import Foundation
 
 /// One app's App Store rating over the storefronts asked: the storefront averages weighted by their
 /// rating counts. All versions count.
-public struct AppRating: Equatable, Sendable {
+public struct AppRating: Equatable, Codable, Sendable {
     public let average: Double
     public let count: Int
     /// Two-letter codes of the storefronts that have ratings for the app, in the order they were asked.
@@ -17,7 +17,7 @@ public struct AppRating: Equatable, Sendable {
 }
 
 /// What one ratings fetch gave. An app with no rating in any storefront asked is not in `apps`.
-public struct StoreRatings: Equatable, Sendable {
+public struct StoreRatings: Equatable, Codable, Sendable {
     /// Two-letter codes of the storefronts asked, in order.
     public let storefronts: [String]
     public let apps: [AppID: AppRating]

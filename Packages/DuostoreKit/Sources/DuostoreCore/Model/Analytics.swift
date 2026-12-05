@@ -3,7 +3,7 @@ import Foundation
 /// Where Apple's analytics reports (page views, impressions, traffic sources) stand for one App Store app.
 /// Duostore reads them only when a report request already exists; it creates one only when the person
 /// asks for it.
-public enum AnalyticsState: Hashable, Sendable {
+public enum AnalyticsState: Hashable, Codable, Sendable {
     /// No report request exists for the app.
     case notRequested
     /// A request exists and Apple has not delivered data yet. `requested` is the UTC day the request was

@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// What a sales report line counts.
-public enum SalesKind: String, Sendable, CaseIterable {
+public enum SalesKind: String, Codable, Sendable, CaseIterable {
     /// A first-time download of an app, free or paid.
     case download
     case redownload
@@ -23,7 +23,7 @@ public enum SalesKind: String, Sendable, CaseIterable {
 }
 
 /// Units and proceeds of one app, day, country and kind, in one proceeds currency.
-public struct SalesEntry: Equatable, Sendable {
+public struct SalesEntry: Equatable, Codable, Sendable {
     /// The UTC start of the report day.
     public let day: Date
     public let app: AppID
@@ -50,7 +50,7 @@ public struct SalesEntry: Equatable, Sendable {
 }
 
 /// Why sales may be missing from a snapshot.
-public enum SalesState: Equatable, Sendable {
+public enum SalesState: Equatable, Codable, Sendable {
     /// No vendor number was entered, so no report was asked for.
     case noVendorNumber
     /// The key's role may not read sales reports.

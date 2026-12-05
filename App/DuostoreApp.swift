@@ -54,8 +54,9 @@ struct DuostoreApp: App {
         ))
     }
 
-    /// A normal run shows the person's own data and syncs it. A scripted run (tests, screenshots)
-    /// shows the demo scenario and touches neither the Keychain nor the network: its connect form is
+    /// A normal run shows the person's own data, stored on this Mac between launches, and syncs it. A scripted
+    /// run (tests, screenshots) shows the demo scenario and touches neither the Keychain, the stored data nor
+    /// the network: its connect form is
     /// backed by a store in memory and a transport that refuses every request, and nothing syncs.
     private static func makeModel(_ options: LaunchOptions) -> (AppModel, SourceSync?) {
         guard !options.isScripted else {
@@ -71,7 +72,9 @@ struct DuostoreApp: App {
             transport: transport, now: options.clock,
             exchangeRates: ExchangeRates(transport: transport, now: options.clock),
             displayCurrencies: UserDefaultsDisplayCurrencyStore(),
-            appRatings: AppRatings(transport: transport, now: options.clock, region: Locale.current.region?.identifier)
+            appRatings: AppRatings(transport: transport, now: options.clock, region: Locale.current.region?.identifier),
+            // Only the person's own data is stored; a scripted run keeps everything in memory.
+            snapshots: FileSnapshotStore(directory: MCPHost.defaultDirectory())
         )
         let preview = Demo.repositories(.empty, now: options.clock()).mcp
         let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)

@@ -2,6 +2,8 @@ import DuostoreCore
 import Foundation
 
 extension SourceSync: SourcesRepository {
+    static let restoredDetail = "Showing the data stored at the last sync until this sync finishes."
+
     public func sources() async throws -> [SourceStatus] {
         SourceKind.allCases.map(status)
     }
@@ -36,6 +38,9 @@ extension SourceSync: SourcesRepository {
         } else if let failure = connection.failure {
             state = failure.needsAction ? .needsAction : .cached
             detail = failure.sentence
+        } else if connection.restored {
+            state = .cached
+            detail = Self.restoredDetail
         } else if connection.lastSync == nil {
             state = .synced
             detail = "First sync queued."
@@ -77,13 +82,16 @@ extension SourceSync: ConnectionsRepository {
         // A connection that was there before is replaced as a whole, with its data.
         let stale = drop(kind)
         install(kind, connector)
+        snapshotStore.delete(kind)
         await store.clear(kind, through: stale)
         emit()
         Task { _ = await self.sync() }
     }
 
     /// Deletes the Keychain item first: if that fails nothing else changes. Then the connection and
-    /// any running sync are dropped in one step, so a result that still arrives is ignored.
+    /// any running sync are dropped in one step, so a result that still arrives is ignored, and the
+    /// source's stored data is deleted (a file that could not be is deleted at the next launch, since the
+    /// Keychain item is gone).
     public func disconnect(_ kind: SourceKind) async throws {
         do {
             try deleteSecret(kind)
@@ -91,6 +99,7 @@ extension SourceSync: ConnectionsRepository {
             throw SourceFailure(Self.keychainDelete)
         }
         let stale = drop(kind)
+        snapshotStore.delete(kind)
         await store.clear(kind, through: stale)
         emit()
     }

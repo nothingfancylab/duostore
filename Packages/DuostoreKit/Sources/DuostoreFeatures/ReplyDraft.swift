@@ -30,6 +30,9 @@ public final class ReplyDraft {
     }
 
     public static let sampleNote = "Sample data: this reply is not sent to a store."
+    /// The last thing read before a reply goes to the App Store.
+    public static let liveAppStoreNote =
+        "Posted publicly on the App Store in your name. It can take up to 24 hours to show; change it later in App Store Connect."
 
     private var isPlay: Bool {
         review.store == .googlePlay
@@ -60,7 +63,7 @@ public final class ReplyDraft {
         if isSampleData {
             return isPlay ? "\(limit) \(Self.sampleNote)" : "One reply per review. \(Self.sampleNote)"
         }
-        return isPlay ? limit : "One reply per review. Sending again replaces it. It can take up to 24 hours to show."
+        return isPlay ? limit : Self.liveAppStoreNote
     }
 
     /// Replaces the text with a saved reply.

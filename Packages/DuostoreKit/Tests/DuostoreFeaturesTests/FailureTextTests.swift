@@ -185,7 +185,7 @@ struct FailureTextTests {
         let samplePlay = ReplyDraft(review: play, reviews: app.repositories.reviews, isSampleData: true)
         #expect(samplePlay.note.hasSuffix("Sample data: this reply is not sent to a store."))
         let real = ReplyDraft(review: appStore, reviews: app.repositories.reviews)
-        #expect(real.note == "One reply per review. Sending again replaces it. It can take up to 24 hours to show.")
+        #expect(real.note == ReplyDraft.liveAppStoreNote)
     }
 
     @Test func reviewsModelDraftsKnowSampleData() async throws {

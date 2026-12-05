@@ -117,7 +117,7 @@ struct ReplyDraftTests {
         draft.text = String(repeating: "a", count: 351)
         #expect(draft.canSend)
         #expect(!draft.isOverLimit)
-        #expect(draft.note == "One reply per review. Sending again replaces it. It can take up to 24 hours to show.")
+        #expect(draft.note == ReplyDraft.liveAppStoreNote)
     }
 
     @Test func sendReturnsTheRepliedReview() async throws {

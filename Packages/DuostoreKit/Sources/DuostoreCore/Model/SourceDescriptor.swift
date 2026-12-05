@@ -25,9 +25,12 @@ public struct SourceField: Hashable, Sendable {
 public struct SourceDescriptor: Hashable, Sendable {
     public let kind: SourceKind
     public let fields: [SourceField]
+    /// The sentence shown when a chosen key file cannot be a key (too large, not text).
+    public let invalidKeyMessage: String
 
-    public init(kind: SourceKind, fields: [SourceField]) {
+    public init(kind: SourceKind, fields: [SourceField], invalidKeyMessage: String) {
         self.kind = kind
         self.fields = fields
+        self.invalidKeyMessage = invalidKeyMessage
     }
 }

@@ -127,6 +127,9 @@ struct SourcesScreen: View {
         if let error = app.lastRefreshError {
             InlineProblem(message: error, identifier: "sources.refreshError")
         }
+        if let error = sources.disconnectError {
+            InlineProblem(message: error, identifier: "sources.disconnectError")
+        }
         switch sources.groups {
         case .loading:
             EmptyView()

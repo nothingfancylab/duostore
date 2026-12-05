@@ -66,6 +66,8 @@ public final class SourcesModel {
     public private(set) var groups: Loadable<[SourceGroupSection]> = .loading
     /// False until the first load has applied; the screen shows neither state before that.
     public private(set) var hasLoaded = false
+    /// The failure from the last `disconnect(_:)`, or nil.
+    public private(set) var disconnectError: String?
     /// The app's clock when the shown sources were loaded; ages are measured from it.
     public private(set) var now: Date
 
@@ -124,6 +126,33 @@ public final class SourcesModel {
     public func retry() async {
         await app.refresh()
     }
+
+    /// Opens the connect sheet, on the source's own form when it has one.
+    public func openConnect(_ kind: SourceKind) {
+        app.connectSheetSource = app.connections?.descriptor(for: kind) == nil ? nil : kind
+        app.isConnectSheetPresented = true
+    }
+
+    /// True for a connected source while the person's own data shows.
+    public func canDisconnect(_ source: SourceStatus) -> Bool {
+        app.connections != nil && app.isShowingOwnData && source.state != .notConnected
+    }
+
+    /// Removes the source's key and data, then reloads. A failure is left in `disconnectError`.
+    public func disconnect(_ kind: SourceKind) async {
+        guard let connections = app.connections else { return }
+        do {
+            try await connections.disconnect(kind)
+            disconnectError = nil
+        } catch let failure as SourceFailure {
+            disconnectError = failure.message
+        } catch {
+            disconnectError = Self.disconnectFailure
+        }
+        await app.reload()
+    }
+
+    public static let disconnectFailure = "The source could not be disconnected. Try again."
 
     // MARK: Row text
 

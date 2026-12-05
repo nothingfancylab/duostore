@@ -14,5 +14,6 @@ All notable changes to this project are documented here. The format is based on 
 - Sources: every account the numbers come from and when it last synced.
 - A local MCP server: turn it on from the MCP screen, create and revoke access tokens, switch each tool on or off and see recent calls. It listens on this Mac only and is off by default.
 - A command palette (`⌘K`) to jump to an app, a review or an action, and keyboard shortcuts for navigation, filters and replies.
+- Connect App Store Connect with an API key (read-only): your apps, their version status and their reviews, synced at launch, every 15 minutes and on `⌘R`. The key is kept in the Keychain, the data in memory only, and "Disconnect…" on the Sources screen removes both. Values this source does not give say "Not available".
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.

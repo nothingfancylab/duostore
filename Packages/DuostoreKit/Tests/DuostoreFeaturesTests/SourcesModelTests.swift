@@ -205,4 +205,51 @@ extension SourcesModelTests {
         #expect(sources.groups == before)
         #expect(!sources.isEmpty)
     }
+
+    @Test func disconnectIsOfferedOnlyForAConnectedSourceOnOwnData() async {
+        let (sampleApp, sample) = await loadedSources(.sample)
+        sampleApp.connections = FakeConnections()
+        #expect(!sample.canDisconnect(status(.appStoreConnect, .synced)))
+
+        let own = AppModel(ownData: Demo.repositories(.sample, now: fixedNow), clock: { fixedNow })
+        let sources = SourcesModel(app: own)
+        #expect(!sources.canDisconnect(status(.appStoreConnect, .synced)), "no connections repository")
+        own.connections = FakeConnections()
+        #expect(sources.canDisconnect(status(.appStoreConnect, .synced)))
+        #expect(sources.canDisconnect(status(.appStoreConnect, .needsAction)))
+        #expect(sources.canDisconnect(status(.appStoreConnect, .cached)))
+        #expect(!sources.canDisconnect(status(.appStoreConnect, .notConnected)))
+    }
+
+    @Test func disconnectAsksOnceAndKeepsAFailure() async {
+        let own = AppModel(ownData: Demo.repositories(.sample, now: fixedNow), clock: { fixedNow })
+        let fake = FakeConnections()
+        own.connections = fake
+        let sources = SourcesModel(app: own)
+        let revision = own.dataRevision
+        await sources.disconnect(.appStoreConnect)
+        #expect(fake.disconnects == [.appStoreConnect])
+        #expect(sources.disconnectError == nil)
+        #expect(own.dataRevision == revision + 1)
+
+        fake.fail(with: SourceFailure("Duostore could not remove the key from the Keychain."))
+        await sources.disconnect(.appStoreConnect)
+        #expect(sources.disconnectError == "Duostore could not remove the key from the Keychain.")
+        fake.fail(with: FakeConnections.Other())
+        await sources.disconnect(.appStoreConnect)
+        #expect(sources.disconnectError == SourcesModel.disconnectFailure)
+        fake.fail(with: nil)
+        await sources.disconnect(.appStoreConnect)
+        #expect(sources.disconnectError == nil)
+    }
+
+    @Test func connectOpensTheFormOnlyForASourceThatHasOne() async {
+        let (app, sources) = await loadedSources(.empty)
+        app.connections = FakeConnections()
+        sources.openConnect(.appStoreConnect)
+        #expect(app.isConnectSheetPresented)
+        #expect(app.connectSheetSource == .appStoreConnect)
+        sources.openConnect(.googlePlay)
+        #expect(app.connectSheetSource == nil)
+    }
 }

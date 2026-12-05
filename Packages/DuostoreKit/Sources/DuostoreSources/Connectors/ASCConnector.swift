@@ -18,7 +18,7 @@ public struct ASCConnector: SourceConnector {
             help: "The .p8 file downloaded when the key was created in \(keyPlace).",
             kind: .keyFile(extensions: ["p8"])
         )
-    ])
+    ], invalidKeyMessage: SourceError.invalidKey.sentence)
 
     public static func secret(from fields: [String: String]) throws -> Data {
         func value(_ id: String) -> String? {

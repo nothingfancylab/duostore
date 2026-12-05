@@ -8,7 +8,7 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 
 **Privacy promise:** no backend, no telemetry, no analytics. The app talks only to the services you connect. See [PRIVACY.md](PRIVACY.md).
 
-**Status:** early preview. The interface runs on sample data and the local MCP server works on it; connecting stores is not built yet.
+**Status:** early preview. App Store Connect can be connected, read-only: your apps, their version status and their reviews. Everything else runs on sample data for now, and the other sources are not built yet.
 
 ## What it looks like
 
@@ -25,6 +25,20 @@ More screenshots: [Sources](docs/screenshots/sources.png) and [the command palet
 ## Try it without connecting anything
 
 The app has a Sample data mode with invented apps, numbers and reviews, so you can see every screen without an App Store Connect or Google Play account. On first launch, choose "Explore with sample data" on the Overview screen (it is also on Sources and in the connect sheet, `⌘N`). In a debug build you can also switch with Debug › Scenario › Sample. A "Sample data" label stays in the top bar while it is on, and nothing you do there reaches a store.
+
+## Connect App Store Connect
+
+This version reads App Store Connect and changes nothing there.
+
+1. In App Store Connect, open Users and Access › Integrations › App Store Connect API and create a team key. A role that can read apps and reviews is enough. Note the Issuer ID and the Key ID and download the `.p8` file (it can be downloaded once).
+2. In Duostore, press `⌘N`, choose "Connect" next to App Store Connect, enter the two ids and choose the key file (or paste its text with the Paste button). The key's text is never shown.
+3. Choose "Test and Connect". Duostore makes one read to check the key, saves it in this Mac's Keychain and starts the first sync. A refused key is not saved.
+
+What syncs: your apps, the newest version and its status for each platform, and the newest 500 reviews of each app with your replies. It syncs at launch, every 15 minutes while the app is open, and on `⌘R`. The data is kept in memory only, so it is read again at each launch.
+
+What this version does not give: revenue, subscribers, downloads, ratings, the conversion funnel, traffic and countries show "Not available from App Store Connect", and a review has no app version or language. Replying is read-only: answer in App Store Connect and the reply appears at the next sync.
+
+To disconnect, open Sources and choose "Disconnect…" on the App Store Connect row. The key is removed from the Keychain and its data is cleared from Duostore; nothing changes in App Store Connect. While a source is connected, File › Show My Data returns from the sample data to your own.
 
 ## Use Duostore from an assistant
 

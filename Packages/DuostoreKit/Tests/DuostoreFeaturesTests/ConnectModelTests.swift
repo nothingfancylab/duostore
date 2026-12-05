@@ -1,0 +1,186 @@
+import DuostoreCore
+import DuostoreDemo
+@testable import DuostoreFeatures
+import Foundation
+import Testing
+
+private let invalidKey = "This is not a key file."
+
+private let formDescriptor = SourceDescriptor(kind: .appStoreConnect, fields: [
+    SourceField(id: "issuerID", label: "Issuer ID", help: "", kind: .text),
+    SourceField(id: "keyID", label: "Key ID", help: "", kind: .text),
+    SourceField(id: "privateKey", label: "Private key", help: "", kind: .keyFile(extensions: ["txt"]))
+], invalidKeyMessage: invalidKey)
+
+/// Records what it is asked and fails when told to.
+final class FakeConnections: ConnectionsRepository, @unchecked Sendable {
+    struct Other: Error {}
+
+    private let lock = NSLock()
+    private var connectCalls: [[String: String]] = []
+    private var disconnectCalls: [SourceKind] = []
+    private var failure: (any Error)?
+
+    var connects: [[String: String]] {
+        lock.withLock { connectCalls }
+    }
+
+    var disconnects: [SourceKind] {
+        lock.withLock { disconnectCalls }
+    }
+
+    func fail(with error: (any Error)?) {
+        lock.withLock { failure = error }
+    }
+
+    func descriptor(for kind: SourceKind) -> SourceDescriptor? {
+        kind == .appStoreConnect ? formDescriptor : nil
+    }
+
+    func connect(_: SourceKind, fields: [String: String]) async throws {
+        let error = lock.withLock {
+            connectCalls.append(fields)
+            return failure
+        }
+        if let error {
+            throw error
+        }
+    }
+
+    func disconnect(_ kind: SourceKind) async throws {
+        let error = lock.withLock {
+            disconnectCalls.append(kind)
+            return failure
+        }
+        if let error {
+            throw error
+        }
+    }
+}
+
+@MainActor
+struct ConnectModelTests {
+    private static let keyText = "invented key text 7c1e"
+
+    private func make() -> (ConnectModel, FakeConnections) {
+        let app = AppModel(scenario: .empty, clock: { Date(timeIntervalSince1970: 1_780_000_000) })
+        let fake = FakeConnections()
+        app.connections = fake
+        return (ConnectModel(app: app, descriptor: formDescriptor), fake)
+    }
+
+    private func filled() -> (ConnectModel, FakeConnections) {
+        let (model, fake) = make()
+        model.values = ["issuerID": " issuer-1 ", "keyID": "KEY1"]
+        model.useKeyText(Self.keyText)
+        return (model, fake)
+    }
+
+    private func temporaryFile(_ data: Data) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("connect-\(UUID().uuidString).txt")
+        try data.write(to: url)
+        return url
+    }
+
+    @Test func emptyFieldsAreNamedInOrderAndNothingIsAsked() async {
+        let (model, fake) = make()
+        #expect(model.title == "Connect App Store Connect")
+        #expect(await model.connect() == false)
+        #expect(model.error == "Enter the Issuer ID.")
+        model.values["issuerID"] = "issuer-1"
+        #expect(await model.connect() == false)
+        #expect(model.error == "Enter the Key ID.")
+        model.values["keyID"] = "  "
+        #expect(await model.connect() == false)
+        #expect(model.error == "Enter the Key ID.")
+        model.values["keyID"] = "KEY1"
+        #expect(await model.connect() == false)
+        #expect(model.error == "Choose the private key file.")
+        #expect(fake.connects.isEmpty)
+    }
+
+    @Test func aFileThatCannotBeAKeyIsRefused() throws {
+        let (model, _) = make()
+        let large = try temporaryFile(Data(repeating: 0x41, count: ConnectModel.maxKeyBytes + 1))
+        let binary = try temporaryFile(Data([0xFF, 0xFE, 0xFD]))
+        let empty = try temporaryFile(Data())
+        defer { [large, binary, empty].forEach { try? FileManager.default.removeItem(at: $0) } }
+        for url in [large, binary, empty, URL(fileURLWithPath: "/nonexistent/chosen-file")] {
+            model.useKeyText(Self.keyText)
+            model.loadKey(from: url)
+            #expect(!model.hasKey)
+            #expect(model.error == invalidKey)
+        }
+        model.useKeyText(String(repeating: "A", count: ConnectModel.maxKeyBytes + 1))
+        #expect(!model.hasKey)
+        #expect(model.error == invalidKey)
+    }
+
+    @Test func aTextFileIsLoadedAndClearsTheError() throws {
+        let (model, _) = make()
+        model.useKeyText("")
+        #expect(model.error == invalidKey)
+        let file = try temporaryFile(Data(Self.keyText.utf8))
+        defer { try? FileManager.default.removeItem(at: file) }
+        model.loadKey(from: file)
+        #expect(model.hasKey)
+        #expect(model.error == nil)
+        model.removeKey()
+        #expect(!model.hasKey)
+    }
+
+    @Test func connectPassesTheValuesAndDropsTheKey() async {
+        let (model, fake) = filled()
+        #expect(await model.connect())
+        #expect(fake.connects == [["issuerID": "issuer-1", "keyID": "KEY1", "privateKey": Self.keyText]])
+        #expect(!model.hasKey)
+        #expect(model.values.isEmpty)
+        #expect(model.error == nil)
+        #expect(!model.isConnecting)
+    }
+
+    @Test func aFailureShowsItsSentenceAndStillDropsTheKey() async {
+        let (model, fake) = filled()
+        fake.fail(with: SourceFailure("Can't reach App Store Connect."))
+        #expect(await model.connect() == false)
+        #expect(model.error == "Can't reach App Store Connect.")
+        #expect(!model.hasKey)
+        #expect(model.values["keyID"] == "KEY1")
+        // The key has to be chosen again before another try.
+        #expect(await model.connect() == false)
+        #expect(model.error == "Choose the private key file.")
+        #expect(fake.connects.count == 1)
+
+        model.useKeyText(Self.keyText)
+        fake.fail(with: FakeConnections.Other())
+        #expect(await model.connect() == false)
+        #expect(model.error == ConnectModel.failure)
+    }
+
+    @Test func cancelDropsEverything() {
+        let (model, _) = filled()
+        model.cancel()
+        #expect(model.values.isEmpty)
+        #expect(!model.hasKey)
+        #expect(model.error == nil)
+    }
+
+    @Test func printingTheModelNeverShowsTheKeyOrTheValues() {
+        let (model, _) = filled()
+        var dumped = ""
+        dump(model, to: &dumped)
+        for text in [String(describing: model), String(reflecting: model), dumped] {
+            #expect(!text.contains(Self.keyText))
+            #expect(!text.contains("issuer-1"))
+        }
+    }
+
+    @Test func withoutAConnectionsRepositoryItSaysSo() async {
+        let app = AppModel(scenario: .empty)
+        let model = ConnectModel(app: app, descriptor: formDescriptor)
+        model.values = ["issuerID": "a", "keyID": "b"]
+        model.useKeyText(Self.keyText)
+        #expect(await model.connect() == false)
+        #expect(model.error == ConnectModel.notAvailable)
+    }
+}

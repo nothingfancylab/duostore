@@ -89,6 +89,25 @@ Scopes: `--staged` is the index (pre-commit), `--range` is every commit in a `gi
   - Root dot globs (`.*`, `.[!.]*`) are refused for every command except `echo`/`printf` and the pattern of a search. Also refused: `diff -r` over the root, `git add -f`, negated excludes (`-x '!…'`), `gh secret set`, `gh variable set` and `gh release upload`. A copy or archive source starting with `..` that resolves to the project root or a parent of it is refused too.
 - This is a guard against accidents, not a security boundary: a deliberately obfuscated command can evade it. The rule for assistants is simple: never read, print, copy or summarise anything under `.local/` or any key file; ask the owner to run the live test.
 
+## The App Store Connect live test
+
+`ASCLiveTests` reads a real account once: apps, versions and reviews. It is skipped unless `DUOSTORE_LIVE=1`, writes no file, and prints only counts and the raw version states the app does not map to a status (no name, id or review text).
+
+It reads three generic-password items from the Keychain service `com.nothingfancylab.duostore.live-test`, with the accounts `issuerID`, `keyID` and `privateKey` (the text of the key file). The owner adds them in their own terminal, never through an assistant:
+
+```sh
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a issuerID -w '<issuer id>'
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a keyID -w '<key id>'
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a privateKey -w "$(cat <path to the key file>)"
+DUOSTORE_LIVE=1 swift test --package-path Packages/DuostoreKit --filter ASCLiveTests
+```
+
+macOS may ask for permission to read each item, and again after a rebuild, because the test binary is not signed. Remove the items with `security delete-generic-password -s com.nothingfancylab.duostore.live-test -a <account>` when done. Keep these commands out of a shell history that is shared or backed up.
+
+The app itself uses a different service (`com.nothingfancylab.duostore.sources`), filled only by its connect form. An unsigned Debug build falls back to the file-based keychain, so a rebuilt app may ask again for access to its own item.
+
+**The first live run is the owner's.** An assistant never enters, reads or prints the key, and does not run the live test. What the owner reports back from a live run (a count, an unmapped state, a sentence shown in the app) can be used; real app names, ids and review text stay in that conversation and never reach code, fixtures, commit messages or pull requests.
+
 ## MCP tokens and what an assistant reads
 
 - An MCP access token is a credential. Never add it to the repository, paste it into an issue, a pull request, a message or a fixture. Create tokens in the app, copy them straight into the assistant's own configuration, and revoke them when done.

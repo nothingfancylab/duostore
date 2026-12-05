@@ -2,9 +2,17 @@
 
 Report vulnerabilities privately: use the repository's Security tab → Report a vulnerability. Please do not open a public issue.
 
-Scope note: this preview stores no store credentials. From the release that connects to stores, Duostore will store credentials only in the macOS Keychain; any path that writes them elsewhere is in scope.
+Scope note: Duostore stores store credentials only in the macOS Keychain; any path that writes them elsewhere is in scope.
 
 There is no bug bounty.
+
+## Store keys
+
+- An App Store Connect key is saved only after one read with it succeeded, as a Keychain item for this device only (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synced).
+- The key's text is never shown, logged or put in the accessibility tree; the connect form drops it after every attempt, successful or not.
+- Requests are read-only, signed with a short-lived token, and go only to `api.appstoreconnect.apple.com`.
+- Errors shown to you are fixed sentences; they never carry a response body.
+- Disconnecting removes the Keychain item first, then clears the data from memory.
 
 ## MCP server
 

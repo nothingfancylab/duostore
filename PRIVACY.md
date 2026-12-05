@@ -1,6 +1,14 @@
 # Privacy
 
-**This preview connects to no service.** It shows invented sample data only: it sends no request to any service, stores no account and reads no store data.
+**This preview connects to nothing until you connect a source.** On sample data it sends no request to any service, stores no account and reads no store data.
+
+When you connect App Store Connect:
+
+- Duostore reads your apps, their versions and version status, and customer reviews with your replies. It changes nothing in App Store Connect.
+- The only requests go from this Mac to Apple's App Store Connect API (`api.appstoreconnect.apple.com`), signed with your key.
+- What is read is kept in memory only. It is not written to disk and is gone when the app quits or you disconnect.
+- The key (Issuer ID, Key ID and the private key) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
+- The key file you choose is read once through the system file dialog; the app has no other access to your files.
 
 The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created, and keeps its settings (a fingerprint of each token, the tool switches and the port) in the app's own folder. Its activity list is kept in memory and is gone when the app quits.
 
@@ -11,4 +19,4 @@ From the first release:
 - The app talks only to the services you connect, and, in the GitHub build once it exists, the update feed. The services the first release can read are the ones the Sources screen lists: App Store Connect, Google Play, RevenueCat, AdMob and Firebase Analytics.
 - Your data stays on your Mac.
 
-You can verify this by reading the code: it is all in this repository, and the app's sandbox entitlements (`App/Duostore.entitlements`) allow outgoing network connections, and incoming ones for the MCP server, which listens on this Mac only.
+You can verify this by reading the code: it is all in this repository, and the app's sandbox entitlements (`App/Duostore.entitlements`) allow outgoing network connections, reading a file you choose, and incoming connections for the MCP server, which listens on this Mac only.

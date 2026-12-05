@@ -55,7 +55,7 @@ struct EmptySources: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Connect") { sources.app.isConnectSheetPresented = true }
+            Button("Connect") { sources.openConnect(kind) }
                 .buttonStyle(.duostore(.secondary))
                 .accessibilityLabel("Connect \(kind.displayName)")
                 .accessibilityIdentifier("sources.row.\(kind.rawValue).action")

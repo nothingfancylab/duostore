@@ -12,6 +12,8 @@ struct SourceRow: View {
     private static let statusWidth: CGFloat = 170
     private static let actionWidth: CGFloat = 84
 
+    @State private var isConfirmingDisconnect = false
+
     private var app: AppModel {
         sources.app
     }
@@ -59,6 +61,19 @@ struct SourceRow: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(source.kind.displayName)
         .accessibilityIdentifier("sources.row.\(source.kind.rawValue)")
+        .confirmationDialog(
+            "Disconnect \(source.kind.displayName)?", isPresented: $isConfirmingDisconnect
+        ) {
+            Button("Disconnect", role: .destructive) {
+                Task { await sources.disconnect(source.kind) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "The key is removed from this Mac's Keychain and its data is cleared from Duostore. "
+                    + "Nothing changes in \(source.kind.displayName)."
+            )
+        }
     }
 
     private var nameCell: some View {
@@ -107,16 +122,28 @@ struct SourceRow: View {
     }
 
     @ViewBuilder private var actionCell: some View {
-        if let action = sources.action(source) {
-            Button(action.title) {
-                switch action {
-                case .retry: Task { await sources.retry() }
-                case .connect, .fix: app.isConnectSheetPresented = true
+        let action = sources.action(source)
+        let canDisconnect = sources.canDisconnect(source)
+        if action != nil || canDisconnect {
+            VStack(alignment: .trailing, spacing: 4) {
+                if let action {
+                    Button(action.title) {
+                        switch action {
+                        case .retry: Task { await sources.retry() }
+                        case .connect, .fix: sources.openConnect(source.kind)
+                        }
+                    }
+                    .buttonStyle(.duostore(.secondary))
+                    .accessibilityLabel("\(action.title) \(source.kind.displayName)")
+                    .accessibilityIdentifier("sources.row.\(source.kind.rawValue).action")
+                }
+                if canDisconnect {
+                    Button("Disconnect…") { isConfirmingDisconnect = true }
+                        .buttonStyle(LinkButtonStyle())
+                        .accessibilityLabel("Disconnect \(source.kind.displayName)")
+                        .accessibilityIdentifier("sources.row.\(source.kind.rawValue).disconnect")
                 }
             }
-            .buttonStyle(.duostore(.secondary))
-            .accessibilityLabel("\(action.title) \(source.kind.displayName)")
-            .accessibilityIdentifier("sources.row.\(source.kind.rawValue).action")
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             Color.clear.frame(height: 1)

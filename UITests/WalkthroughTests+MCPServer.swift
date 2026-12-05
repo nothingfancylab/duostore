@@ -156,14 +156,17 @@ extension WalkthroughTests {
 
     /// The accessibility audit on what is showing. Where the display is smaller than the window the
     /// contrast check is skipped, as in `testAccessibilityAudit`.
-    private func audit(_ app: XCUIApplication, _ what: String, includingContrast: Bool = true) throws {
+    func audit(
+        _ app: XCUIApplication, _ what: String, includingContrast: Bool = true,
+        sheet identifier: String = "sheet.newToken"
+    ) throws {
         var types = XCUIAccessibilityAuditType.all
         let frame = app.windows["Duostore"].frame
         if !includingContrast || !displayFits(frame.size, window: frame) {
             types.remove(.contrast)
         }
         var issues: [String] = []
-        let sheet = app.descendants(matching: .any)["sheet.newToken"]
+        let sheet = app.descendants(matching: .any)[identifier]
         let sheetFrame = sheet.exists ? sheet.frame : .null
         try app.performAccessibilityAudit(for: types) { issue in
             // AppKit hosts a sheet in an unlabelled group of the sheet's own size. It is not an element

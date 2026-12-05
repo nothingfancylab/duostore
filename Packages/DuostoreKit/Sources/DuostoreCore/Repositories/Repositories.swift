@@ -37,6 +37,12 @@ public protocol ConnectionsRepository: Sendable {
     func connect(_ kind: SourceKind, fields: [String: String]) async throws
     /// Cancels any sync, deletes the Keychain item, clears the source's data. Throws `SourceFailure`.
     func disconnect(_ kind: SourceKind) async throws
+    /// The stored values of a connected source's text fields that may be shown, by field id: the editable
+    /// ones and those shown read-only. Never a key. Throws `SourceFailure`.
+    func currentValues(_ kind: SourceKind) async throws -> [String: String]
+    /// Changes the editable fields of a connected source, keeping its key: checks the values, makes one
+    /// read, then replaces the Keychain item and syncs. Throws `SourceFailure`; nothing changes on failure.
+    func update(_ kind: SourceKind, fields: [String: String]) async throws
 }
 
 /// A source could not be reached, connected or disconnected. `message` is the sentence shown as is.

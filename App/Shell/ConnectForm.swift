@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// The connect form for one source, built from its descriptor: text fields and one key file.
 /// The key comes from "Choose File…" or the system Paste button and is never shown; the form only
 /// says whether one is loaded. "Test and Connect" makes one read, then saves the key in the Keychain.
+/// The edit form of a connected source shows only the editable fields, the others read-only, and no key.
 struct ConnectForm: View {
     @Bindable var model: ConnectModel
     let scenarios: ScenarioController
@@ -20,11 +21,25 @@ struct ConnectForm: View {
                 .foregroundStyle(Theme.Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
-            if !model.descriptor.steps.isEmpty {
+            if !model.descriptor.note.isEmpty, !model.isEditing {
+                help(model.descriptor.note)
+                    .accessibilityIdentifier("connect.note")
+            }
+
+            if !model.descriptor.steps.isEmpty, !model.isEditing {
                 steps
             }
 
-            ForEach(model.descriptor.fields, id: \.id) { field in
+            ForEach(model.readOnlyFields, id: \.id) { field in
+                readOnlyField(field)
+            }
+
+            if model.keepsKey {
+                help(ConnectModel.keyStays)
+                    .accessibilityIdentifier("connect.keyStays")
+            }
+
+            ForEach(model.inputFields, id: \.id) { field in
                 switch field.kind {
                 case .text: textField(field)
                 case let .keyFile(extensions): keyField(field, extensions: extensions)
@@ -44,7 +59,7 @@ struct ConnectForm: View {
                 .buttonStyle(.duostore(.secondary, size: .regular))
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("connect.cancel")
-                Button(model.isConnecting ? "Testing…" : "Test and Connect", action: connect)
+                Button(model.submitTitle, action: connect)
                     .buttonStyle(.duostore(.primary, size: .regular))
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.isConnecting)
@@ -52,7 +67,22 @@ struct ConnectForm: View {
             }
         }
         .interactiveDismissDisabled(model.isConnecting)
+        .task { await model.loadCurrentValues() }
         .onDisappear { model.cancel() }
+    }
+
+    /// A stored value the edit form shows but does not change, such as the Key ID.
+    private func readOnlyField(_ field: SourceField) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fieldLabel(field.label)
+            Text(model.fixedValues[field.id] ?? "")
+                .font(Theme.Font.mono)
+                .foregroundStyle(Theme.Color.textSecondary)
+                .textSelection(.enabled)
+                .accessibilityLabel(field.label)
+                .accessibilityValue(model.fixedValues[field.id] ?? "")
+                .accessibilityIdentifier("connect.readOnly.\(field.id)")
+        }
     }
 
     private func textField(_ field: SourceField) -> some View {
@@ -74,7 +104,7 @@ struct ConnectForm: View {
         }
     }
 
-    /// What to do in the source's console first, numbered, with a link to where it starts.
+    /// What to do in the source's console first, numbered, then a link to each page the steps mention.
     private var steps: some View {
         VStack(alignment: .leading, spacing: 6) {
             fieldLabel("Before you start")
@@ -84,17 +114,23 @@ struct ConnectForm: View {
                     .foregroundStyle(Theme.Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 16) {
-                if let link = model.descriptor.stepsLink {
-                    pageLink(link, identifier: "connect.steps.link")
-                }
-                if let link = model.descriptor.guideLink {
-                    pageLink(link, identifier: "connect.steps.guide")
+            FlowLayout(spacing: 16) {
+                ForEach(Array(model.descriptor.links.enumerated()), id: \.offset) { index, link in
+                    pageLink(link, identifier: Self.linkIdentifier(index, of: model.descriptor.links.count))
                 }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Before you start")
+    }
+
+    /// The first link keeps "connect.steps.link" and the last (the source's guide) "connect.steps.guide";
+    /// the pages between them are numbered.
+    private static func linkIdentifier(_ index: Int, of count: Int) -> String {
+        if index == 0 {
+            return "connect.steps.link"
+        }
+        return index == count - 1 ? "connect.steps.guide" : "connect.steps.link.\(index)"
     }
 
     private func pageLink(_ link: SourceLink, identifier: String) -> some View {

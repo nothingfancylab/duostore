@@ -156,7 +156,8 @@ struct SourceSyncFlowTests {
         #expect(try await sync.store.overview(query).firstSync?.percent == 50)
         transport.release()
         await starting.value
-        #expect(await Support.row(sync)?.detail == "Last pull finished without errors.")
+        #expect(await Support.row(sync)?.detail
+            == "Last pull finished without errors. Add your vendor number in Sources › App Store Connect › Edit…")
         #expect(try await sync.store.overview(query).firstSync == nil)
         await sync.stop()
     }

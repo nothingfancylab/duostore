@@ -88,13 +88,15 @@ struct ASCConnectorTests {
         #expect(descriptor.fields.map(\.kind) == [.text, .text, .keyFile(extensions: ["p8"]), .text])
         #expect(descriptor.fields.allSatisfy { !$0.isOptional && !$0.help.isEmpty })
         #expect(descriptor.fields.map(\.placeholder.isEmpty) == [false, false, true, false])
-        #expect(descriptor.steps.count == 3)
-        let links = [descriptor.stepsLink, descriptor.guideLink, descriptor.fields[3].link].compactMap(\.self)
-        #expect(links.map(\.url.host) == [
-            "appstoreconnect.apple.com",
-            "developer.apple.com",
-            "appstoreconnect.apple.com"
+        #expect(descriptor.steps.count == 4)
+        let links = descriptor.links + [descriptor.fields[3].link].compactMap(\.self)
+        #expect(links.map(\.url.absoluteString) == [
+            "https://appstoreconnect.apple.com/access/integrations/api",
+            "https://appstoreconnect.apple.com/itc/payments_and_financial_reports",
+            "https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api",
+            "https://appstoreconnect.apple.com/itc/payments_and_financial_reports"
         ])
+        #expect(descriptor.fields.map(\.isEditable) == [false, false, false, true])
         #expect(links.allSatisfy { $0.url.scheme == "https" })
     }
 

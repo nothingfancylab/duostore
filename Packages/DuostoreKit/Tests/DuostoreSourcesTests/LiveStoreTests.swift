@@ -75,14 +75,16 @@ struct LiveStoreTests {
 
     @Test func attentionListsRejectedListingsAndWaitingReviews() async throws {
         let attention = try await filled().overview(Self.query).attention
-        #expect(attention.map(\.action) == ["Read", "Read", "Reply"])
+        // No vendor number in this snapshot: a row says where to add it.
+        #expect(attention.map(\.action) == ["Read", "Read", "Add", "Reply"])
         #expect(attention[0].title == "Plumeroot 2.1 was rejected")
         #expect(attention[0].level == .problem)
         #expect(attention[0].target == .product(Self.first))
         // Two platforms with the same version and status still get their own row.
-        #expect(Set(attention.map(\.id)).count == 3)
-        #expect(attention[2].title == "2 reviews need a reply")
-        #expect(attention[2].detail == "1 of them is 1 or 2 stars")
+        #expect(Set(attention.map(\.id)).count == 4)
+        #expect(attention[2].id == "sales-vendor-number")
+        #expect(attention[3].title == "2 reviews need a reply")
+        #expect(attention[3].detail == "1 of them is 1 or 2 stars")
         let play = try await filled().overview(MetricQuery(store: .only(.googlePlay), range: .last7Days, now: Self.now))
         #expect(play.attention.isEmpty)
         #expect(play.pulse.isEmpty)
@@ -149,7 +151,7 @@ struct LiveStoreTests {
         let overview = try await store.overview(Self.query)
         #expect(overview.kpis.prefix(3).allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
         #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
-        #expect(overview.attention.isEmpty)
+        #expect(overview.attention.map(\.id) == ["sales-vendor-number"])
         #expect(try await store.reviews(ReviewQuery(store: .all, view: .all)).isEmpty)
         #expect(try await store.reviewFacets(ReviewQuery(store: .all, view: .all)).total == 0)
     }

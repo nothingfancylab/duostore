@@ -113,8 +113,9 @@ struct LiveStoreSalesTests {
     }
 
     @Test(arguments: [
-        (SalesState.noVendorNumber, "Add the vendor number: connect again"),
-        (.notAllowed, "This key cannot read sales reports")
+        (SalesState.noVendorNumber, "Add your vendor number in Sources › App Store Connect › Edit…"),
+        (.notAllowed, "This key cannot read sales reports. Keys with the Admin, Finance or Sales role can. "
+            + "To use another key, disconnect and connect again.")
     ])
     func missingSalesSayWhy(state: SalesState, sentence: String) async throws {
         let store = await store(state)

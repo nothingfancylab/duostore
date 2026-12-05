@@ -17,33 +17,38 @@ public struct GooglePlayConnector: SourceConnector {
         fields: [
             SourceField(
                 id: "serviceAccountKey", label: "Service account key",
-                help: "The JSON key of the service account. It is kept in this Mac’s Keychain.",
+                help: "The JSON key file you downloaded from the service account’s Keys tab in Google Cloud. "
+                    + "Duostore signs in to Google Play with it. It is kept in this Mac’s Keychain and never shown.",
                 kind: .keyFile(extensions: ["json"])
             ),
             SourceField(
                 id: "packageNames", label: "Package names",
-                help: "Google Play does not list your apps for a service account, so enter each app’s package "
-                    + "name, as shown under its name in Play Console. Separate them with commas or spaces; up to 20.",
+                help: "Each app’s package name, as shown under its name in Play Console. Google does not list "
+                    + "your apps for a service account, so you type them. Separate them with commas or spaces; "
+                    + "up to 20.",
                 kind: .text, placeholder: "com.example.app, com.example.other",
-                link: link("Open Play Console", "https://play.google.com/console")
+                link: link("Open Play Console", "https://play.google.com/console"), isEditable: true
             )
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .googlePlay),
+        note: "Reads the reviews of the apps you name and sends your replies. Google gives only reviews "
+            + "written or changed in the last week, so older reviews do not appear.",
         steps: [
             "In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).",
-            "Enable the Google Play Android Developer API for that project.",
+            "In the same project, enable the Google Play Android Developer API.",
             "In Play Console › Users and permissions, invite the service account’s email and give it "
                 + "“View app information” and “Reply to reviews” for your apps.",
             "In Google Cloud, add a JSON key to the service account and download it."
         ],
-        stepsLink: link(
-            "Open service accounts in Google Cloud",
-            "https://console.cloud.google.com/iam-admin/serviceaccounts"
-        ),
-        guideLink: link(
-            "Google’s guide to API access",
-            "https://developers.google.com/android-publisher/getting_started"
-        )
+        links: [
+            link("Open service accounts in Google Cloud", "https://console.cloud.google.com/iam-admin/serviceaccounts"),
+            link(
+                "Open the Google Play Android Developer API",
+                "https://console.developers.google.com/apis/api/androidpublisher.googleapis.com/"
+            ),
+            link("Open Users and permissions in Play Console", "https://play.google.com/console/users-and-permissions"),
+            link("Google’s guide to API access", "https://developers.google.com/android-publisher/getting_started")
+        ].compactMap(\.self)
     )
 
     private static func link(_ title: String, _ address: String) -> SourceLink? {
@@ -151,6 +156,33 @@ public struct GooglePlayConnector: SourceConnector {
     static func languageName(_ code: String) -> String {
         let base = code.split(whereSeparator: { $0 == "_" || $0 == "-" }).first.map(String.init) ?? code
         return Format.languageName(base)
+    }
+}
+
+// MARK: - Editing
+
+public extension GooglePlayConnector {
+    /// The package names, as one line. Never the key.
+    static func currentValues(from secret: Data) throws -> [String: String] {
+        try ["packageNames": credentials(secret).packageNames.joined(separator: ", ")]
+    }
+
+    /// The same key with the package names from `fields`, checked as when connecting.
+    static func secret(updating secret: Data, with fields: [String: String]) throws -> Data {
+        let old = try credentials(secret)
+        let updated = try GooglePlayCredentials(
+            clientEmail: old.clientEmail, privateKeyPEM: old.privateKeyPEM, tokenURI: old.tokenURI.absoluteString,
+            packageNames: GooglePlayCredentials.split(fields["packageNames"] ?? "")
+        )
+        guard let data = try? JSONEncoder().encode(updated) else { throw SourceError.invalidKey }
+        return data
+    }
+
+    private static func credentials(_ secret: Data) throws -> GooglePlayCredentials {
+        guard let credentials = try? JSONDecoder().decode(GooglePlayCredentials.self, from: secret) else {
+            throw SourceError.invalidKey
+        }
+        return credentials
     }
 }
 

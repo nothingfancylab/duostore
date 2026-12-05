@@ -16,24 +16,27 @@ public struct ASCConnector: SourceConnector {
         fields: [
             SourceField(
                 id: "issuerID", label: "Issuer ID",
-                help: "Above the list of keys. It is the same for every key of your team.",
+                help: "Identifies your team to Apple. It is above the list of keys, on the API keys page, "
+                    + "and the same for every key of your team.",
                 kind: .text, placeholder: "00000000-0000-0000-0000-000000000000"
             ),
             SourceField(
-                id: "keyID", label: "Key ID", help: "In the row of the key you created.",
+                id: "keyID", label: "Key ID",
+                help: "Identifies the key. It is in the key’s row on the API keys page.",
                 kind: .text, placeholder: "ABCDE12345"
             ),
             SourceField(
                 id: "privateKey", label: "Private key",
-                help: "The .p8 file Apple gave you when you created the key. It is kept in this Mac’s Keychain.",
+                help: "The .p8 file you downloaded when you created the key (AuthKey_ and the Key ID). "
+                    + "Duostore signs its requests with it. It is kept in this Mac’s Keychain and never shown.",
                 kind: .keyFile(extensions: ["p8"])
             ),
             SourceField(
                 id: "vendorNumber", label: "Vendor number",
-                help: "The number of your account in Apple’s sales reports; downloads and revenue come from "
-                    + "them. It is at the top left of Payments and Financial Reports.",
+                help: "Your account’s number in Apple’s sales reports. It is at the top left of Payments and "
+                    + "Financial Reports, near your account name. Downloads and revenue are read with it.",
                 kind: .text, placeholder: "80000000",
-                link: link("Open Payments and Financial Reports", "itc/payments_and_financial_reports")
+                link: reportsLink, isEditable: true
             )
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence,
@@ -41,16 +44,25 @@ public struct ASCConnector: SourceConnector {
             "Open \(keyPlace).",
             "Create a team key. The Admin role covers everything Duostore reads; "
                 + "Finance or Sales is enough for sales reports.",
-            "Copy the Issuer ID and the Key ID, and download the key file. Apple lets you download it once."
+            "Copy the Issuer ID and the Key ID, and download the key file. Apple lets you download it once.",
+            "Open Payments and Financial Reports and copy the vendor number at the top left."
         ],
-        stepsLink: link("Open API keys in App Store Connect", "access/integrations/api"),
-        guideLink: URL(
-            string: "https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api"
-        ).map { SourceLink(title: "Apple’s guide to API keys", url: $0) }
+        links: [
+            link("Open API keys in App Store Connect", "https://appstoreconnect.apple.com/access/integrations/api"),
+            reportsLink,
+            link(
+                "Apple’s guide to API keys",
+                "https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api"
+            )
+        ].compactMap(\.self)
     )
 
-    private static func link(_ title: String, _ path: String) -> SourceLink? {
-        URL(string: "https://appstoreconnect.apple.com/\(path)").map { SourceLink(title: title, url: $0) }
+    private static let reportsLink = link(
+        "Open Payments and Financial Reports", "https://appstoreconnect.apple.com/itc/payments_and_financial_reports"
+    )
+
+    private static func link(_ title: String, _ address: String) -> SourceLink? {
+        URL(string: address).map { SourceLink(title: title, url: $0) }
     }
 
     public static func secret(from fields: [String: String]) throws -> Data {
@@ -172,6 +184,41 @@ public struct ASCConnector: SourceConnector {
             title: review.title, body: review.body, translation: nil,
             reply: reply, state: reply == nil ? .needsReply : .replied
         )
+    }
+}
+
+// MARK: - Editing
+
+public extension ASCConnector {
+    /// The Issuer ID and Key ID (shown read-only) and the vendor number, when there is one. Never the key.
+    static func currentValues(from secret: Data) throws -> [String: String] {
+        let credentials = try credentials(secret)
+        var values = ["issuerID": credentials.issuerID, "keyID": credentials.keyID]
+        values["vendorNumber"] = credentials.vendorNumber
+        return values
+    }
+
+    /// The same key with the vendor number from `fields`; an empty one removes it.
+    static func secret(updating secret: Data, with fields: [String: String]) throws -> Data {
+        let old = try credentials(secret)
+        let updated = try ASCCredentials(
+            issuerID: old.issuerID, keyID: old.keyID, privateKeyPEM: old.privateKeyPEM,
+            vendorNumber: fields["vendorNumber"]
+        )
+        guard let data = try? JSONEncoder().encode(updated) else { throw SourceError.invalidKey }
+        return data
+    }
+
+    /// Why downloads and revenue are missing after a good sync, and what to do.
+    static func notes(for snapshot: SourceSnapshot) -> [String] {
+        LiveStore.missingSales(snapshot.salesState).map { [$0] } ?? []
+    }
+
+    private static func credentials(_ secret: Data) throws -> ASCCredentials {
+        guard let credentials = try? JSONDecoder().decode(ASCCredentials.self, from: secret) else {
+            throw SourceError.invalidKey
+        }
+        return credentials
     }
 }
 

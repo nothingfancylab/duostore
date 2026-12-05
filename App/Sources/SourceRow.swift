@@ -124,6 +124,7 @@ struct SourceRow: View {
     @ViewBuilder private var actionCell: some View {
         let action = sources.action(source)
         let canDisconnect = sources.canDisconnect(source)
+        let canEdit = sources.canEdit(source)
         if action != nil || canDisconnect {
             VStack(alignment: .trailing, spacing: 4) {
                 if let action {
@@ -136,6 +137,12 @@ struct SourceRow: View {
                     .buttonStyle(.duostore(.secondary))
                     .accessibilityLabel("\(action.title) \(source.kind.displayName)")
                     .accessibilityIdentifier("sources.row.\(source.kind.rawValue).action")
+                }
+                if canEdit {
+                    Button("Edit…") { sources.openEdit(source.kind) }
+                        .buttonStyle(LinkButtonStyle())
+                        .accessibilityLabel("Edit \(source.kind.displayName)")
+                        .accessibilityIdentifier("sources.row.\(source.kind.rawValue).edit")
                 }
                 if canDisconnect {
                     Button("Disconnect…") { isConfirmingDisconnect = true }
@@ -170,9 +177,10 @@ struct AppChips: View {
 
     var body: some View {
         if chips.allNames.isEmpty {
-            // No apps use the source: an empty column that still says so.
+            // No apps use the source: an empty column that still says so. It is as tall as a chip: a 1 pt
+            // element makes the contrast audit run past its 15 s limit.
             Color.clear
-                .frame(maxWidth: .infinity, maxHeight: 1)
+                .frame(maxWidth: .infinity, minHeight: 18, maxHeight: 18)
                 .accessibilityElement()
                 .accessibilityLabel("No apps")
                 .accessibilityAddTraits(.isStaticText)

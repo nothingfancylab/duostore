@@ -2,8 +2,9 @@ import DuostoreCore
 import Foundation
 import Observation
 
-/// The connect form for one source. The key is never shown: it is held here only until
-/// "Test and Connect" or "Cancel" ends, then dropped. Afterwards it exists only in the Keychain.
+/// The connect form for one source, or the edit form of a connected one. The key is never shown: when
+/// connecting it is held here only until "Test and Connect" or "Cancel" ends, then dropped. Afterwards it
+/// exists only in the Keychain. The edit form never takes or holds a key.
 @MainActor
 @Observable
 public final class ConnectModel: CustomReflectable {
@@ -11,10 +12,17 @@ public final class ConnectModel: CustomReflectable {
     public static let maxKeyBytes = 16 * 1024
     public static let notAvailable = "Connecting is not available here."
     public static let failure = "The connection could not be made. Try again."
+    public static let updateFailure = "The connection could not be changed. Try again."
+    /// Shown on the edit form in place of the key.
+    public static let keyStays = "The key stays as it is. To use another key, disconnect and connect again."
 
     public let descriptor: SourceDescriptor
+    /// True for the edit form of a connected source.
+    public let isEditing: Bool
     /// The text fields' values, by field id.
     public var values: [String: String] = [:]
+    /// On the edit form, the stored values of the text fields that cannot change, by field id.
+    public private(set) var fixedValues: [String: String] = [:]
     public private(set) var hasKey = false
     public private(set) var isConnecting = false
     public private(set) var error: String?
@@ -22,9 +30,10 @@ public final class ConnectModel: CustomReflectable {
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var key: String?
 
-    public init(app: AppModel, descriptor: SourceDescriptor) {
+    public init(app: AppModel, descriptor: SourceDescriptor, editing: Bool = false) {
         self.app = app
         self.descriptor = descriptor
+        isEditing = editing
     }
 
     /// Never the values or the key.
@@ -33,11 +42,64 @@ public final class ConnectModel: CustomReflectable {
     }
 
     public var title: String {
-        "Connect \(descriptor.kind.displayName)"
+        "\(isEditing ? "Edit" : "Connect") \(descriptor.kind.displayName)"
     }
 
-    /// Takes pasted key text. Empty or oversized text is refused with the source's sentence.
+    public var submitTitle: String {
+        if isConnecting {
+            return "Testing…"
+        }
+        return isEditing ? "Test and Save" : "Test and Connect"
+    }
+
+    /// The fields the form asks for: all of them when connecting, the editable ones when editing.
+    public var inputFields: [SourceField] {
+        isEditing ? descriptor.fields.filter(\.isEditable) : descriptor.fields
+    }
+
+    /// On the edit form, the text fields shown read-only with their stored value, in descriptor order.
+    public var readOnlyFields: [SourceField] {
+        guard isEditing else { return [] }
+        return descriptor.fields.filter { field in
+            !field.isEditable && field.kind == .text && fixedValues[field.id] != nil
+        }
+    }
+
+    /// On the edit form, true when the source has a key: the form says it stays.
+    public var keepsKey: Bool {
+        isEditing && descriptor.fields.contains {
+            if case .keyFile = $0.kind {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    /// Fills the edit form from the stored connection: the editable values to change and the others to show.
+    public func loadCurrentValues() async {
+        guard isEditing else { return }
+        guard let connections = app.connections else {
+            error = Self.notAvailable
+            return
+        }
+        do {
+            let current = try await connections.currentValues(descriptor.kind)
+            let editable = Set(inputFields.map(\.id))
+            values = current.filter { editable.contains($0.key) }
+            fixedValues = current.filter { !editable.contains($0.key) }
+            error = nil
+        } catch let failure as SourceFailure {
+            error = failure.message
+        } catch {
+            self.error = Self.updateFailure
+        }
+    }
+
+    /// Takes pasted key text. Empty or oversized text is refused with the source's sentence. The edit form
+    /// takes no key.
     public func useKeyText(_ text: String) {
+        guard !isEditing else { return }
         guard !text.isEmpty, text.utf8.count <= Self.maxKeyBytes else {
             refuseKey()
             return
@@ -49,6 +111,7 @@ public final class ConnectModel: CustomReflectable {
 
     /// Reads a chosen key file: at most `maxKeyBytes`, UTF-8. No bookmark is kept.
     public func loadKey(from url: URL) {
+        guard !isEditing else { return }
         let scoped = url.startAccessingSecurityScopedResource()
         defer {
             if scoped {
@@ -78,31 +141,11 @@ public final class ConnectModel: CustomReflectable {
         error = descriptor.invalidKeyMessage
     }
 
-    /// Checks that every required field has a value, then tests and connects. The key is dropped whatever
-    /// the outcome; the text values stay after a failure so only the key has to be chosen again.
+    /// Checks that every required field the form asks for has a value, then tests and connects (or saves
+    /// the edit). The key is dropped whatever the outcome; the text values stay after a failure so only the
+    /// key has to be chosen again.
     public func connect() async -> Bool {
-        guard !isConnecting else { return false }
-        var fields: [String: String] = [:]
-        for field in descriptor.fields {
-            switch field.kind {
-            case .text:
-                let text = (values[field.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if text.isEmpty, field.isOptional {
-                    continue
-                }
-                guard !text.isEmpty else {
-                    error = "Enter the \(field.label)."
-                    return false
-                }
-                fields[field.id] = text
-            case .keyFile:
-                guard let key else {
-                    error = "Choose the \(field.label.lowercased()) file."
-                    return false
-                }
-                fields[field.id] = key
-            }
-        }
+        guard !isConnecting, let fields = checkedFields() else { return false }
         guard let connections = app.connections else {
             error = Self.notAvailable
             return false
@@ -111,22 +154,64 @@ public final class ConnectModel: CustomReflectable {
         defer { isConnecting = false }
         removeKey()
         do {
-            try await connections.connect(descriptor.kind, fields: fields)
+            if isEditing {
+                try await connections.update(descriptor.kind, fields: fields)
+            } else {
+                try await connections.connect(descriptor.kind, fields: fields)
+            }
             values = [:]
             error = nil
             return true
         } catch let failure as SourceFailure {
             error = failure.message
         } catch {
-            self.error = Self.failure
+            self.error = isEditing ? Self.updateFailure : Self.failure
         }
         return false
+    }
+
+    /// The trimmed values by field id, or nil with `error` naming the first missing one.
+    private func checkedFields() -> [String: String]? {
+        var fields: [String: String] = [:]
+        for field in inputFields {
+            switch field.kind {
+            case .text:
+                let text = (values[field.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.isEmpty, field.isOptional {
+                    continue
+                }
+                guard !text.isEmpty else {
+                    error = "Enter the \(field.label)."
+                    return nil
+                }
+                fields[field.id] = text
+            case .keyFile:
+                guard let key else {
+                    error = "Choose the \(field.label.lowercased()) file."
+                    return nil
+                }
+                fields[field.id] = key
+            }
+        }
+        return fields
     }
 
     /// Drops the values and the key.
     public func cancel() {
         values = [:]
+        fixedValues = [:]
         removeKey()
         error = nil
+    }
+}
+
+public extension AppModel {
+    /// Opens the connect sheet on the edit form of a connected source. Does nothing when the source
+    /// cannot be edited here (no connections, or no editable field).
+    func openConnectionEdit(_ kind: SourceKind) {
+        guard connections?.descriptor(for: kind)?.canEdit == true else { return }
+        connectSheetSource = kind
+        connectSheetEdits = true
+        isConnectSheetPresented = true
     }
 }

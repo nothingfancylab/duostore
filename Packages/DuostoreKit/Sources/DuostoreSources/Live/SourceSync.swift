@@ -26,9 +26,11 @@ public actor SourceSync {
         /// 0...1 while the first sync runs.
         var progress: Double?
         var apps: [AppID] = []
+        /// From the connector after a good sync: what it could not bring and how to fix it.
+        var notes: [String] = []
     }
 
-    private let secrets: any SecretStore
+    let secrets: any SecretStore
     private let transport: any HTTPTransport
     let now: @Sendable () -> Date
     private let sleep: @Sendable (Duration) async throws -> Void
@@ -264,6 +266,7 @@ public actor SourceSync {
             connections[kind]?.failure = nil
             connections[kind]?.retryNotBefore = nil
             connections[kind]?.apps = snapshot.apps.map(\.id)
+            connections[kind]?.notes = connectorTypes[kind]?.notes(for: snapshot) ?? []
             log.info("\(kind.rawValue, privacy: .public): synced")
             return nil
         case let .failure(error):

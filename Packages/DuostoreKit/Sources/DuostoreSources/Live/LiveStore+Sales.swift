@@ -6,8 +6,9 @@ import Foundation
 /// month's days up to yesterday: empty on the 1st.
 extension LiveStore {
     static let salesSource = "App Store Connect daily sales reports"
-    static let noVendorNumber = "Add the vendor number: connect again"
-    static let salesNotAllowed = "This key cannot read sales reports"
+    static let noVendorNumber = "Add your vendor number in Sources › App Store Connect › Edit…"
+    static let salesNotAllowed = "This key cannot read sales reports. Keys with the Admin, Finance or Sales role "
+        + "can. To use another key, disconnect and connect again."
 
     struct DayRanges {
         let current: [Date]
@@ -36,6 +37,29 @@ extension LiveStore {
         case .loaded: nil
         case .noVendorNumber: noVendorNumber
         case .notAllowed: salesNotAllowed
+        }
+    }
+
+    /// A "Needs your attention" row when the App Store is in the filter and its sales are missing. Only the
+    /// App Store Connect snapshot is read: Google Play has no sales.
+    func salesItems(_ filter: StoreFilter) -> [AttentionItem] {
+        switch appStoreSales(filter)?.salesState {
+        case .noVendorNumber:
+            [AttentionItem(
+                id: "sales-vendor-number", level: .warning,
+                title: "Add your vendor number to see downloads and revenue",
+                detail: "Sources › App Store Connect › Edit…", action: "Add", target: .sources,
+                editsSource: .appStoreConnect
+            )]
+        case .notAllowed:
+            [AttentionItem(
+                id: "sales-not-allowed", level: .warning, title: "This key cannot read sales reports",
+                detail: "Keys with the Admin, Finance or Sales role can. To use another key, disconnect and "
+                    + "connect again.",
+                action: "Open", target: .sources
+            )]
+        case .loaded, nil:
+            []
         }
     }
 

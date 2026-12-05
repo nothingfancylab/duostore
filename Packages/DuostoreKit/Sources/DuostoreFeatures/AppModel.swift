@@ -42,6 +42,8 @@ public final class AppModel {
     /// The source whose connect form the sheet opens on ("Connect" or "Fix" on a Sources row); nil
     /// opens the list of sources.
     public var connectSheetSource: SourceKind?
+    /// With `connectSheetSource`, the sheet opens that connection's edit form instead ("Edit…").
+    public var connectSheetEdits = false
     /// One-shot hand-off: the filters the next All reviews screen starts with; it clears it.
     /// Not observed: no view shows it, and the Reviews screen reads it while its parent's body runs.
     @ObservationIgnored public var pendingReviews: ReviewsHandOff?

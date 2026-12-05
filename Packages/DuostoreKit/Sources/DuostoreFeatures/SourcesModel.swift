@@ -130,12 +130,24 @@ public final class SourcesModel {
     /// Opens the connect sheet, on the source's own form when it has one.
     public func openConnect(_ kind: SourceKind) {
         app.connectSheetSource = app.connections?.descriptor(for: kind) == nil ? nil : kind
+        app.connectSheetEdits = false
         app.isConnectSheetPresented = true
     }
 
     /// True for a connected source while the person's own data shows.
     public func canDisconnect(_ source: SourceStatus) -> Bool {
         app.connections != nil && app.isShowingOwnData && source.state != .notConnected
+    }
+
+    /// True for a connected source with an account (its key could be read) and a field that can change.
+    public func canEdit(_ source: SourceStatus) -> Bool {
+        canDisconnect(source) && source.account != nil
+            && app.connections?.descriptor(for: source.kind)?.canEdit == true
+    }
+
+    /// Opens the source's edit form ("Edit…").
+    public func openEdit(_ kind: SourceKind) {
+        app.openConnectionEdit(kind)
     }
 
     /// Removes the source's key and data, then reloads. A failure is left in `disconnectError`.

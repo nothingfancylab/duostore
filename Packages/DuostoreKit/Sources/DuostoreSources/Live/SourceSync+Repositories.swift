@@ -41,8 +41,8 @@ extension SourceSync: SourcesRepository {
             detail = "First sync queued."
         } else {
             state = .synced
-            detail = ["Last pull finished without errors.", connectorTypes[kind]?.syncNote].compactMap(\.self)
-                .joined(separator: " ")
+            detail = (["Last pull finished without errors.", connectorTypes[kind]?.syncNote].compactMap(\.self)
+                + connection.notes).joined(separator: " ")
         }
         return SourceStatus(kind: kind, state: state, account: connection.connector.account,
                             lastSync: connection.lastSync, detail: detail, apps: connection.apps)

@@ -29,10 +29,12 @@ public struct SourceField: Hashable, Sendable {
     public let placeholder: String
     /// The page where the value is found.
     public let link: SourceLink?
+    /// The value can be changed on a connected source ("Edit…") without choosing the key again.
+    public let isEditable: Bool
 
     public init(
         id: String, label: String, help: String, kind: Kind, isOptional: Bool = false,
-        placeholder: String = "", link: SourceLink? = nil
+        placeholder: String = "", link: SourceLink? = nil, isEditable: Bool = false
     ) {
         self.id = id
         self.label = label
@@ -41,6 +43,7 @@ public struct SourceField: Hashable, Sendable {
         self.isOptional = isOptional
         self.placeholder = placeholder
         self.link = link
+        self.isEditable = isEditable
     }
 }
 
@@ -50,22 +53,27 @@ public struct SourceDescriptor: Hashable, Sendable {
     public let fields: [SourceField]
     /// The sentence shown when a chosen key file cannot be a key (too large, not text).
     public let invalidKeyMessage: String
+    /// What the source gives and its limits, in a sentence or two under the form's title; empty for none.
+    public let note: String
     /// What to do in the source's console before filling the form, one step per line.
     public let steps: [String]
-    /// The page where those steps start.
-    public let stepsLink: SourceLink?
-    /// The source's own guide to those steps.
-    public let guideLink: SourceLink?
+    /// The pages those steps mention, in the order of the steps, then the source's own guide.
+    public let links: [SourceLink]
 
     public init(
-        kind: SourceKind, fields: [SourceField], invalidKeyMessage: String,
-        steps: [String] = [], stepsLink: SourceLink? = nil, guideLink: SourceLink? = nil
+        kind: SourceKind, fields: [SourceField], invalidKeyMessage: String, note: String = "",
+        steps: [String] = [], links: [SourceLink] = []
     ) {
         self.kind = kind
         self.fields = fields
         self.invalidKeyMessage = invalidKeyMessage
+        self.note = note
         self.steps = steps
-        self.stepsLink = stepsLink
-        self.guideLink = guideLink
+        self.links = links
+    }
+
+    /// True when a connected source can be edited: at least one field is editable.
+    public var canEdit: Bool {
+        fields.contains(where: \.isEditable)
     }
 }

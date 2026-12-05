@@ -35,7 +35,7 @@ extension LiveStore: MetricsRepository {
                            sub: "Not available from \(source.displayName)", spark: [],
                            provenance: Self.notAvailable(from: source))
             },
-            attention: Self.releaseItems(apps) + Self.replyItems(reviews, query.store),
+            attention: Self.releaseItems(apps) + salesItems(query.store) + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
                 let revenue = pulseRevenue(of: app.id, query)
                 let own = sourceKind(of: app.id) ?? source

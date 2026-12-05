@@ -9,6 +9,14 @@ public protocol SourceConnector: Sendable {
     /// Validates the form values without a request; returns what the Keychain item holds.
     /// Throws `SourceError.invalidKey`, or a `SourceFailure` with the sentence for another bad value.
     static func secret(from fields: [String: String]) throws -> Data
+    /// The stored values of the descriptor's text fields that may be shown when editing, by field id. Never
+    /// a key. Throws `SourceError.invalidKey` when `secret` is not what `secret(from:)` returns.
+    static func currentValues(from secret: Data) throws -> [String: String]
+    /// The stored secret with the editable fields replaced by `fields`, checked as `secret(from:)` checks
+    /// them; the key and every other value stay. An editable field missing from `fields` is empty.
+    static func secret(updating secret: Data, with fields: [String: String]) throws -> Data
+    /// Notes about what a good sync could not bring and how to fix it, for the Sources row and MCP.
+    static func notes(for snapshot: SourceSnapshot) -> [String]
     /// Throws `SourceError.invalidKey` when `secret` is not what `secret(from:)` returns.
     init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws
     /// Shown on the Sources row, e.g. "API key · ABCDE12345". Never secret.
@@ -25,6 +33,19 @@ public protocol SourceConnector: Sendable {
 public extension SourceConnector {
     static var syncNote: String? {
         nil
+    }
+
+    /// Nothing can be edited unless the connector says so.
+    static func currentValues(from _: Data) throws -> [String: String] {
+        [:]
+    }
+
+    static func secret(updating _: Data, with _: [String: String]) throws -> Data {
+        throw SourceFailure("\(descriptor.kind.displayName) cannot be edited. Disconnect and connect again.")
+    }
+
+    static func notes(for _: SourceSnapshot) -> [String] {
+        []
     }
 
     func reply(_: String, toReview _: String) async throws {

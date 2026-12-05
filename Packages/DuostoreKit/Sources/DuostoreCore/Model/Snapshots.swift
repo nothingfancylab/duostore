@@ -1,6 +1,6 @@
 import Foundation
 
-/// One row of "Needs your attention". `action` is "Read", "Open", "Reply", "Look" or "Fix".
+/// One row of "Needs your attention". `action` is "Read", "Open", "Reply", "Look", "Fix" or "Add".
 public struct AttentionItem: Identifiable, Equatable, Sendable {
     public let id: String
     public let level: StatusLevel
@@ -8,14 +8,20 @@ public struct AttentionItem: Identifiable, Equatable, Sendable {
     public let detail: String
     public let action: String
     public let target: Route
+    /// The connected source whose edit form the action opens, on top of `target`; nil for none.
+    public let editsSource: SourceKind?
 
-    public init(id: String, level: StatusLevel, title: String, detail: String, action: String, target: Route) {
+    public init(
+        id: String, level: StatusLevel, title: String, detail: String, action: String, target: Route,
+        editsSource: SourceKind? = nil
+    ) {
         self.id = id
         self.level = level
         self.title = title
         self.detail = detail
         self.action = action
         self.target = target
+        self.editsSource = editsSource
     }
 }
 

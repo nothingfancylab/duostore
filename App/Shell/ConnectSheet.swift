@@ -43,12 +43,15 @@ struct ConnectSheet: View {
                 open(kind)
             }
         }
-        .onDisappear { model.connectSheetSource = nil }
+        .onDisappear {
+            model.connectSheetSource = nil
+            model.connectSheetEdits = false
+        }
     }
 
     private func open(_ kind: SourceKind) {
         guard let descriptor = model.connections?.descriptor(for: kind) else { return }
-        form = ConnectModel(app: model, descriptor: descriptor)
+        form = ConnectModel(app: model, descriptor: descriptor, editing: model.connectSheetEdits)
     }
 
     private var list: some View {
@@ -132,10 +135,13 @@ struct ConnectSheet: View {
     /// "Connect" for a source that has a form in this version; a note for the others.
     @ViewBuilder private func rowAction(_ kind: SourceKind) -> some View {
         if model.connections?.descriptor(for: kind) != nil {
-            Button("Connect") { open(kind) }
-                .buttonStyle(.duostore(.secondary))
-                .accessibilityLabel("Connect \(kind.displayName)")
-                .accessibilityIdentifier("sheet.connect.\(kind.rawValue)")
+            Button("Connect") {
+                model.connectSheetEdits = false
+                open(kind)
+            }
+            .buttonStyle(.duostore(.secondary))
+            .accessibilityLabel("Connect \(kind.displayName)")
+            .accessibilityIdentifier("sheet.connect.\(kind.rawValue)")
         } else {
             Text("In a later version")
                 .font(Theme.Font.sub)

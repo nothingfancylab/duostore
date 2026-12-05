@@ -19,7 +19,18 @@ final class FakeConnections: ConnectionsRepository, @unchecked Sendable {
     private let lock = NSLock()
     private var connectCalls: [[String: String]] = []
     private var disconnectCalls: [SourceKind] = []
+    private var updateCalls: [[String: String]] = []
     private var failure: (any Error)?
+    /// What `currentValues(_:)` returns: the stored values of the connection being edited.
+    private var stored: [String: String] = [:]
+
+    var updates: [[String: String]] {
+        lock.withLock { updateCalls }
+    }
+
+    func store(_ values: [String: String]) {
+        lock.withLock { stored = values }
+    }
 
     var connects: [[String: String]] {
         lock.withLock { connectCalls }
@@ -33,8 +44,18 @@ final class FakeConnections: ConnectionsRepository, @unchecked Sendable {
         lock.withLock { failure = error }
     }
 
+    private var offered: SourceDescriptor?
+
+    /// Makes `descriptor(for:)` return `descriptor` for its kind instead of the plain form.
+    func offer(_ descriptor: SourceDescriptor) {
+        lock.withLock { offered = descriptor }
+    }
+
     func descriptor(for kind: SourceKind) -> SourceDescriptor? {
-        kind == .appStoreConnect ? formDescriptor : nil
+        if let offered = lock.withLock({ offered }), offered.kind == kind {
+            return offered
+        }
+        return kind == .appStoreConnect ? formDescriptor : nil
     }
 
     func connect(_: SourceKind, fields: [String: String]) async throws {
@@ -50,6 +71,28 @@ final class FakeConnections: ConnectionsRepository, @unchecked Sendable {
     func disconnect(_ kind: SourceKind) async throws {
         let error = lock.withLock {
             disconnectCalls.append(kind)
+            return failure
+        }
+        if let error {
+            throw error
+        }
+    }
+
+    func currentValues(_: SourceKind) async throws -> [String: String] {
+        let (values, error) = lock.withLock { (stored, failure) }
+        if let error {
+            throw error
+        }
+        return values
+    }
+
+    /// Fails like `connect`; on success the new values become the stored ones.
+    func update(_: SourceKind, fields: [String: String]) async throws {
+        let error = lock.withLock {
+            updateCalls.append(fields)
+            if failure == nil {
+                stored.merge(fields) { _, new in new }
+            }
             return failure
         }
         if let error {

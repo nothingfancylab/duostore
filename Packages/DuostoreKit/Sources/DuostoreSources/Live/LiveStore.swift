@@ -103,6 +103,12 @@ public actor LiveStore {
         }
     }
 
+    /// Keeps the source's data but ignores later writes from `generation` or an older one, as when a
+    /// connection is edited: the new connection's next sync replaces the data.
+    func fence(_ kind: SourceKind, through generation: Int) {
+        floors[kind] = max(generation, floors[kind, default: -1])
+    }
+
     /// The source's first-sync progress, 0...1; nil once it is over.
     func setFirstSync(_ kind: SourceKind, fraction: Double?, generation: Int = 0) {
         guard accepts(kind, generation) else { return }

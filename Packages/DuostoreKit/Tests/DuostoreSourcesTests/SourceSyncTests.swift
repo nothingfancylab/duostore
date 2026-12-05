@@ -76,7 +76,9 @@ struct SourceSyncTests {
         #expect(row.account == "API key · DEMOKEY01")
         #expect(row.apps == apps.map { AppID(rawValue: $0.id) })
         #expect(row.lastSync == clock.now)
-        #expect(row.detail == "Last pull finished without errors.")
+        // Connected without a vendor number: the row says where to add it.
+        #expect(row.detail
+            == "Last pull finished without errors. Add your vendor number in Sources › App Store Connect › Edit…")
         #expect(try await sync.store.apps().count == 2)
         #expect(try await sync.store.needsReplyCount(.all) == 4)
         let summary = try await sync.summary(now: clock.now)

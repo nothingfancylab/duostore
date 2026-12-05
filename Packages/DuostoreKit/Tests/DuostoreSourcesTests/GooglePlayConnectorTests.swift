@@ -26,8 +26,17 @@ struct GooglePlayConnectorTests {
         #expect(descriptor.fields[1].placeholder == "com.example.app, com.example.other")
         #expect(descriptor.steps.count == 4)
         #expect(descriptor.invalidKeyMessage.contains("JSON key file"))
-        let links = [descriptor.stepsLink, descriptor.guideLink, descriptor.fields[1].link].compactMap(\.self)
-        #expect(links.map(\.url.host) == ["console.cloud.google.com", "developers.google.com", "play.google.com"])
+        #expect(descriptor.note.contains("last week"))
+        #expect(descriptor.fields.map(\.isEditable) == [false, true])
+        // One link per page the steps mention, in their order, then Google's guide.
+        let links = descriptor.links + [descriptor.fields[1].link].compactMap(\.self)
+        #expect(links.map(\.url.absoluteString) == [
+            "https://console.cloud.google.com/iam-admin/serviceaccounts",
+            "https://console.developers.google.com/apis/api/androidpublisher.googleapis.com/",
+            "https://play.google.com/console/users-and-permissions",
+            "https://developers.google.com/android-publisher/getting_started",
+            "https://play.google.com/console"
+        ])
         #expect(links.allSatisfy { $0.url.scheme == "https" })
     }
 

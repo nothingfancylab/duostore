@@ -1,0 +1,33 @@
+import Foundation
+
+/// One value the person enters to connect a source.
+public struct SourceField: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        case text
+        /// A key file with one of these extensions ("p8"); its text is never shown.
+        case keyFile(extensions: [String])
+    }
+
+    public let id: String
+    public let label: String
+    public let help: String
+    public let kind: Kind
+
+    public init(id: String, label: String, help: String, kind: Kind) {
+        self.id = id
+        self.label = label
+        self.help = help
+        self.kind = kind
+    }
+}
+
+/// What the connect form needs to know about a source.
+public struct SourceDescriptor: Hashable, Sendable {
+    public let kind: SourceKind
+    public let fields: [SourceField]
+
+    public init(kind: SourceKind, fields: [SourceField]) {
+        self.kind = kind
+        self.fields = fields
+    }
+}

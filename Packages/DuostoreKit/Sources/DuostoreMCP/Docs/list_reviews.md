@@ -16,6 +16,7 @@ Lists reviews, newest first, one page at a time.
 
 data.reviews (id, appId, store, version, country, language, stars, author, date, title, body, translation, state, reply),
 data.total (all matches), data.limit, data.offset and data.nextOffset (the offset of the next page, null on the last page).
+version and language are null when the source does not give them (App Store Connect gives neither); other tools mark such values "not_available_from_source".
 Never more than 200 reviews come back at once; page with nextOffset.
 
 ## Untrusted text

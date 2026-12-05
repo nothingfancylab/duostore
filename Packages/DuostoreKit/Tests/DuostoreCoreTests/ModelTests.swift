@@ -59,5 +59,7 @@ struct ModelTests {
     @Test func availabilityEquatable() {
         #expect(Availability<String>.value("a") == .value("a"))
         #expect(Availability<String>.notConnected(.adMob) != .waiting("x"))
+        #expect(Availability<String>.notAvailable(from: .appStoreConnect) != .notConnected(.appStoreConnect))
+        #expect(Availability<String>.notAvailable(from: .appStoreConnect) == .notAvailable(from: .appStoreConnect))
     }
 }

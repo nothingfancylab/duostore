@@ -21,7 +21,8 @@ private func expectedFacets(_ query: ReviewQuery, _ repo: any ReviewsRepository)
     for review in try await repo.reviews(ReviewQuery(store: query.store, view: query.view, language: query.language)) {
         byApp[review.app, default: 0] += 1
     }
-    let languages = try await Set(repo.reviews(ReviewQuery(store: query.store, view: .all)).map(\.language)).sorted()
+    let languages = try await Set(repo.reviews(ReviewQuery(store: query.store, view: .all)).compactMap(\.language))
+        .sorted()
     let needsReply = try await repo.needsReplyCount(query.store)
     return ReviewFacets(
         byView: byView, byApp: byApp, languages: languages, total: byView[query.view] ?? 0, needsReply: needsReply

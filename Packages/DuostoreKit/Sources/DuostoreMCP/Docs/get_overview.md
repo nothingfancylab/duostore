@@ -12,7 +12,7 @@ Headline numbers, items that need attention, and one row per app for a date rang
 
 data.range and data.store (the values used), data.kpis (title, value, deltaFraction, note, spark), data.attention (id, level, title, detail, action, target),
 data.pulse (appId, name, netRevenue, downloads, rating, reviewsToReply, trend) and data.firstSync (null once the first sync is done).
-Values are objects like {"value": 12} or {"value": null, "reason": "not_connected", "source": "adMob"}.
+Values are objects like {"value": 12} or {"value": null, "reason": "not_connected", "source": "adMob"}; with a connected source that does not give the value it is "reason": "not_available_from_source".
 KPI values are display text such as "$12.3k" in this version, not raw numbers; raw numbers follow in a later version. Money inside pulse is {"amount", "currency"}.
 deltaFraction is the change against the previous period (0.1 is +10%), or plain null when there is no earlier value to compare.
 This tool returns no review text.

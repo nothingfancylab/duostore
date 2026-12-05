@@ -102,6 +102,13 @@ private struct FunnelStepView: View {
                 .foregroundStyle(Theme.Color.textMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+        case let .notAvailable(source):
+            Text("Not available")
+                .font(Theme.Font.cardTitle)
+                .foregroundStyle(Theme.Color.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .help("Not available from \(source.displayName)")
         case .waiting:
             SkeletonBar(width: 80, height: 18)
         }

@@ -86,6 +86,12 @@ struct KPITile<StoreControl: View>: View {
                 .font(Theme.Font.cardTitle)
                 .foregroundStyle(Theme.Color.textMuted)
                 .frame(minHeight: valueLineHeight, alignment: .leading)
+        case let .notAvailable(source):
+            Text("Not available")
+                .font(Theme.Font.cardTitle)
+                .foregroundStyle(Theme.Color.textMuted)
+                .frame(minHeight: valueLineHeight, alignment: .leading)
+                .help("Not available from \(source.displayName)")
         case let .waiting(note):
             SkeletonBar(width: 120, height: 22)
                 .frame(minHeight: valueLineHeight, alignment: .leading)

@@ -25,6 +25,8 @@ public enum Availability<Value: Sendable>: Sendable {
     case value(Value)
     case notConnected(SourceKind)
     case waiting(String)
+    /// The connected source does not give this value.
+    case notAvailable(from: SourceKind)
 }
 
 extension Availability: Equatable where Value: Equatable {}

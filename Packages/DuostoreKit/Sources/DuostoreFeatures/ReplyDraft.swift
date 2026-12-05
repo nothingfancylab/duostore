@@ -115,6 +115,7 @@ public final class ReplyDraft {
         case .empty: "Write a reply first."
         case .tooLong: "This reply is longer than Google Play allows."
         case .unknownReview: "This review is no longer available."
+        case .readOnly: "Replies are read-only in this version. Reply in App Store Connect."
         case nil: "The reply could not be sent. Try again."
         }
     }

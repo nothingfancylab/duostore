@@ -134,12 +134,22 @@ struct NumberCell: View {
     }
 }
 
-/// A muted "Not connected", right-aligned in a table cell.
+/// A muted "Not connected", right-aligned in a table cell; "Not available" (with the source in the
+/// tooltip) when the connected source does not give the value.
 struct NotConnectedCell: View {
     var alignment: Alignment = .trailing
+    var notAvailableFrom: SourceKind?
 
     var body: some View {
-        Text("Not connected")
+        if let notAvailableFrom {
+            label("Not available").help("Not available from \(notAvailableFrom.displayName)")
+        } else {
+            label("Not connected")
+        }
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
             .font(Theme.Font.sub)
             .foregroundStyle(Theme.Color.textMuted)
             .lineLimit(1)
@@ -158,6 +168,8 @@ struct MoneyCell: View {
             NumberCell(text: Format.money(money), emphasis: emphasis)
         case .notConnected:
             NotConnectedCell()
+        case let .notAvailable(source):
+            NotConnectedCell(notAvailableFrom: source)
         case .waiting:
             SkeletonBar(width: 48, height: 10)
                 .frame(maxWidth: .infinity, alignment: .trailing)

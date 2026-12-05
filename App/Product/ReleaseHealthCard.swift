@@ -11,7 +11,7 @@ struct ReleaseHealthCard: View {
 
     private var title: String {
         guard case let .loaded(snapshot) = product.cards[.health] else { return "Release health" }
-        return "Release health · \(snapshot.health.current) vs \(snapshot.health.previous)"
+        return Self.title(snapshot.health)
     }
 
     var body: some View {
@@ -20,8 +20,8 @@ struct ReleaseHealthCard: View {
             VStack(spacing: 0) {
                 TableColumns(columns: Self.columns) {
                     ColumnTitle("Metric")
-                    ColumnTitle("Current · \(health.current)", trailing: true)
-                    ColumnTitle("Previous · \(health.previous)", trailing: true)
+                    ColumnTitle(Self.column("Current", health.current), trailing: true)
+                    ColumnTitle(Self.column("Previous", health.previous), trailing: true)
                 }
                 .padding(.vertical, 8)
                 .accessibilityHidden(true)
@@ -55,7 +55,8 @@ struct ReleaseHealthCard: View {
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(row.title)
         .accessibilityValue(
-            "\(health.current): \(Self.spoken(row.current)), \(health.previous): \(Self.spoken(row.previous))"
+            "\(health.current ?? "Current"): \(Self.spoken(row.current)), "
+                + "\(health.previous ?? "Previous"): \(Self.spoken(row.previous))"
         )
     }
 
@@ -70,6 +71,8 @@ struct ReleaseHealthCard: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         case .notConnected:
             NotConnectedCell()
+        case let .notAvailable(source):
+            NotConnectedCell(notAvailableFrom: source)
         case .waiting:
             SkeletonBar(width: 40, height: 10)
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -95,6 +98,18 @@ struct ReleaseHealthCard: View {
         .rowDivider()
     }
 
+    /// "Release health · 2.4 vs 2.3"; a version the source does not give is left out.
+    static func title(_ health: ReleaseHealth) -> String {
+        guard let current = health.current else { return "Release health" }
+        guard let previous = health.previous else { return "Release health · \(current)" }
+        return "Release health · \(current) vs \(previous)"
+    }
+
+    /// "Current · 2.4", or "Current" without a version.
+    static func column(_ name: String, _ version: String?) -> String {
+        version.map { "\(name) · \($0)" } ?? name
+    }
+
     private static func needsCrashlytics(_ row: HealthRow) -> Bool {
         row.current == .notConnected(.crashlytics) || row.previous == .notConnected(.crashlytics)
     }
@@ -103,6 +118,7 @@ struct ReleaseHealthCard: View {
         switch value {
         case let .value(text): text
         case .notConnected: "not connected"
+        case let .notAvailable(source): "not available from \(source.displayName)"
         case .waiting: "waiting for the first sync"
         }
     }

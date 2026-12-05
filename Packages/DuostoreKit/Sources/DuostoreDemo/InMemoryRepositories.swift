@@ -41,54 +41,11 @@ extension InMemoryWorld: MetricsRepository {
 
 extension InMemoryWorld: ReviewsRepository {
     public func reviews(_ query: ReviewQuery) async throws -> [Review] {
-        let matches = world.sortedReviews { Self.matches($0, query) }
-        let start = min(max(query.offset, 0), matches.count)
-        let end = query.limit.map { min(start + max($0, 0), matches.count) } ?? matches.count
-        return Array(matches[start ..< end])
+        world.reviews.matching(query)
     }
 
     public func reviewFacets(_ query: ReviewQuery) async throws -> ReviewFacets {
-        var byView: [ReviewView: Int] = Dictionary(uniqueKeysWithValues: ReviewView.allCases.map { ($0, 0) })
-        var byApp: [AppID: Int] = [:]
-        var languages: Set<String> = []
-        var needsReply = 0
-        for review in world.reviews where query.store.includes(review.store) {
-            languages.insert(review.language)
-            if review.state == .needsReply {
-                needsReply += 1
-            }
-            var anyApp = query
-            anyApp.app = nil
-            if Self.matches(review, anyApp) {
-                byApp[review.app, default: 0] += 1
-            }
-            for view in ReviewView.allCases {
-                var perView = query
-                perView.view = view
-                if Self.matches(review, perView) {
-                    byView[view, default: 0] += 1
-                }
-            }
-        }
-        return ReviewFacets(
-            byView: byView, byApp: byApp, languages: languages.sorted(), total: byView[query.view] ?? 0,
-            needsReply: needsReply
-        )
-    }
-
-    private static func matches(_ review: Review, _ query: ReviewQuery) -> Bool {
-        guard query.store.includes(review.store) else { return false }
-        if let app = query.app, review.app != app {
-            return false
-        }
-        if !query.matchesLanguage(review.language) {
-            return false
-        }
-        switch query.view {
-        case .needsReply: return review.state == .needsReply
-        case .lowStars: return review.stars <= 2
-        case .all: return true
-        }
+        world.reviews.facets(query)
     }
 
     public func needsReplyCount(_ store: StoreFilter) async throws -> Int {

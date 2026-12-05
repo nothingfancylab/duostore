@@ -111,10 +111,10 @@ extension ToolRouter {
         ]
     }
 
-    private static func health(_ health: ReleaseHealth) -> JSONValue {
+    static func health(_ health: ReleaseHealth) -> JSONValue {
         [
-            "current": .string(health.current),
-            "previous": .string(health.previous),
+            "current": .optional(health.current),
+            "previous": .optional(health.previous),
             "rows": .array(health.rows.map { row in
                 [
                     "title": .string(row.title),

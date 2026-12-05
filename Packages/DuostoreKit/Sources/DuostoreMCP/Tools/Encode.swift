@@ -42,6 +42,8 @@ enum Encode {
             ["value": map(value)]
         case let .notConnected(kind):
             ["value": .null, "reason": "not_connected", "source": .string(kind.rawValue)]
+        case let .notAvailable(kind):
+            ["value": .null, "reason": "not_available_from_source", "source": .string(kind.rawValue)]
         case let .waiting(note):
             ["value": .null, "reason": "waiting", "note": .string(note)]
         }
@@ -100,9 +102,9 @@ enum Encode {
             "id": .string(review.id.rawValue),
             "appId": .string(review.app.rawValue),
             "store": .string(review.store.rawValue),
-            "version": .string(review.version),
+            "version": .optional(review.version),
             "country": .string(review.country),
-            "language": .string(review.language),
+            "language": .optional(review.language),
             "stars": .int(review.stars),
             "author": .string(review.author),
             "date": date(review.date),

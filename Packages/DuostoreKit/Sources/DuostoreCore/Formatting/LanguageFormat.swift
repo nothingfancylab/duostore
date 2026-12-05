@@ -11,8 +11,9 @@ public extension Format {
 public extension ReviewQuery {
     /// True when the query has no language, or `language` has the same English name as the query's
     /// ("de" matches "German"). Every repository filters by language through this.
-    func matchesLanguage(_ language: String) -> Bool {
+    func matchesLanguage(_ language: String?) -> Bool {
         guard let wanted = self.language else { return true }
+        guard let language else { return false }
         return wanted == language || Format.languageName(wanted) == Format.languageName(language)
     }
 }

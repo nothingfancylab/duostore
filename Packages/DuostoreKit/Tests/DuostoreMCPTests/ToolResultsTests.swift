@@ -87,6 +87,34 @@ struct ToolResultsTests {
         #expect(available.first?["value"]?["currency"]?.stringValue != nil)
     }
 
+    @Test func aValueTheSourceDoesNotGiveHasItsOwnReason() {
+        let absent = Encode.availability(Availability<Double>.notAvailable(from: .appStoreConnect), Encode.number)
+        #expect(absent == ["value": .null, "reason": "not_available_from_source", "source": "appStoreConnect"])
+    }
+
+    @Test func missingVersionsAndLanguageAreNull() {
+        let review = Review(
+            id: ReviewID(rawValue: "r1"), app: AppID(rawValue: "a"), store: .appStore, version: nil,
+            country: "Germany", language: nil, stars: 4, author: "Reader",
+            date: Date(timeIntervalSince1970: 1_796_119_200), title: nil, body: "Text", translation: nil,
+            reply: nil, state: .needsReply
+        )
+        let encoded = Encode.review(review)
+        #expect(encoded["version"] == .null)
+        #expect(encoded["language"] == .null)
+        let health = ToolRouter.health(ReleaseHealth(current: "2.1", previous: nil, rows: []))
+        #expect(health["current"]?.stringValue == "2.1")
+        #expect(health["previous"] == .null)
+    }
+
+    @Test func theDocumentsNameTheNotAvailableReason() throws {
+        let docs = DocRegistry()
+        for name in ["get_overview", "get_app_metrics", "list_reviews"] {
+            let text = try #require(docs.document(for: name)).text
+            #expect(text.contains("not_available_from_source"), "\(name)")
+        }
+    }
+
     @Test func appMetricsForOneApp() async throws {
         let harness = Harness()
         let apps = try await harness.repositories.apps.apps()

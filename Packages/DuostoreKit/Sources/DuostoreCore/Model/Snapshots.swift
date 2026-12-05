@@ -126,12 +126,12 @@ public struct HealthRow: Equatable, Sendable {
 
 public struct ReleaseHealth: Equatable, Sendable {
     /// Current version, e.g. "2.4".
-    public let current: String
+    public let current: String?
     /// Previous version, e.g. "2.3".
-    public let previous: String
+    public let previous: String?
     public let rows: [HealthRow]
 
-    public init(current: String, previous: String, rows: [HealthRow]) {
+    public init(current: String?, previous: String?, rows: [HealthRow]) {
         self.current = current
         self.previous = previous
         self.rows = rows

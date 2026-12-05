@@ -68,8 +68,6 @@ extension DemoWorld {
     }
 
     func needsReplyCount(_ filter: StoreFilter, app: AppID? = nil) -> Int {
-        reviews.count { review in
-            review.state == .needsReply && filter.includes(review.store) && (app == nil || review.app == app)
-        }
+        reviews.needsReplyCount(filter, app: app)
     }
 }

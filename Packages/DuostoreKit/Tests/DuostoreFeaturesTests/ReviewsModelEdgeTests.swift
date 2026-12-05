@@ -39,7 +39,7 @@ private struct FixedReviews: ReviewsRepository {
         }
         let views = Dictionary(uniqueKeysWithValues: ReviewView.allCases.map { ($0, all.count) })
         return ReviewFacets(
-            byView: views, byApp: byApp, languages: Set(list.map(\.language)).sorted(), total: all.count,
+            byView: views, byApp: byApp, languages: Set(list.compactMap(\.language)).sorted(), total: all.count,
             needsReply: list.count
         )
     }

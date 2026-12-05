@@ -30,11 +30,12 @@ public extension ProductModel {
         return parts.joined(separator: ", ")
     }
 
-    /// A funnel value: "12,480", "Not connected", or the waiting note.
+    /// A funnel value: "12,480", "Not connected", "Not available from App Store Connect", or the waiting note.
     nonisolated static func availabilityText(_ value: Availability<Double>) -> String {
         switch value {
         case let .value(number): wholeNumber(number)
         case .notConnected: "Not connected"
+        case let .notAvailable(source): "Not available from \(source.displayName)"
         case let .waiting(note): note
         }
     }
@@ -54,6 +55,7 @@ public extension ProductModel {
         switch roas {
         case let .value(value): return value.formatted(.number.precision(.fractionLength(2)).locale(locale)) + "×"
         case .notConnected: return "Not connected"
+        case let .notAvailable(source): return "Not available from \(source.displayName)"
         case let .waiting(note): return note
         }
     }
@@ -94,6 +96,7 @@ public extension ProductModel {
         switch value {
         case let .value(money): Format.money(money)
         case .notConnected: "not connected"
+        case let .notAvailable(source): "not available from \(source.displayName)"
         case let .waiting(note): note.lowercased()
         }
     }

@@ -211,6 +211,13 @@ struct PulseTable: View {
                 .foregroundStyle(Theme.Color.textMuted)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+        case let .notAvailable(source):
+            Text("Not available")
+                .font(Theme.Font.sub)
+                .foregroundStyle(Theme.Color.textMuted)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .help("Not available from \(source.displayName)")
         case .waiting:
             SkeletonBar(width: 48, height: 10)
                 .frame(maxWidth: .infinity, alignment: .trailing)

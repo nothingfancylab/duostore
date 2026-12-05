@@ -124,10 +124,11 @@ struct WaitingReviewsCard: View {
         return String(repeating: "★", count: filled) + String(repeating: "☆", count: 5 - filled)
     }
 
-    /// "Google Play · 2.4 · Turkish"; English reviews show the country instead.
+    /// "Google Play · 2.4 · Turkish"; English reviews, and reviews without a language, show the
+    /// country instead. A missing version is left out.
     static func meta(_ review: Review) -> String {
-        let place = review.language == "English" ? review.country : review.language
-        return "\(review.store.displayName) · \(review.version) · \(place)"
+        let place = review.language.flatMap { $0 == "English" ? nil : $0 } ?? review.country
+        return [review.store.displayName, review.version, place].compactMap(\.self).joined(separator: " · ")
     }
 
     /// Read once: the clock (frozen in UI tests) and the zone (the Mac's, or GMT with a frozen clock).

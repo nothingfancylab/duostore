@@ -28,6 +28,24 @@ public protocol SourcesRepository: Sendable {
     func refresh() async throws
 }
 
+public protocol ConnectionsRepository: Sendable {
+    /// nil when the kind cannot be connected in this version. Synchronous (an actor implements it `nonisolated`).
+    func descriptor(for kind: SourceKind) -> SourceDescriptor?
+    /// Checks the values, makes one read, then saves. Throws `SourceFailure`; nothing is saved on failure.
+    func connect(_ kind: SourceKind, fields: [String: String]) async throws
+    /// Cancels any sync, deletes the Keychain item, clears the source's data. Throws `SourceFailure`.
+    func disconnect(_ kind: SourceKind) async throws
+}
+
+/// A source could not be reached, connected or disconnected. `message` is the sentence shown as is.
+public struct SourceFailure: Error, Equatable, Sendable {
+    public let message: String
+
+    public init(_ message: String) {
+        self.message = message
+    }
+}
+
 public protocol MCPRepository: Sendable {
     func isServerOn() async throws -> Bool
     func setServerOn(_ isOn: Bool) async throws
@@ -72,6 +90,8 @@ public enum ReplyError: Error, Equatable, Sendable {
     case empty
     case tooLong(limit: Int)
     case unknownReview
+    /// Replies are not sent from this data (a live source in this version).
+    case readOnly
 }
 
 public enum RepositoryError: Error, Equatable, Sendable {

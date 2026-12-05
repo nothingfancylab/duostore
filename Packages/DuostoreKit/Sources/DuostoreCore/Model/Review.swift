@@ -39,9 +39,9 @@ public struct Review: Identifiable, Hashable, Sendable {
     public let id: ReviewID
     public let app: AppID
     public let store: Store
-    public let version: String
+    public let version: String?
     public let country: String
-    public let language: String
+    public let language: String?
     public let stars: Int
     public let author: String
     public let date: Date
@@ -55,9 +55,9 @@ public struct Review: Identifiable, Hashable, Sendable {
         id: ReviewID,
         app: AppID,
         store: Store,
-        version: String,
+        version: String?,
         country: String,
-        language: String,
+        language: String?,
         stars: Int,
         author: String,
         date: Date,

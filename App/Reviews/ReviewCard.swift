@@ -153,6 +153,7 @@ struct ReviewCard: View {
     /// "App Store · 2.4 · United States", skipping missing parts.
     static func meta(_ review: Review) -> String {
         [review.store.displayName, review.version, review.country]
+            .compactMap(\.self)
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }

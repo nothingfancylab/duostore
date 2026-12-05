@@ -24,6 +24,8 @@ struct ProductDisplayTests {
         #expect(ProductModel.funnelLabel(first, isFirst: true) == "Store page views: 118,000")
         let off = FunnelStep(title: "Paid", value: .notConnected(.revenueCat), ofPrevious: nil)
         #expect(ProductModel.funnelLabel(off, isFirst: false) == "Paid: Not connected")
+        let absent = FunnelStep(title: "Paid", value: .notAvailable(from: .appStoreConnect), ofPrevious: nil)
+        #expect(ProductModel.funnelLabel(absent, isFirst: false) == "Paid: Not available from App Store Connect")
     }
 
     @Test func barFractionIsScaledToTheFirstStep() {
@@ -40,6 +42,7 @@ struct ProductDisplayTests {
         #expect(ProductModel.roasText(.value(2.314)) == "2.31×")
         #expect(ProductModel.roasText(.value(0.5)) == "0.50×")
         #expect(ProductModel.roasText(.notConnected(.googleAds)) == "Not connected")
+        #expect(ProductModel.roasText(.notAvailable(from: .appStoreConnect)) == "Not available from App Store Connect")
         #expect(ProductModel.roasText(nil) == "organic")
         #expect(ProductModel.isAboveBreakEven(1) == true)
         #expect(ProductModel.isAboveBreakEven(0.99) == false)
@@ -84,6 +87,11 @@ struct ProductDisplayTests {
                                  adSpend: .notConnected(.appleSearchAds), roas: nil, share: 0.5)
         #expect(ProductModel.trafficSentence(organic)
             == "10 downloads, net revenue $5, ad spend not connected, ROAS organic, 50% of downloads")
+        let absent = TrafficRow(id: "n", source: "Search", downloads: 10, netRevenue: .value(usd(5)),
+                                adSpend: .notAvailable(from: .appStoreConnect), roas: nil, share: 0.5)
+        #expect(ProductModel.trafficSentence(absent)
+            ==
+            "10 downloads, net revenue $5, ad spend not available from App Store Connect, ROAS organic, 50% of downloads")
         // Shown as "5.0%", so not amber; "4.9%" is.
         #expect(ProductModel.toPaidText(0.0496) == "5.0%")
         #expect(ProductModel.isLowPaid(0.0496) == false)

@@ -89,6 +89,12 @@ Scopes: `--staged` is the index (pre-commit), `--range` is every commit in a `gi
   - Root dot globs (`.*`, `.[!.]*`) are refused for every command except `echo`/`printf` and the pattern of a search. Also refused: `diff -r` over the root, `git add -f`, negated excludes (`-x '!…'`), `gh secret set`, `gh variable set` and `gh release upload`. A copy or archive source starting with `..` that resolves to the project root or a parent of it is refused too.
 - This is a guard against accidents, not a security boundary: a deliberately obfuscated command can evade it. The rule for assistants is simple: never read, print, copy or summarise anything under `.local/` or any key file; ask the owner to run the live test.
 
+## MCP tokens and what an assistant reads
+
+- An MCP access token is a credential. Never add it to the repository, paste it into an issue, a pull request, a message or a fixture. Create tokens in the app, copy them straight into the assistant's own configuration, and revoke them when done.
+- What an assistant reads from a real account over MCP (apps, numbers, review text, replies) is real data: it stays out of history, fixtures, screenshots and pull requests, exactly like a captured response.
+- The MCP server never runs against a real account in tests. Tests start their own server on sample data with a temporary state folder.
+
 ## If something real got committed
 
 Stop. Do not push. If it is only local, amend or reset it. If it was pushed, treat the secret as burned: rotate it at the provider first, then clean history. Tell the owner.

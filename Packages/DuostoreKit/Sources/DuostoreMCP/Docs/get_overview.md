@@ -1,0 +1,22 @@
+# get_overview
+
+Headline numbers, items that need attention, and one row per app for a date range and store filter.
+
+## Parameters
+
+- docHash (string, required): from read_doc(topic: "get_overview").
+- range (string, optional): "7D", "30D" or "thisMonth". Default "30D".
+- store (string, optional): "all", "appStore" or "googlePlay". Default "all".
+
+## Returns
+
+data.range and data.store (the values used), data.kpis (title, value, deltaFraction, note, spark), data.attention (id, level, title, detail, action, target),
+data.pulse (appId, name, netRevenue, downloads, rating, reviewsToReply, trend) and data.firstSync (null once the first sync is done).
+Values are objects like {"value": 12} or {"value": null, "reason": "not_connected", "source": "adMob"}.
+KPI values are display text such as "$12.3k" in this version, not raw numbers; raw numbers follow in a later version. Money inside pulse is {"amount", "currency"}.
+deltaFraction is the change against the previous period (0.1 is +10%), or plain null when there is no earlier value to compare.
+This tool returns no review text.
+
+## Freshness
+
+Computed when you call from the last synced data. freshness.lastSync is the oldest sync among connected sources.

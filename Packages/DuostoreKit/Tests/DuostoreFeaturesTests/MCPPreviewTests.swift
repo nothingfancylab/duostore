@@ -15,7 +15,7 @@ struct MCPPreviewTests {
         await app.reload()
         let mcp = MCPModel(app: app, timeZone: .gmt)
         await mcp.load()
-        #expect(!MCPModel.isServerAvailable)
+        #expect(!app.isMCPServerAvailable)
         #expect(!mcp.canToggleServer)
         await mcp.toggleServer()
         #expect(!mcp.isServerOn)

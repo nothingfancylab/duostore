@@ -15,7 +15,7 @@ struct ToolsCard: View {
     @State private var focusAfterChange: String?
 
     static let confirmTitle = "Let agents send replies?"
-    static let confirmMessage = "Replies sent by an agent go to the store without a second check in this app."
+    static let confirmMessage = "In this version a reply works on sample data only; a reply to a live store is refused."
 
     var body: some View {
         Card(padded: false) {
@@ -39,8 +39,8 @@ struct ToolsCard: View {
                 )
             }
             Text(
-                "reply_to_review is off until you turn it on here. When on, a reply sent from "
-                    + "an MCP client goes to the store without a second check in this app."
+                "reply_to_review is off until you turn it on here. In this version it works on sample data only; "
+                    + "replies to a live store are refused."
             )
             .font(Theme.Font.sub)
             .foregroundStyle(Theme.Color.textMuted)

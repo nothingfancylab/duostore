@@ -3,7 +3,7 @@ import DuostoreFeatures
 import SwiftUI
 
 /// MCP: the local server agents connect to, the tools they may call, clients and recent activity.
-/// An interface preview on demo data: no server runs yet.
+/// Without a running server (a scripted run) it is an interface preview on demo data.
 struct MCPScreen: View {
     @State private var mcp: MCPModel
 
@@ -14,7 +14,9 @@ struct MCPScreen: View {
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
-                PreviewBanner()
+                if mcp.app.isMCPPreview {
+                    PreviewBanner()
+                }
                 header
                 if mcp.hasLoaded {
                     if let error = mcp.loadError {
@@ -25,6 +27,12 @@ struct MCPScreen: View {
                             }
                         }
                         .accessibilityIdentifier("mcp.loadError")
+                    }
+                    if let notice = mcp.notice {
+                        InlineProblem(message: notice, identifier: "mcp.notice")
+                    }
+                    if let error = mcp.clientError {
+                        InlineProblem(message: error, identifier: "mcp.clientError")
                     }
                     ServerCard(mcp: mcp)
                     HowReplyingWorks()
@@ -52,6 +60,14 @@ struct MCPScreen: View {
         .task(id: mcp.app.dataRevision) {
             await mcp.load()
         }
+        .task {
+            // Calls from assistants arrive while the screen is open.
+            guard mcp.app.isMCPServerAvailable else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                await mcp.load()
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("MCP server")
         .accessibilityIdentifier("screen.mcp")
@@ -65,7 +81,10 @@ struct MCPScreen: View {
                 .foregroundStyle(Theme.Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text(
-                "Connect an MCP client on this Mac to your apps. When the server ships, a client can read your "
+                !mcp.app.isMCPPreview
+                    ? "Connect an MCP client on this Mac to your apps. A client can read your numbers and reviews "
+                    + "and, if you allow it, reply to reviews. It is never given your store keys."
+                    : "Connect an MCP client on this Mac to your apps. When the server ships, a client can read your "
                     + "numbers and reviews and, if you allow it, reply to reviews. It is never given your store keys."
             )
             .font(Theme.Font.body)

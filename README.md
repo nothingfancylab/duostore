@@ -8,7 +8,7 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 
 **Privacy promise:** no backend, no telemetry, no analytics. The app talks only to the services you connect. See [PRIVACY.md](PRIVACY.md).
 
-**Status:** early preview. The interface runs on sample data; connecting stores and the MCP server are not built yet.
+**Status:** early preview. The interface runs on sample data and the local MCP server works on it; connecting stores is not built yet.
 
 ## What it looks like
 
@@ -18,15 +18,25 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 
 ![One app's detail page: store listings, conversion funnel, release health and traffic sources](docs/screenshots/product.png)
 
-![The MCP screen (interface preview): server state, the tools an assistant can use with their switches, connected clients and recent activity](docs/screenshots/mcp.png)
-
-The MCP screen is an interface preview: the server is not built yet.
+![The MCP screen on sample data: server state, the tools an assistant can use with their switches, connected clients and recent activity](docs/screenshots/mcp.png)
 
 More screenshots: [Sources](docs/screenshots/sources.png) and [the command palette](docs/screenshots/palette.png). Every image shows invented apps and numbers from the sample data.
 
 ## Try it without connecting anything
 
 The app has a Sample data mode with invented apps, numbers and reviews, so you can see every screen without an App Store Connect or Google Play account. On first launch, choose "Explore with sample data" on the Overview screen (it is also on Sources and in the connect sheet, `⌘N`). In a debug build you can also switch with Debug › Scenario › Sample. A "Sample data" label stays in the top bar while it is on, and nothing you do there reaches a store.
+
+## Use Duostore from an assistant
+
+Duostore runs an MCP server on this Mac, so an assistant such as Claude Code or Cursor can read your apps, numbers and reviews. It is off until you turn it on.
+
+1. Open the MCP screen (`⇧⌘M`) and choose "Turn on". The address is `http://127.0.0.1:<port>/mcp`, with a port from 8765 to 8775. Only programs on this Mac can reach it, and only while the app is open.
+2. Choose "+ New token", name the assistant, and copy the set-up line. The token is shown once and only a fingerprint of it is kept. For Claude Code the line is `claude mcp add --transport http duostore <address> --header "Authorization: Bearer <token>"`; the sheet also gives the Cursor form.
+3. Revoke a token on the same screen and the assistant is refused at its next request.
+
+What the tools do: `list_sources`, `list_apps`, `get_overview`, `get_app_metrics`, `list_reviews` and `list_saved_replies` read; `reply_to_review` replies to a review and is off by default (switching it on asks you to confirm; it never sends on live data). Every tool has its own switch on the MCP screen, and recent calls are listed there with the name of the token that made them.
+
+Documentation gate: an assistant must call `read_doc` for a tool and pass the `docHash` it returns on every call to that tool, so it has read how the tool works first. A call without the current `docHash` is refused with a one-sentence error that says what to read.
 
 ## Keyboard shortcuts
 

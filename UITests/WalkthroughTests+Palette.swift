@@ -1,6 +1,6 @@
 import XCTest
 
-/// Task 11: the command palette and the window shortcuts.
+/// The command palette and the window shortcuts.
 extension WalkthroughTests {
     private var paletteFrozenNow: String {
         "2026-12-01T10:00:00Z"

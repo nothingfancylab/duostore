@@ -45,7 +45,7 @@ struct DemoWorld: Equatable, Sendable {
     var sources: [SourceStatus]
     var isServerOn: Bool
     var tools: [MCPTool]
-    let clients: [MCPClient]
+    var clients: [MCPClient]
     let activity: [MCPActivity]
     /// True while store-derived values are still waiting for their first sync.
     let storeDataWaiting: Bool

@@ -1,0 +1,148 @@
+import DuostoreCore
+import Foundation
+
+extension ToolRouter {
+    func getOverview(_ args: Arguments) async throws -> ToolResult {
+        let range = try args.range()
+        let store = try args.store()
+        let snapshot = try await repositories.metrics.overview(MetricQuery(store: store, range: range, now: now()))
+        let data: JSONValue = [
+            "range": .string(range.argumentName),
+            "store": .string(store.argumentName),
+            "kpis": .array(snapshot.kpis.map(Self.kpi)),
+            "attention": .array(snapshot.attention.map(Self.attention)),
+            "pulse": .array(snapshot.pulse.map(Self.pulse)),
+            "firstSync": Self.firstSync(snapshot.firstSync)
+        ]
+        return ToolResult(data: data, summary: "\(range.summaryLabel), \(store.summaryLabel)")
+    }
+
+    func getAppMetrics(_ args: Arguments) async throws -> ToolResult {
+        let appId = try args.requiredString("appId")
+        let range = try args.range()
+        let store = try args.store()
+        let snapshot: ProductSnapshot
+        do {
+            snapshot = try await repositories.metrics.product(
+                AppID(rawValue: appId), MetricQuery(store: store, range: range, now: now())
+            )
+        } catch RepositoryError.unknownApp {
+            throw ToolFailure(Message.unknownApp)
+        }
+        let data: JSONValue = [
+            "range": .string(range.argumentName),
+            "store": .string(store.argumentName),
+            "app": Encode.app(snapshot.app),
+            "funnel": .array(snapshot.funnel.map(Self.funnelStep)),
+            "health": Self.health(snapshot.health),
+            "traffic": .array(snapshot.traffic.map(Self.traffic)),
+            "countries": .array(snapshot.countries.map(Self.country)),
+            "reviewsWaiting": .int(snapshot.reviewsWaiting)
+        ]
+        return ToolResult(
+            data: data, summary: "\(range.summaryLabel), \(store.summaryLabel) · \(snapshot.app.name)"
+        )
+    }
+
+    // MARK: Mapping
+
+    private static func kpi(_ kpi: KPI) -> JSONValue {
+        [
+            "title": .string(kpi.title),
+            "value": Encode.availability(kpi.value) { .string($0) },
+            "deltaFraction": kpi.delta?.fraction.map { Encode.number($0) } ?? .null,
+            "note": .string(kpi.sub),
+            "spark": Encode.days(kpi.spark)
+        ]
+    }
+
+    private static func attention(_ item: AttentionItem) -> JSONValue {
+        [
+            "id": .string(item.id),
+            "level": Encode.level(item.level),
+            "title": .string(item.title),
+            "detail": .string(item.detail),
+            "action": .string(item.action),
+            "target": .string(route(item.target))
+        ]
+    }
+
+    private static func route(_ route: Route) -> String {
+        switch route {
+        case .overview: "overview"
+        case .reviews: "reviews"
+        case let .product(id): "app:\(id.rawValue)"
+        case .sources: "sources"
+        case .mcp: "mcp"
+        }
+    }
+
+    private static func pulse(_ row: PulseRow) -> JSONValue {
+        [
+            "appId": .string(row.app.id.rawValue),
+            "name": .string(row.app.name),
+            "netRevenue": Encode.availability(row.netRevenue, Encode.money),
+            "downloads": Encode.availability(row.downloads, Encode.number),
+            "rating": row.rating.map { Encode.number($0) } ?? .null,
+            "reviewsToReply": .int(row.toReply),
+            "trend": Encode.days(row.trend)
+        ]
+    }
+
+    private static func firstSync(_ progress: FirstSyncProgress?) -> JSONValue {
+        guard let progress else { return .null }
+        return [
+            "percent": .int(progress.percent),
+            "sources": .array(progress.rows.map { row in
+                [
+                    "source": .string(row.source.rawValue),
+                    "fraction": Encode.number(row.fraction),
+                    "note": .string(row.note)
+                ]
+            })
+        ]
+    }
+
+    private static func funnelStep(_ step: FunnelStep) -> JSONValue {
+        [
+            "title": .string(step.title),
+            "value": Encode.availability(step.value, Encode.number),
+            "ofPrevious": step.ofPrevious.map { Encode.number($0) } ?? .null
+        ]
+    }
+
+    private static func health(_ health: ReleaseHealth) -> JSONValue {
+        [
+            "current": .string(health.current),
+            "previous": .string(health.previous),
+            "rows": .array(health.rows.map { row in
+                [
+                    "title": .string(row.title),
+                    "current": Encode.availability(row.current) { .string($0) },
+                    "previous": Encode.availability(row.previous) { .string($0) }
+                ]
+            })
+        ]
+    }
+
+    private static func traffic(_ row: TrafficRow) -> JSONValue {
+        [
+            "source": .string(row.source),
+            "downloads": Encode.number(row.downloads),
+            "netRevenue": Encode.availability(row.netRevenue, Encode.money),
+            "adSpend": Encode.availability(row.adSpend, Encode.money),
+            // nil means organic: there is no ad spend to return against, which is not the same as missing.
+            "roas": row.roas.map { Encode.availability($0, Encode.number) } ?? Encode.notApplicable,
+            "share": Encode.number(row.share)
+        ]
+    }
+
+    private static func country(_ row: CountryRow) -> JSONValue {
+        [
+            "country": .string(row.country),
+            "downloads": Encode.number(row.downloads),
+            "netRevenue": Encode.money(row.netRevenue),
+            "toPaid": Encode.number(row.toPaid)
+        ]
+    }
+}

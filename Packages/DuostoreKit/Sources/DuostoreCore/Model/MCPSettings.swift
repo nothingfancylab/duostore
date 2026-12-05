@@ -38,13 +38,24 @@ public struct MCPActivity: Identifiable, Hashable, Sendable {
     public let wrote: Bool
     /// The name of the client that made the call, when known.
     public let client: String?
+    /// True when the server refused the call (documentation gate, tool off, read-only rule, unknown tool).
+    public let refused: Bool
 
-    public init(id: String, date: Date, tool: String, summary: String, wrote: Bool, client: String? = nil) {
+    public init(
+        id: String,
+        date: Date,
+        tool: String,
+        summary: String,
+        wrote: Bool,
+        client: String? = nil,
+        refused: Bool = false
+    ) {
         self.id = id
         self.date = date
         self.tool = tool
         self.summary = summary
         self.wrote = wrote
         self.client = client
+        self.refused = refused
     }
 }

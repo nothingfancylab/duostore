@@ -238,6 +238,14 @@ extension AppModelTests {
         }
     }
 
+    @Test func aRepositoryThatCannotChangeLeavesThePreviewButKeepsTheControlsOff() {
+        let model = makeModel(.sample)
+        #expect(model.isMCPPreview)
+        model.useServerRepository(model.repositories.mcp, canChange: false)
+        #expect(!model.isMCPPreview)
+        #expect(!model.isMCPServerAvailable)
+    }
+
     @Test func useResetsDerivedState() async {
         let model = makeModel(.sample)
         model.isMCPServerAvailable = true

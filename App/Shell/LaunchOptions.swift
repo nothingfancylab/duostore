@@ -5,6 +5,9 @@ import Foundation
 /// - `-scenario <empty|firstSync|sample|stress>` picks the demo data (default `empty`).
 /// - `-gallery YES` opens the component gallery (debug builds).
 /// - `-frozenNow <ISO 8601>` fixes the clock, for screenshots and UI tests.
+/// - `-mcpStateDirectory <path or name>` keeps the MCP server's saved state in that folder (a name is a folder
+///   in the app's temporary directory) and runs the real server;
+///   a scripted run without it shows the interface preview and starts nothing (tests pass a temporary folder).
 /// - `-windowSize <width>x<height>` opens the main window at that size, kept inside the display's
 ///   visible area and no smaller than the app's minimum (debug builds; UI tests and screenshots).
 ///
@@ -16,8 +19,14 @@ struct LaunchOptions {
     var gallery = false
     var frozenNow: Date?
     var windowSize: CGSize?
+    var mcpStateDirectory: URL?
     /// True when a test or screenshot run started the app (`-scenario` or `-frozenNow` given).
     var isScripted = false
+
+    /// Whether the app owns the MCP server: always in a normal run, and in a scripted run only with a state folder.
+    var runsMCPServer: Bool {
+        !isScripted || mcpStateDirectory != nil
+    }
 
     /// The live clock, or the frozen instant when `-frozenNow` was given.
     var clock: @Sendable () -> Date {
@@ -45,6 +54,13 @@ struct LaunchOptions {
         }
         if let value = Self.value(for: "-frozenNow", in: arguments) {
             frozenNow = ISO8601DateFormatter().date(from: value)
+        }
+        if let value = Self.value(for: "-mcpStateDirectory", in: arguments), !value.isEmpty {
+            // A sandboxed app cannot write to a path the test chose, so a relative name is a folder
+            // inside the app's own temporary directory.
+            mcpStateDirectory = value.hasPrefix("/")
+                ? URL(fileURLWithPath: value, isDirectory: true)
+                : FileManager.default.temporaryDirectory.appendingPathComponent(value, isDirectory: true)
         }
         isScripted = arguments.contains("-scenario") || arguments.contains("-frozenNow")
         #if DEBUG

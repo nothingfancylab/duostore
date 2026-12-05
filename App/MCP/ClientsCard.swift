@@ -2,8 +2,8 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// "Connected clients": each client and when it was last used. Tokens, and so "+ New token" and
-/// "Revoke", arrive with the server.
+/// "Connected clients": each client and when it was last used, "+ New token" and "Revoke".
+/// In the interface preview (no server) both buttons are off.
 struct ClientsCard: View {
     let mcp: MCPModel
 
@@ -12,15 +12,17 @@ struct ClientsCard: View {
     static let limit = 5
 
     @State private var showsAll = false
+    @State private var showsNewToken = false
+    @State private var revoking: MCPClient?
 
     var body: some View {
         Card(padded: false) {
             CardHeader(title: "Connected clients", overrideText: nil) {
-                Button("+ New token") {}
+                Button("+ New token") { showsNewToken = true }
                     .buttonStyle(.duostore(.primary))
-                    .disabled(true)
-                    .help(Self.laterNote)
-                    .accessibilityHint(Self.laterNote)
+                    .disabled(!available)
+                    .help(laterNote)
+                    .accessibilityHint(laterNote)
                     .accessibilityIdentifier("mcp.newToken")
             }
             if mcp.clients.isEmpty {
@@ -46,6 +48,35 @@ struct ClientsCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Connected clients")
         .accessibilityIdentifier("mcp.clients")
+        .sheet(isPresented: $showsNewToken) {
+            NewTokenSheet(mcp: mcp)
+        }
+        .confirmationDialog(
+            "Revoke \(revoking?.name ?? "this client")?",
+            isPresented: Binding(get: { revoking != nil }, set: {
+                if !$0 {
+                    revoking = nil
+                }
+            }),
+            titleVisibility: .visible,
+            presenting: revoking
+        ) { client in
+            Button("Revoke token", role: .destructive) {
+                Task { await mcp.revoke(client) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { client in
+            Text("\(client.name) stops working right away. This cannot be undone.")
+        }
+    }
+
+    private var available: Bool {
+        mcp.app.isMCPServerAvailable
+    }
+
+    /// The preview's reason the buttons are off; empty once the server runs.
+    private var laterNote: String {
+        mcp.app.isMCPPreview ? Self.laterNote : ""
     }
 
     private func row(_ client: MCPClient) -> some View {
@@ -64,12 +95,13 @@ struct ClientsCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Button("Revoke") {}
+            Button("Revoke") { revoking = client }
                 .buttonStyle(.duostore(.destructive))
-                .disabled(true)
-                .help(Self.laterNote)
+                .disabled(!available)
+                .help(laterNote)
                 .accessibilityLabel("Revoke \(client.name)")
-                .accessibilityHint(Self.laterNote)
+                .accessibilityHint(laterNote)
+                .accessibilityIdentifier("mcp.client.revoke")
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
         .padding(.vertical, Theme.Space.rowVerticalLoose)

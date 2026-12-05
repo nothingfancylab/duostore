@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format is based on 
 - All reviews: reviews from both stores with filters by view, app and language, translations, saved replies and an inline reply composer.
 - A detail page per app: store listings, conversion funnel, release health, traffic sources, countries and recent reviews.
 - Sources: every account the numbers come from and when it last synced.
-- An MCP screen that previews the local server, its tools and their switches. The server itself is not built yet.
+- A local MCP server: turn it on from the MCP screen, create and revoke access tokens, switch each tool on or off and see recent calls. It listens on this Mac only and is off by default.
 - A command palette (`⌘K`) to jump to an app, a review or an action, and keyboard shortcuts for navigation, filters and replies.
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.

@@ -9,14 +9,18 @@ import Observation
 final class ScenarioController {
     private(set) var current: DemoScenario
     let model: AppModel
+    /// The MCP server's host; nil in the interface preview.
+    let host: MCPHost?
 
-    init(scenario: DemoScenario, model: AppModel) {
+    init(scenario: DemoScenario, model: AppModel, host: MCPHost? = nil) {
         current = scenario
         self.model = model
+        self.host = host
     }
 
     func use(_ scenario: DemoScenario) {
         current = scenario
         model.use(scenario)
+        host?.use(model.repositories, isSampleData: model.isSampleData)
     }
 }

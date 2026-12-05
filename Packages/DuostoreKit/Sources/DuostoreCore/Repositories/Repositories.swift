@@ -36,6 +36,36 @@ public protocol MCPRepository: Sendable {
     func clients() async throws -> [MCPClient]
     func activity() async throws -> [MCPActivity]
     func address() async throws -> String
+    /// Registers a client and returns its access token. The token is shown once and never stored.
+    /// Throws `MCPError.invalidName` when the name is empty after cleaning.
+    func createClient(named name: String) async throws -> String
+    /// Removes a client; its token stops working. An unknown id is ignored.
+    func revokeClient(_ id: String) async throws
+    /// One plain sentence about saved settings that could not be used, or nil.
+    func notice() async -> String?
+}
+
+public extension MCPRepository {
+    func notice() async -> String? {
+        nil
+    }
+}
+
+public enum MCPError: Error, Equatable, Sendable {
+    /// The client name is empty once control and invisible characters are removed.
+    case invalidName
+    /// Every port the server may use is taken, so it could not start.
+    case noFreePort
+    /// Another running copy of the app owns the MCP state, so this one changes nothing.
+    case managedElsewhere
+
+    /// What the person is told when `noFreePort` stops the server.
+    public static let noFreePortMessage =
+        "The server could not start because ports 8765 to 8775 are all in use. Close the program that uses them and try again."
+
+    /// The one sentence shown while another copy of the app owns the server.
+    public static let managedElsewhereMessage =
+        "Duostore is already running in another window or copy. The MCP server is managed there."
 }
 
 public enum ReplyError: Error, Equatable, Sendable {

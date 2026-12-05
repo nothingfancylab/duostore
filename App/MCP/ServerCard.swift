@@ -67,11 +67,12 @@ struct ServerCard: View {
                 // Selectable, and read as its own text: an explicit accessibility label on a
                 // selectable Text makes SwiftUI recurse while resolving the label and crash.
                 .textSelection(.enabled)
+                .accessibilityIdentifier("mcp.server.address")
             Text(mcp.reachabilityText)
                 .font(Theme.Font.sub)
                 .foregroundStyle(Theme.Color.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            if !mcp.app.isMCPServerAvailable {
+            if mcp.app.isMCPPreview {
                 // The disabled buttons' hint, also as visible text (a tooltip is easy to miss).
                 Text(MCPModel.serverLaterNote)
                     .font(Theme.Font.sub)
@@ -125,7 +126,7 @@ struct ServerCard: View {
 
     /// The preview's reason the buttons are off; empty once the server ships.
     private var laterNote: String {
-        mcp.app.isMCPServerAvailable ? "" : MCPModel.serverLaterNote
+        mcp.app.isMCPPreview ? MCPModel.serverLaterNote : ""
     }
 
     private func copy() {

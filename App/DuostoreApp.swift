@@ -18,7 +18,22 @@ struct DuostoreApp: App {
             defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
         }
         let model = AppModel(scenario: options.scenario, clock: options.clock)
-        _scenarios = State(initialValue: ScenarioController(scenario: options.scenario, model: model))
+        var host: MCPHost?
+        if options.runsMCPServer {
+            let owner = MCPHost(
+                directory: options.mcpStateDirectory ?? MCPHost.defaultDirectory(),
+                repositories: model.repositories,
+                isSampleData: model.isSampleData,
+                clock: options.clock
+            )
+            model.useServerRepository(owner.repository, canChange: owner.ownsState)
+            host = owner
+            Task {
+                await owner.startIfSaved()
+                await model.reload()
+            }
+        }
+        _scenarios = State(initialValue: ScenarioController(scenario: options.scenario, model: model, host: host))
     }
 
     var body: some Scene {

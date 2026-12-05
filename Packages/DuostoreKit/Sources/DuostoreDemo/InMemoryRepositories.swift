@@ -8,6 +8,8 @@ public actor InMemoryWorld {
 
     private(set) var world: DemoWorld
     private let clock: @Sendable () -> Date
+    /// Only goes up, so a revoked client's id is never given out again.
+    private var clientCounter = 0
 
     init(world: DemoWorld, clock: @escaping @Sendable () -> Date) {
         self.world = world
@@ -174,5 +176,18 @@ extension InMemoryWorld: MCPRepository {
 
     public func address() async throws -> String {
         DemoSources.address
+    }
+
+    /// Demo only: lists a client and returns a placeholder that no server accepts.
+    public func createClient(named name: String) async throws -> String {
+        let trimmed = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !trimmed.isEmpty else { throw MCPError.invalidName }
+        clientCounter += 1
+        world.clients.append(MCPClient(id: "demo-client-\(clientCounter)", name: trimmed, lastUsed: nil))
+        return "dsk_demo-sample-token-not-valid"
+    }
+
+    public func revokeClient(_ id: String) async throws {
+        world.clients.removeAll { $0.id == id }
     }
 }

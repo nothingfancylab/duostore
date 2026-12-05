@@ -27,6 +27,8 @@ targets:
         product: DuostoreDemo
       - package: DuostoreKit
         product: DuostoreFeatures
+      - package: DuostoreKit
+        product: DuostoreMCP
     settings:
       base:
         PRODUCT_NAME: Duostore

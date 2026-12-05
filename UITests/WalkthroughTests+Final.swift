@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-/// Task 12: the walkthrough that produces the README screenshots, the stress data at the minimum
+/// The walkthrough that produces the README screenshots, the stress data at the minimum
 /// window size, a reply sent with the keyboard only, and the accessibility audit.
 extension WalkthroughTests {
     /// The README screenshots are taken at this window size, or the largest the display allows

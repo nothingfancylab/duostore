@@ -3,7 +3,8 @@ import Foundation
 import Observation
 
 /// The MCP screen: server state and address, the tools agents may call, connected clients
-/// and recent activity. An interface preview: the demo repositories run no server.
+/// and recent activity. Without a server repository (`AppModel.isMCPServerAvailable`) it is an interface
+/// preview: nothing can be turned on.
 @MainActor
 @Observable
 public final class MCPModel {
@@ -11,9 +12,7 @@ public final class MCPModel {
     public static let activityPageSize = 20
     public static let failureMessage = "The MCP settings could not be loaded."
     public static let changeFailureMessage = "The change could not be saved. Try again."
-    /// False in this version: no server ships yet, so nothing may say or show that one is on.
-    /// The one switch for the preview; `AppModel.isMCPServerAvailable` starts from it.
-    public nonisolated static let isServerAvailable = false
+    public static let nameMessage = "Enter a name for the client."
     /// Why "Turn on" and "Copy address" are off in the preview.
     public static let serverLaterNote = "The MCP server arrives in a later version."
 
@@ -31,6 +30,12 @@ public final class MCPModel {
     public private(set) var changeError: String?
     /// Set when the last server on/off change could not be saved.
     public private(set) var serverError: String?
+    /// A new token, held only until `dismissNewToken()`. The one place it is kept; never logged or saved.
+    public private(set) var newToken: String?
+    /// Set when the last token change failed; one plain sentence.
+    public private(set) var clientError: String?
+    /// Saved settings that could not be used, as one plain sentence.
+    public private(set) var notice: String?
     /// Counts failed server changes, so each one can be announced, not only the first.
     public private(set) var serverFailureCount = 0
     /// Counts failed tool switch saves, so each one can be announced.
@@ -113,8 +118,10 @@ public final class MCPModel {
             async let tools = repo.tools()
             async let clients = repo.clients()
             async let activity = repo.activity()
+            async let notice = repo.notice()
             result = try await .success(Snapshot(
-                isServerOn: isOn, address: address, tools: tools, clients: clients, activity: activity
+                isServerOn: isOn, address: address, tools: tools, clients: clients, activity: activity,
+                notice: notice
             ))
         } catch {
             result = .failure(error)
@@ -129,6 +136,7 @@ public final class MCPModel {
             tools = snapshot.tools
             clients = snapshot.clients
             activity = snapshot.activity.sorted { ($0.date, $1.id) > ($1.date, $0.id) }
+            notice = snapshot.notice
             loadError = nil
             now = loadNow
             hasLoaded = true
@@ -149,13 +157,17 @@ public final class MCPModel {
         generation += 1
         do {
             try await app.repositories.mcp.setServerOn(target)
-            isServerOn = target
             serverError = nil
+            // State and address come from one load, so "on" never shows with the old address.
+            await load()
         } catch {
             if !(error is CancellationError) {
-                serverError = Self.changeFailureMessage
+                serverError = (error as? MCPError) == .noFreePort ? MCPError.noFreePortMessage : Self
+                    .changeFailureMessage
                 serverFailureCount += 1
             }
+            // A failed save of "off" still stops the server, and a failed "on" may leave it off: show the truth.
+            await load()
             return
         }
         await app.reload()
@@ -205,6 +217,67 @@ public final class MCPModel {
         }
     }
 
+    // MARK: Clients
+
+    /// Registers a client and holds its token in `newToken` until `dismissNewToken()`.
+    public func createClient(named name: String) async {
+        generation += 1
+        do {
+            newToken = try await app.repositories.mcp.createClient(named: name)
+            clientError = nil
+        } catch MCPError.invalidName {
+            clientError = Self.nameMessage
+            return
+        } catch {
+            if !(error is CancellationError) {
+                clientError = Self.changeFailureMessage
+            }
+            return
+        }
+        await load()
+    }
+
+    /// Forgets the token, and any sentence about the last token change.
+    public func dismissNewToken() {
+        newToken = nil
+        clientError = nil
+    }
+
+    /// Removes the client. When saving fails the client is still revoked here and a sentence says so.
+    public func revoke(_ client: MCPClient) async {
+        generation += 1
+        do {
+            try await app.repositories.mcp.revokeClient(client.id)
+            clientError = nil
+        } catch {
+            if !(error is CancellationError) {
+                clientError = Self.changeFailureMessage
+            }
+        }
+        await load()
+    }
+
+    public enum SetupClient: Sendable, CaseIterable {
+        case claudeCode
+        case cursor
+
+        public var title: String {
+            self == .claudeCode ? "Claude Code" : "Cursor"
+        }
+    }
+
+    /// The text that connects `client` to this server. It holds the address and the placeholder
+    /// `<token>`, never a token: the sheet puts the real one in when it copies.
+    public func setupLine(for client: SetupClient) -> String {
+        switch client {
+        case .claudeCode:
+            "claude mcp add --transport http duostore \(address) --header \"Authorization: Bearer <token>\""
+        case .cursor:
+            "{\"mcpServers\": {\"duostore\": {\"url\": \"\(address)\", "
+                + "\"headers\": {\"Authorization\": \"Bearer <token>\"}}}}"
+        }
+    }
+
     // MARK: Text
 
     /// "08:12" for a time on the same day as `now`, otherwise "Nov 26".
@@ -229,6 +302,7 @@ public final class MCPModel {
         let tools: [MCPTool]
         let clients: [MCPClient]
         let activity: [MCPActivity]
+        let notice: String?
     }
 
     @ObservationIgnored private let calendar: Calendar

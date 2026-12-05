@@ -25,8 +25,12 @@ public final class AppModel {
     public private(set) var syncTooltip = ""
     /// Never true in the preview (`isMCPServerAvailable` is false), whatever the repository says.
     public private(set) var isMCPOn = false
-    /// `MCPModel.isServerAvailable`; tests set it to check the behaviour once the server ships.
-    public internal(set) var isMCPServerAvailable = MCPModel.isServerAvailable
+    /// True when the app runs the MCP server (it was given an `mcp` repository); false in the interface
+    /// preview, where the scenario's sample repository stands in and nothing can be turned on.
+    public internal(set) var isMCPServerAvailable = false
+    /// True until the app has an MCP repository of its own (the interface preview shows a banner and
+    /// "later version" notes). False when a repository was given, even one that cannot change anything.
+    public internal(set) var isMCPPreview = true
     public private(set) var filtersEnabled = false
     /// True while a first sync is running (the overview snapshot carries its progress).
     public private(set) var isFirstSyncRunning = false
@@ -57,6 +61,8 @@ public final class AppModel {
     public private(set) var lastRefreshError: String?
 
     @ObservationIgnored private let clock: @Sendable () -> Date
+    /// The app's own MCP repository, kept when the scenario changes.
+    @ObservationIgnored private var serverRepository: (any MCPRepository)?
     /// Identifies the newest reload; internal so tests can check that `use` supersedes in-flight reloads.
     @ObservationIgnored private(set) var reloadGeneration = 0
     /// Test seam: runs after a reload's loads finish and before it decides whether to apply them.
@@ -71,6 +77,23 @@ public final class AppModel {
     public convenience init(scenario: DemoScenario, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.init(repositories: Demo.repositories(scenario, now: clock(), clock: clock), clock: clock)
         isSampleData = Self.isSample(scenario)
+    }
+
+    /// Makes `mcp` the MCP repository, now and after every scenario change, and the MCP server available.
+    /// The app calls it once at launch, unless it runs as an interface preview. With `canChange` false the
+    /// screen shows `mcp` (and its notice) but every control stays off.
+    public func useServerRepository(_ mcp: any MCPRepository, canChange: Bool = true) {
+        serverRepository = mcp
+        isMCPServerAvailable = canChange
+        isMCPPreview = false
+        repositories = Self.replacingMCP(in: repositories, with: mcp)
+    }
+
+    private static func replacingMCP(in repositories: Repositories, with mcp: any MCPRepository) -> Repositories {
+        Repositories(
+            apps: repositories.apps, metrics: repositories.metrics, reviews: repositories.reviews,
+            sources: repositories.sources, mcp: mcp
+        )
     }
 
     private static func isSample(_ scenario: DemoScenario) -> Bool {
@@ -190,7 +213,8 @@ public final class AppModel {
     /// The returned task finishes when the reload does; callers may ignore it.
     @discardableResult
     public func use(_ scenario: DemoScenario) -> Task<Void, Never> {
-        repositories = Demo.repositories(scenario, now: clock(), clock: clock)
+        let demo = Demo.repositories(scenario, now: clock(), clock: clock)
+        repositories = serverRepository.map { Self.replacingMCP(in: demo, with: $0) } ?? demo
         isSampleData = Self.isSample(scenario)
         route = .overview
         pendingReviews = nil

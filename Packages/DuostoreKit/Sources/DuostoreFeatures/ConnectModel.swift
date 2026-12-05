@@ -78,7 +78,7 @@ public final class ConnectModel: CustomReflectable {
         error = descriptor.invalidKeyMessage
     }
 
-    /// Checks that every field has a value, then tests and connects. The key is dropped whatever
+    /// Checks that every required field has a value, then tests and connects. The key is dropped whatever
     /// the outcome; the text values stay after a failure so only the key has to be chosen again.
     public func connect() async -> Bool {
         guard !isConnecting else { return false }
@@ -87,6 +87,9 @@ public final class ConnectModel: CustomReflectable {
             switch field.kind {
             case .text:
                 let text = (values[field.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.isEmpty, field.isOptional {
+                    continue
+                }
                 guard !text.isEmpty else {
                     error = "Enter the \(field.label)."
                     return false

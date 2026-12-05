@@ -52,7 +52,7 @@ struct SourceSyncTests {
 
     @Test func onlyKnownSourcesCanBeConnected() async {
         let sync = make(ScriptedTransport())
-        #expect(sync.descriptor(for: asc)?.fields.count == 3)
+        #expect(sync.descriptor(for: asc)?.fields.count == 4)
         #expect(sync.descriptor(for: .googlePlay) == nil)
         await #expect(throws: SourceFailure("Google Play cannot be connected in this version.")) {
             try await sync.connect(.googlePlay, fields: [:])

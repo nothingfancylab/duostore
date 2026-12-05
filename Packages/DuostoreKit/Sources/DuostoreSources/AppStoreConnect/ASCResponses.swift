@@ -4,11 +4,14 @@ public struct ASCApp: Equatable, Sendable {
     public let id: String
     public let name: String
     public let bundleID: String
+    /// The app's SKU; an in-app purchase row in a sales report names it as its parent.
+    public let sku: String?
 
-    public init(id: String, name: String, bundleID: String) {
+    public init(id: String, name: String, bundleID: String, sku: String? = nil) {
         self.id = id
         self.name = name
         self.bundleID = bundleID
+        self.sku = sku
     }
 }
 
@@ -111,6 +114,7 @@ struct IncludedResource: Decodable, Sendable {
 struct AppAttributes: Decodable, Sendable {
     let name: String?
     let bundleId: String?
+    let sku: String?
 }
 
 struct VersionAttributes: Decodable, Sendable {

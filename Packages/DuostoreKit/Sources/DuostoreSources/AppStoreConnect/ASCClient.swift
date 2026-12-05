@@ -9,7 +9,7 @@ public struct ASCClient: Sendable {
 
     private let signer: ASCTokenSigner
     private let transport: any HTTPTransport
-    private let baseURL: URL
+    let baseURL: URL
 
     public init(
         signer: ASCTokenSigner,
@@ -28,7 +28,7 @@ public struct ASCClient: Sendable {
                 guard let name = item.attributes?.name, let bundle = item.attributes?.bundleId else {
                     throw SourceError.badResponse
                 }
-                result.append(ASCApp(id: item.id, name: name, bundleID: bundle))
+                result.append(ASCApp(id: item.id, name: name, bundleID: bundle, sku: item.attributes?.sku))
             }
             return true
         }
@@ -151,11 +151,14 @@ public struct ASCClient: Sendable {
         }
     }
 
-    /// Signs and sends one request; a status outside 200...299 becomes a `SourceError`.
-    private func send(_ request: URLRequest) async throws -> Data {
+    /// Signs and sends one request; a status outside 200...299 becomes a `SourceError`. A request
+    /// that sets its own `Accept` keeps it; any other asks for JSON.
+    func send(_ request: URLRequest) async throws -> Data {
         var request = request
         try await request.setValue("Bearer \(signer.token())", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if request.value(forHTTPHeaderField: "Accept") == nil {
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+        }
         let (data, response) = try await transport.send(request)
         switch response.statusCode {
         case 200 ..< 300:

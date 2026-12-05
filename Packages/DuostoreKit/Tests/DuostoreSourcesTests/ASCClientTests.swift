@@ -21,9 +21,9 @@ struct ASCClientTests {
         let signer = try ASCTestSupport.makeSigner()
         let apps = try await ASCTestSupport.makeClient(transport, signer: signer).apps()
         #expect(apps == [
-            ASCApp(id: "6400000001", name: "Plumeroot", bundleID: "example.plumeroot"),
-            ASCApp(id: "6400000002", name: "Nimblefig", bundleID: "example.nimblefig"),
-            ASCApp(id: "6400000003", name: "Kiln Timer", bundleID: "example.kilntimer")
+            ASCApp(id: "6400000001", name: "Plumeroot", bundleID: "example.plumeroot", sku: "sku-6400000001"),
+            ASCApp(id: "6400000002", name: "Nimblefig", bundleID: "example.nimblefig", sku: "sku-6400000002"),
+            ASCApp(id: "6400000003", name: "Kiln Timer", bundleID: "example.kilntimer", sku: "sku-6400000003")
         ])
         let requests = transport.requests
         #expect(requests.count == 2)

@@ -5,7 +5,7 @@ import Foundation
 public protocol SourceConnector: Sendable {
     static var descriptor: SourceDescriptor { get }
     /// Validates the form values without a request; returns what the Keychain item holds.
-    /// Throws `SourceError.invalidKey`.
+    /// Throws `SourceError.invalidKey`, or a `SourceFailure` with the sentence for another bad value.
     static func secret(from fields: [String: String]) throws -> Data
     /// Throws `SourceError.invalidKey` when `secret` is not what `secret(from:)` returns.
     init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws
@@ -32,10 +32,18 @@ public struct SourceSnapshot: Equatable, Sendable {
     /// The version before the current one, for apps that have one.
     public var previousVersions: [AppID: String]
     public var reviews: [Review]
+    /// Units and proceeds from the store's sales reports, when `salesState` is `.loaded`.
+    public var sales: [SalesEntry]
+    public var salesState: SalesState
 
-    public init(apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = []) {
+    public init(
+        apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
+        sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber
+    ) {
         self.apps = apps
         self.previousVersions = previousVersions
         self.reviews = reviews
+        self.sales = sales
+        self.salesState = salesState
     }
 }

@@ -4,10 +4,10 @@
 
 When you connect App Store Connect:
 
-- Duostore reads your apps, their versions and version status, and customer reviews with your replies. The only thing it writes there is a reply to a review, when you send one or an assistant you allowed does.
+- Duostore reads your apps, their versions and version status, and customer reviews with your replies. If you enter your vendor number it also reads your daily sales reports (units and proceeds per app, country and day) to count downloads. The only thing it writes there is a reply to a review, when you send one or an assistant you allowed does.
 - The only requests go from this Mac to Apple's App Store Connect API (`api.appstoreconnect.apple.com`), signed with your key.
 - What is read is kept in memory only. It is not written to disk and is gone when the app quits or you disconnect.
-- The key (Issuer ID, Key ID and the private key) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
+- The key (Issuer ID, Key ID, the private key and the optional vendor number) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
 - The key file you choose is read once through the system file dialog; the app has no other access to your files.
 
 The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created, and keeps its settings (a fingerprint of each token, the tool switches and the port) in the app's own folder. Its activity list is kept in memory and is gone when the app quits.

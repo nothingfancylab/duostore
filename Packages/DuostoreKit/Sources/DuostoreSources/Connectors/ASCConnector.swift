@@ -1,7 +1,8 @@
 import DuostoreCore
 import Foundation
 
-/// App Store Connect: apps, their version status per platform, and customer reviews, with replies to them.
+/// App Store Connect: apps, their version status per platform, customer reviews with replies to them, and,
+/// with a vendor number, units from the daily sales reports.
 public struct ASCConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -13,6 +14,12 @@ public struct ASCConnector: SourceConnector {
     public static let descriptor = SourceDescriptor(kind: .appStoreConnect, fields: [
         SourceField(id: "issuerID", label: "Issuer ID", help: "Shown above the key list in \(keyPlace).", kind: .text),
         SourceField(id: "keyID", label: "Key ID", help: "Shown next to the key in \(keyPlace).", kind: .text),
+        SourceField(
+            id: "vendorNumber", label: "Vendor number",
+            help: "Optional. Needed for downloads and revenue. "
+                + "Shown in App Store Connect › Payments and Financial Reports.",
+            kind: .text, isOptional: true
+        ),
         SourceField(
             id: "privateKey", label: "Private key",
             help: "The .p8 file downloaded when the key was created in \(keyPlace).",
@@ -28,19 +35,27 @@ public struct ASCConnector: SourceConnector {
         guard let issuerID = value("issuerID"), let keyID = value("keyID"),
               let key = fields["privateKey"], key.utf8.count <= maxKeyBytes
         else { throw SourceError.invalidKey }
-        let credentials = try ASCCredentials(issuerID: issuerID, keyID: keyID, privateKeyPEM: key)
+        let credentials = try ASCCredentials(
+            issuerID: issuerID, keyID: keyID, privateKeyPEM: key, vendorNumber: value("vendorNumber")
+        )
         guard let data = try? JSONEncoder().encode(credentials) else { throw SourceError.invalidKey }
         return data
     }
 
     public let account: String
-    private let client: ASCClient
+    let client: ASCClient
+    let vendorNumber: String?
+    let now: @Sendable () -> Date
+    /// Report days already read, kept for the life of this connection.
+    let salesDays = SalesDayCache()
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
         guard let credentials = try? JSONDecoder().decode(ASCCredentials.self, from: secret) else {
             throw SourceError.invalidKey
         }
         account = "API key · \(credentials.keyID)"
+        vendorNumber = credentials.vendorNumber
+        self.now = now
         client = ASCClient(signer: ASCTokenSigner(credentials: credentials, now: now), transport: transport)
     }
 
@@ -48,9 +63,11 @@ public struct ASCConnector: SourceConnector {
         _ = try await client.apps()
     }
 
-    /// Apps one at a time (no parallel requests), each with its versions and newest reviews.
+    /// Apps one at a time (no parallel requests), each with its versions and newest reviews; then, with a
+    /// vendor number, the sales report days not read yet. Apps take the first half of the progress then.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         let apps = try await client.apps()
+        let share = vendorNumber == nil ? 1.0 : 0.5
         var snapshot = SourceSnapshot()
         for (index, app) in apps.enumerated() {
             try Task.checkCancellation()
@@ -63,10 +80,15 @@ public struct ASCConnector: SourceConnector {
             snapshot.previousVersions[id] = versions.previous
             let reviews = try await client.reviews(appID: app.id, max: Self.reviewsPerApp)
             snapshot.reviews += reviews.map { Self.review($0, app: id) }
-            progress(Double(index + 1) / Double(apps.count))
+            progress(share * Double(index + 1) / Double(apps.count))
         }
         if apps.isEmpty {
-            progress(1)
+            progress(share)
+        }
+        if let vendorNumber {
+            let sales = try await sales(vendorNumber: vendorNumber, apps: apps) { progress(share + share * $0) }
+            snapshot.sales = sales.entries
+            snapshot.salesState = sales.state
         }
         return snapshot
     }

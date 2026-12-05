@@ -20,15 +20,20 @@ extension LiveStore: MetricsRepository {
         }
         let apps = shownApps(query.store)
         let reviews = allReviews
+        let downloadsTile = downloadsKPI(query, apps: apps)
         return OverviewSnapshot(
             kpis: Self.kpiTitles.map { title in
-                KPI(title: title, value: .notAvailable(from: source), delta: nil,
-                    sub: "Not available from \(source.displayName)", spark: [],
-                    provenance: Self.notAvailable(from: source))
+                if title == "Downloads", let downloadsTile {
+                    return downloadsTile
+                }
+                return KPI(title: title, value: .notAvailable(from: source), delta: nil,
+                           sub: "Not available from \(source.displayName)", spark: [],
+                           provenance: Self.notAvailable(from: source))
             },
             attention: Self.releaseItems(apps) + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
-                PulseRow(app: app, netRevenue: .notAvailable(from: source), downloads: .notAvailable(from: source),
+                PulseRow(app: app, netRevenue: .notAvailable(from: source),
+                         downloads: downloads(of: app.id, query).map { .value($0) } ?? .notAvailable(from: source),
                          rating: nil, toReply: reviews.needsReplyCount(query.store, app: app.id), trend: [])
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
@@ -43,10 +48,19 @@ extension LiveStore: MetricsRepository {
         else { throw RepositoryError.unknownApp(id) }
         let absent = Availability<Double>.notAvailable(from: kind)
         let text = Availability<String>.notAvailable(from: kind)
+        // The App Store has the app's sales whatever the store filter says.
+        let appDownloads = kind == .appStoreConnect ? downloads(of: id, MetricQuery(
+            store: .only(.appStore), range: query.range, now: query.now
+        )) : nil
+        var provenance = Self.productProvenance(kind)
+        if kind == .appStoreConnect {
+            provenance["funnel"] = Self.funnelProvenance(snapshot.salesState, query)
+        }
         return ProductSnapshot(
             app: app,
-            funnel: ["Store page views", "Downloads", "Trial starts", "Paid"].map {
-                FunnelStep(title: $0, value: absent, ofPrevious: nil)
+            funnel: ["Store page views", "Downloads", "Trial starts", "Paid"].map { title in
+                let value = title == "Downloads" ? appDownloads.map { .value($0) } ?? absent : absent
+                return FunnelStep(title: title, value: value, ofPrevious: nil)
             },
             health: ReleaseHealth(
                 current: app.listings.first?.version,
@@ -58,7 +72,7 @@ extension LiveStore: MetricsRepository {
             traffic: [],
             countries: [],
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
-            provenance: Self.productProvenance(kind)
+            provenance: provenance
         )
     }
 

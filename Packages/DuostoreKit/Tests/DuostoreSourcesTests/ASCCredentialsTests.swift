@@ -1,4 +1,5 @@
 import CryptoKit
+import DuostoreCore
 @testable import DuostoreSources
 import Foundation
 import Testing
@@ -103,5 +104,47 @@ struct ASCCredentialsTests {
         let data = try JSONEncoder().encode(payload)
         let decoded = try JSONDecoder().decode(ASCCredentials.self, from: data)
         #expect(!decoded.privateKeyPEM.contains("\r"))
+    }
+
+    // MARK: vendor number
+
+    @Test func anItemSavedBeforeTheVendorNumberDecodesWithoutOne() throws {
+        let payload = ["issuerID": issuer, "keyID": keyID, "privateKeyPEM": pem]
+        let decoded = try JSONDecoder().decode(ASCCredentials.self, from: JSONEncoder().encode(payload))
+        #expect(decoded.vendorNumber == nil)
+        #expect(decoded.keyID == keyID)
+    }
+
+    @Test func theVendorNumberIsTrimmedStoredAndRoundTrips() throws {
+        let credentials = try ASCCredentials(issuerID: issuer, keyID: keyID, privateKeyPEM: pem,
+                                             vendorNumber: " 80000001\n")
+        #expect(credentials.vendorNumber == "80000001")
+        let data = try JSONEncoder().encode(credentials)
+        #expect(try JSONDecoder().decode(ASCCredentials.self, from: data).vendorNumber == "80000001")
+        let blank = try ASCCredentials(issuerID: issuer, keyID: keyID, privateKeyPEM: pem, vendorNumber: "  ")
+        #expect(blank.vendorNumber == nil)
+    }
+
+    @Test(arguments: ["8000-0001", "80000001a", "8000 0001", "８０００", "1234567890123456789012"])
+    func aVendorNumberThatIsNotDigitsIsRefusedWithItsSentence(vendor: String) {
+        #expect(throws: ASCCredentials.invalidVendorNumber) {
+            try ASCCredentials(issuerID: issuer, keyID: keyID, privateKeyPEM: pem, vendorNumber: vendor)
+        }
+        #expect(ASCCredentials.invalidVendorNumber.message == "The vendor number has digits only.")
+        #expect(SourceSentence
+            .sentence(for: ASCCredentials.invalidVendorNumber) == "The vendor number has digits only.")
+    }
+
+    @Test func theConnectFormRefusesABadVendorNumberBeforeAnyRequest() async throws {
+        let secrets = InMemorySecretStore()
+        let transport = ScriptedTransport()
+        let sync = SourceSync(secrets: secrets, transport: transport, now: { Date(timeIntervalSince1970: 0) })
+        var fields = SyncTestSupport.fields()
+        fields["vendorNumber"] = "VN-12"
+        await #expect(throws: SourceFailure("The vendor number has digits only.")) {
+            try await sync.connect(.appStoreConnect, fields: fields)
+        }
+        #expect(transport.requests.isEmpty)
+        #expect(try secrets.read(account: SyncTestSupport.account) == nil)
     }
 }

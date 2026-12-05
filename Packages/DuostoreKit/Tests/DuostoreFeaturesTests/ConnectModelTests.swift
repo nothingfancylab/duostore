@@ -183,4 +183,29 @@ struct ConnectModelTests {
         #expect(await model.connect() == false)
         #expect(model.error == ConnectModel.notAvailable)
     }
+
+    @Test func anOptionalFieldMayStayEmptyAndIsPassedWhenFilled() async {
+        let app = AppModel(scenario: .empty, clock: { Date(timeIntervalSince1970: 1_780_000_000) })
+        let fake = FakeConnections()
+        app.connections = fake
+        let descriptor = SourceDescriptor(kind: .appStoreConnect, fields: [
+            SourceField(id: "issuerID", label: "Issuer ID", help: "", kind: .text),
+            SourceField(id: "vendorNumber", label: "Vendor number", help: "", kind: .text, isOptional: true),
+            SourceField(id: "privateKey", label: "Private key", help: "", kind: .keyFile(extensions: ["txt"]))
+        ], invalidKeyMessage: invalidKey)
+        let model = ConnectModel(app: app, descriptor: descriptor)
+        model.values = ["issuerID": "issuer-1", "vendorNumber": "   "]
+        model.useKeyText(Self.keyText)
+        #expect(await model.connect())
+        #expect(fake.connects.last == ["issuerID": "issuer-1", "privateKey": Self.keyText])
+
+        // A required field is still asked for; the optional one never is.
+        model.values = ["vendorNumber": "80000001"]
+        model.useKeyText(Self.keyText)
+        #expect(await model.connect() == false)
+        #expect(model.error == "Enter the Issuer ID.")
+        model.values["issuerID"] = "issuer-1"
+        #expect(await model.connect())
+        #expect(fake.connects.last == ["issuerID": "issuer-1", "vendorNumber": "80000001", "privateKey": Self.keyText])
+    }
 }

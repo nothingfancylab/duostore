@@ -1,3 +1,4 @@
+import DuostoreCore
 import Foundation
 
 public extension SourceError {
@@ -35,8 +36,12 @@ public enum SourceSentence {
     public static let keychainRead = "Duostore could not read the key from the Keychain. Connect again."
     public static let keychainSave = "Duostore could not save the key in the Keychain."
 
-    /// A `SourceError`'s sentence; any other error reads as "not answering", never as its description.
+    /// A `SourceError`'s sentence, or a `SourceFailure`'s own fixed sentence; any other error reads as
+    /// "not answering", never as its description.
     public static func sentence(for error: any Error) -> String {
-        (error as? SourceError)?.sentence ?? notAnswering
+        if let failure = error as? SourceFailure {
+            return failure.message
+        }
+        return (error as? SourceError)?.sentence ?? notAnswering
     }
 }

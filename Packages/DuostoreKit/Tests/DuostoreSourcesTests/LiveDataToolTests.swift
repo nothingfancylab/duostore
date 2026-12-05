@@ -129,6 +129,37 @@ struct LiveDataToolTests {
         #expect(SyncTestSupport.count(transport, path: "/v1/customerReviewResponses") == 1)
     }
 
+    @Test func revenueAndCountriesAreInTheDisplayCurrency() async throws {
+        let app = AppID(rawValue: "6400000001")
+        let day = try #require(UTCDays.calendar.date(from: DateComponents(year: 2026, month: 11, day: 30)))
+        let store = LiveStore(displayCurrency: "GBP")
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [AppSummary(id: app, name: "Plumeroot", tint: .lime, listings: [], isPinned: true)],
+            sales: [SalesEntry(day: day, app: app, country: "US", kind: .download, units: 2, proceeds: 10,
+                               currency: "USD")],
+            salesState: .loaded
+        ))
+        try await store.setRates(ECBRatesParser.parse(RatesFixtures.file()))
+        let router = ToolRouter(
+            repositories: Repositories(
+                apps: store, metrics: store, reviews: store, sources: NoSources(), mcp: NoMCPRepository()
+            ),
+            docs: docs, settings: InMemoryToolSettings(), activity: ActivityLog(now: { [clock] in clock.now }),
+            isSampleData: false, now: { [clock] in clock.now }
+        )
+        let overview = try await body(call(router, "get_overview"))
+        let kpi = try #require(overview["data"]?["kpis"]?.arrayValue?.first)
+        #expect(kpi["value"] == ["value": "£6.40"])
+        #expect(overview["data"]?["pulse"]?.arrayValue?.first?["netRevenue"] == [
+            "value": ["amount": 6.4, "currency": "GBP"]
+        ])
+        let metrics = try await body(call(router, "get_app_metrics", ["appId": .string(app.rawValue)]))
+        #expect(metrics["data"]?["countries"] == [[
+            "country": "United States", "downloads": 2, "netRevenue": ["amount": 6.4, "currency": "GBP"],
+            "toPaid": .null
+        ]])
+    }
+
     @Test func aSourceThatCannotReplySaysSo() async throws {
         let (live, settings) = try await synced()
         _ = live

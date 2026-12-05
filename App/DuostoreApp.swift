@@ -7,6 +7,8 @@ import SwiftUI
 struct DuostoreApp: App {
     private let options: LaunchOptions
     @State private var scenarios: ScenarioController
+    /// Holds the display currency; a scripted run's never syncs, so its choice changes nothing shown.
+    private let settingsSync: SourceSync
 
     init() {
         let options = LaunchOptions.current
@@ -20,6 +22,8 @@ struct DuostoreApp: App {
             defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
         }
         let (model, sync) = Self.makeModel(options)
+        settingsSync = sync ?? (model.connections as? SourceSync)
+            ?? SourceSync(secrets: InMemorySecretStore(), transport: RefusingTransport(), now: options.clock)
         var host: MCPHost?
         if options.runsMCPServer {
             let owner = MCPHost(
@@ -61,9 +65,12 @@ struct DuostoreApp: App {
             )
             return (model, nil)
         }
+        let transport = URLSessionTransport()
         let sync = SourceSync(
             secrets: KeychainSecretStore(service: "com.nothingfancylab.duostore.sources"),
-            transport: URLSessionTransport(), now: options.clock
+            transport: transport, now: options.clock,
+            exchangeRates: ExchangeRates(transport: transport, now: options.clock),
+            displayCurrencies: UserDefaultsDisplayCurrencyStore()
         )
         let preview = Demo.repositories(.empty, now: options.clock()).mcp
         let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)
@@ -83,6 +90,10 @@ struct DuostoreApp: App {
             }
         #endif
         aboutWindow
+        Settings {
+            SettingsView(sync: settingsSync)
+                .preferredColorScheme(.dark)
+        }
     }
 
     /// Opened from Duostore › About Duostore only: never at launch, never restored.

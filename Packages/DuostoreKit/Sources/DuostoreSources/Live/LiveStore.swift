@@ -14,8 +14,22 @@ public actor LiveStore {
     /// Replies sent from this Mac that the source's own data does not show yet. A sync that started
     /// before the reply was sent would otherwise bring the review back as waiting.
     private var sentReplies: [SourceKind: [ReviewID: ReviewReply]] = [:]
+    /// The latest exchange rates; nil until a fetch succeeded.
+    var rates: CurrencyRates?
+    /// The code every amount is shown in.
+    var displayCurrency: String
 
-    public init() {}
+    public init(displayCurrency: String = "USD") {
+        self.displayCurrency = displayCurrency
+    }
+
+    func setRates(_ rates: CurrencyRates) {
+        self.rates = rates
+    }
+
+    func setDisplayCurrency(_ code: String) {
+        displayCurrency = code
+    }
 
     private func accepts(_ kind: SourceKind, _ generation: Int) -> Bool {
         generation > floors[kind, default: -1]

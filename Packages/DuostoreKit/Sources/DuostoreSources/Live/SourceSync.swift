@@ -8,7 +8,7 @@ public actor SourceSync {
     public static let interval: Duration = .seconds(15 * 60)
     static let keychainDelete = "Duostore could not remove the key from the Keychain."
 
-    public nonisolated let store = LiveStore()
+    public nonisolated let store: LiveStore
 
     struct Failure {
         let sentence: String
@@ -46,14 +46,22 @@ public actor SourceSync {
     private var listenerCounter = 0
     /// Reviews with a reply on its way, so the same review is never answered twice at once.
     var sendingReplies: Set<ReviewID> = []
+    /// Nil in tests that do not convert money: no rates request is made.
+    let exchangeRates: ExchangeRates?
+    let displayCurrencies: any DisplayCurrencyStore
 
     public init(
         secrets: any SecretStore,
         transport: any HTTPTransport,
         now: @escaping @Sendable () -> Date,
         connectors: [any SourceConnector.Type] = [ASCConnector.self],
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        exchangeRates: ExchangeRates? = nil,
+        displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD")
     ) {
+        self.exchangeRates = exchangeRates
+        self.displayCurrencies = displayCurrencies
+        store = LiveStore(displayCurrency: displayCurrencies.load())
         self.secrets = secrets
         self.transport = transport
         self.now = now
@@ -196,6 +204,8 @@ public actor SourceSync {
                 first = first ?? failure
             }
         }
+        // After the sources, so a slow rates host never holds up the store's own data.
+        await refreshRates()
         return first
     }
 

@@ -11,6 +11,7 @@ There is no bug bounty.
 - An App Store Connect key is saved only after one read with it succeeded, as a Keychain item for this device only (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synced).
 - The key's text is never shown, logged or put in the accessibility tree; the connect form drops it after every attempt, successful or not.
 - Requests are signed with a short-lived token and go only to `api.appstoreconnect.apple.com`. All of them read, except the one that posts a reply to a review. That one is sent once, never retried, and only for a review that has no reply yet.
+- While a store is connected, the exchange rates are read from `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` again 12 hours after a successful fetch, or at the next sync after a failed one: a plain GET on which Duostore sets no header but `Accept` (the system adds its usual ones, such as `User-Agent`), with no token, no key and nothing about the account. A file that does not parse, has no date or holds a rate that is not a positive number is refused, and the last good rates stay.
 - Errors shown to you are fixed sentences; they never carry a response body.
 - Disconnecting removes the Keychain item first, then clears the data from memory.
 

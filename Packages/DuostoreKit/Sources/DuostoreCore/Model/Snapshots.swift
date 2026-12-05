@@ -172,11 +172,12 @@ public struct CountryRow: Identifiable, Equatable, Sendable {
     public let id: String
     public let country: String
     public let downloads: Double
-    public let netRevenue: Money
-    /// Downloads that became paid, 0...1.
-    public let toPaid: Double
+    /// Nil when part of it could not be counted (an amount in a currency the exchange rates do not list).
+    public let netRevenue: Money?
+    /// Downloads that became paid, 0...1; nil when the source does not say.
+    public let toPaid: Double?
 
-    public init(id: String, country: String, downloads: Double, netRevenue: Money, toPaid: Double) {
+    public init(id: String, country: String, downloads: Double, netRevenue: Money?, toPaid: Double?) {
         self.id = id
         self.country = country
         self.downloads = downloads

@@ -103,16 +103,22 @@ public extension ProductModel {
 
     // MARK: Countries
 
-    /// "11.2%".
-    nonisolated static func toPaidText(_ fraction: Double) -> String {
-        guard fraction.isFinite else { return "—" }
+    /// "11.2%"; "—" when the source does not say.
+    nonisolated static func toPaidText(_ fraction: Double?) -> String {
+        guard let fraction, fraction.isFinite else { return "—" }
         return (fraction * 100).formatted(.number.precision(.fractionLength(1)).locale(locale)) + "%"
     }
 
-    /// True below 5% as shown (rounded to tenths of a percent), so "5.0%" is never flagged.
-    nonisolated static func isLowPaid(_ fraction: Double) -> Bool {
-        guard fraction.isFinite else { return false }
+    /// True below 5% as shown (rounded to tenths of a percent), so "5.0%" is never flagged. A missing
+    /// value is never flagged.
+    nonisolated static func isLowPaid(_ fraction: Double?) -> Bool {
+        guard let fraction, fraction.isFinite else { return false }
         return (fraction * 1000).rounded() < lowPaidThreshold * 1000
+    }
+
+    /// The "Yellow: many downloads, few paid." footnote only means something when a row has a value.
+    nonisolated static func hasPaidRates(_ rows: [CountryRow]) -> Bool {
+        rows.contains { $0.toPaid != nil }
     }
 
     /// The English name of a two-letter region code ("DE" -> "Germany"); anything else as given.

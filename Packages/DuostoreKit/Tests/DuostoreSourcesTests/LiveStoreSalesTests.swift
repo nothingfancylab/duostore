@@ -63,8 +63,9 @@ struct LiveStoreSalesTests {
             text: "App Store Connect daily sales reports"
         ))
         #expect(kpi.provenance.rows.contains(ProvenanceRow(label: "Range", text: "Last 7 days")))
-        // The other tiles are still not available.
-        for other in overview.kpis where other.title != "Downloads" {
+        // Revenue waits for exchange rates; the other tiles are not available.
+        #expect(overview.kpis.first?.value == .waiting("Waiting for exchange rates"))
+        for other in overview.kpis where !["Downloads", "Net revenue"].contains(other.title) {
             #expect(other.value == .notAvailable(from: .appStoreConnect))
         }
     }
@@ -98,7 +99,7 @@ struct LiveStoreSalesTests {
         let store = await store()
         let pulse = try await store.overview(query(.last7Days)).pulse
         #expect(pulse.map(\.downloads) == [.value(15), .value(1)])
-        #expect(pulse.allSatisfy { $0.netRevenue == .notAvailable(from: .appStoreConnect) })
+        #expect(pulse.allSatisfy { $0.netRevenue == .waiting("Waiting for exchange rates") })
         let product = try await store.product(Self.first, query(.last7Days))
         #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
         #expect(product.funnel.map(\.value) == [

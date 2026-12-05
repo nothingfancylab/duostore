@@ -141,8 +141,10 @@ extension ToolRouter {
         [
             "country": .string(row.country),
             "downloads": Encode.number(row.downloads),
-            "netRevenue": Encode.money(row.netRevenue),
-            "toPaid": Encode.number(row.toPaid)
+            // Plain null when part of it is in a currency the exchange rates do not list.
+            "netRevenue": row.netRevenue.map(Encode.money) ?? .null,
+            // Plain null when the source does not say which downloads became paid.
+            "toPaid": row.toPaid.map { Encode.number($0) } ?? .null
         ]
     }
 }

@@ -3,7 +3,7 @@ import DuostoreFeatures
 import SwiftUI
 
 /// "Countries": the top eight by downloads, with "Show all N" when there are more. "To paid"
-/// under 5% is amber with a warning glyph, explained by the footnote.
+/// under 5% is amber with a warning glyph, explained by the footnote; "—" when the source does not say.
 struct CountriesTable: View {
     @Bindable var product: ProductModel
 
@@ -31,14 +31,16 @@ struct CountriesTable: View {
                         identifier: "product.countries.toggle"
                     )
                 }
-                Text("Yellow: many downloads, few paid.")
-                    .font(Theme.Font.sub)
-                    .foregroundStyle(Theme.Color.textMuted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Theme.Space.rowHorizontal)
-                    .padding(.top, 12)
-                    .padding(.bottom, Theme.Space.cardVertical)
-                    .rowDivider()
+                if ProductModel.hasPaidRates(snapshot.countries) {
+                    Text("Yellow: many downloads, few paid.")
+                        .font(Theme.Font.sub)
+                        .foregroundStyle(Theme.Color.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.Space.rowHorizontal)
+                        .padding(.top, 12)
+                        .padding(.bottom, Theme.Space.cardVertical)
+                        .rowDivider()
+                }
             }
         }
         .accessibilityIdentifier("product.countries")
@@ -73,7 +75,7 @@ private struct CountryRowView: View {
                 .help(name)
                 .frame(maxWidth: .infinity, alignment: .leading)
             NumberCell(text: ProductModel.wholeNumber(row.downloads))
-            NumberCell(text: Format.money(row.netRevenue))
+            NumberCell(text: row.netRevenue.map(Format.money) ?? "—")
             HStack(spacing: 4) {
                 if isLow {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -98,8 +100,11 @@ private struct CountryRowView: View {
     }
 
     private static func spoken(_ row: CountryRow, isLow: Bool) -> String {
-        var text = "\(ProductModel.wholeNumber(row.downloads)) downloads, net revenue \(Format.money(row.netRevenue)), "
-            + "\(ProductModel.toPaidText(row.toPaid)) to paid"
+        let revenue = row.netRevenue.map(Format.money) ?? "not counted"
+        var text = "\(ProductModel.wholeNumber(row.downloads)) downloads, net revenue \(revenue)"
+        if row.toPaid != nil {
+            text += ", \(ProductModel.toPaidText(row.toPaid)) to paid"
+        }
         if isLow {
             text += ", few paid"
         }

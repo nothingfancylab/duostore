@@ -17,5 +17,6 @@ All notable changes to this project are documented here. The format is based on 
 - Connect App Store Connect with an API key: your apps, their version status and their reviews, synced at launch, every 15 minutes and on `⌘R`. The key is kept in the Keychain, the data in memory only, and "Disconnect…" on the Sources screen removes both. Values this source does not give say "Not available".
 - Reply to App Store reviews that wait for one, from the app and, once you turn the tool on, from an assistant over MCP.
 - App Store downloads from the daily sales reports: enter the optional vendor number when you connect App Store Connect to see first-time downloads on the overview, per app and in each app's funnel, also over MCP.
+- App Store net revenue from the same sales reports, on the overview, per app and per country, also over MCP. Amounts are shown in one currency you choose in Settings (`⌘,`), converted with the European Central Bank's latest public reference rates.
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.

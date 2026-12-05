@@ -1,0 +1,128 @@
+import DuostoreCore
+import Foundation
+
+/// App Store Connect: apps, their version status per platform, and customer reviews. Read-only.
+public struct ASCConnector: SourceConnector {
+    /// The newest reviews kept per app.
+    public static let reviewsPerApp = 500
+    /// A `.p8` file is a few hundred bytes; anything larger is not one.
+    static let maxKeyBytes = 16 * 1024
+
+    private static let keyPlace = "App Store Connect › Users and Access › Integrations › App Store Connect API"
+
+    public static let descriptor = SourceDescriptor(kind: .appStoreConnect, fields: [
+        SourceField(id: "issuerID", label: "Issuer ID", help: "Shown above the key list in \(keyPlace).", kind: .text),
+        SourceField(id: "keyID", label: "Key ID", help: "Shown next to the key in \(keyPlace).", kind: .text),
+        SourceField(
+            id: "privateKey", label: "Private key",
+            help: "The .p8 file downloaded when the key was created in \(keyPlace).",
+            kind: .keyFile(extensions: ["p8"])
+        )
+    ])
+
+    public static func secret(from fields: [String: String]) throws -> Data {
+        func value(_ id: String) -> String? {
+            let text = fields[id]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return text.isEmpty ? nil : text
+        }
+        guard let issuerID = value("issuerID"), let keyID = value("keyID"),
+              let key = fields["privateKey"], key.utf8.count <= maxKeyBytes
+        else { throw SourceError.invalidKey }
+        let credentials = try ASCCredentials(issuerID: issuerID, keyID: keyID, privateKeyPEM: key)
+        guard let data = try? JSONEncoder().encode(credentials) else { throw SourceError.invalidKey }
+        return data
+    }
+
+    public let account: String
+    private let client: ASCClient
+
+    public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
+        guard let credentials = try? JSONDecoder().decode(ASCCredentials.self, from: secret) else {
+            throw SourceError.invalidKey
+        }
+        account = "API key · \(credentials.keyID)"
+        client = ASCClient(signer: ASCTokenSigner(credentials: credentials, now: now), transport: transport)
+    }
+
+    public func test() async throws {
+        _ = try await client.apps()
+    }
+
+    /// Apps one at a time (no parallel requests), each with its versions and newest reviews.
+    public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
+        let apps = try await client.apps()
+        var snapshot = SourceSnapshot()
+        for (index, app) in apps.enumerated() {
+            try Task.checkCancellation()
+            let id = AppID(rawValue: app.id)
+            let versions = try await Self.listings(client.versions(appID: app.id))
+            snapshot.apps.append(AppSummary(
+                id: id, name: app.name, tint: AppTint.allCases[index % AppTint.allCases.count],
+                listings: versions.listings, isPinned: index < 5
+            ))
+            snapshot.previousVersions[id] = versions.previous
+            let reviews = try await client.reviews(appID: app.id, max: Self.reviewsPerApp)
+            snapshot.reviews += reviews.map { Self.review($0, app: id) }
+            progress(Double(index + 1) / Double(apps.count))
+        }
+        if apps.isEmpty {
+            progress(1)
+        }
+        return snapshot
+    }
+
+    // MARK: - Mapping
+
+    /// One listing per platform, in order of first appearance: its newest version whose state maps to a
+    /// status (so an unknown state never hides the app). `previous` is the next-older version string on
+    /// the first listing's platform.
+    static func listings(_ versions: [ASCVersion]) -> (listings: [StoreListing], previous: String?) {
+        var order: [String] = []
+        var byPlatform: [String: [ASCVersion]] = [:]
+        for version in versions {
+            if byPlatform[version.platform] == nil {
+                order.append(version.platform)
+            }
+            byPlatform[version.platform, default: []].append(version)
+        }
+        var listings: [StoreListing] = []
+        var previous: String?
+        for platform in order {
+            let newestFirst = (byPlatform[platform] ?? []).sorted { $0.createdDate > $1.createdDate }
+            guard let index = newestFirst.firstIndex(where: { ASCMapping.releaseStatus(forState: $0.state) != nil }),
+                  let status = ASCMapping.releaseStatus(forState: newestFirst[index].state)
+            else { continue }
+            if listings.isEmpty, newestFirst.indices.contains(index + 1) {
+                previous = newestFirst[index + 1].versionString
+            }
+            listings.append(StoreListing(store: .appStore, version: newestFirst[index].versionString, status: status))
+        }
+        return (listings, previous)
+    }
+
+    /// App Store Connect gives no app version, language or translation for a review.
+    static func review(_ review: ASCReview, app: AppID) -> Review {
+        let reply = review.response.map { ReviewReply(text: $0.body, date: $0.lastModified, viaMCP: false) }
+        return Review(
+            id: ReviewID(rawValue: review.id), app: app, store: .appStore, version: nil,
+            country: ASCMapping.countryName(forTerritory: review.territory), language: nil,
+            stars: review.rating, author: review.nickname, date: review.createdDate,
+            title: review.title, body: review.body, translation: nil,
+            reply: reply, state: reply == nil ? .needsReply : .replied
+        )
+    }
+}
+
+extension ASCConnector: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "ASCConnector(\(account))"
+    }
+
+    public var debugDescription: String {
+        description
+    }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: ["account": account], displayStyle: .struct)
+    }
+}

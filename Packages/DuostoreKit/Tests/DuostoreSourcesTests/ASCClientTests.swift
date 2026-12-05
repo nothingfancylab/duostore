@@ -150,7 +150,7 @@ struct ASCClientTests {
         #expect(await failure(status: 403, body: ASCFixtures.errorBody(status: "403", code: "FORBIDDEN_ERROR")) ==
             .forbidden)
         #expect(await failure(status: 429, body: ASCFixtures.errorBody(status: "429", code: "RATE_LIMIT")) ==
-            .rateLimited)
+            .rateLimited(retryAfter: nil))
         #expect(await failure(status: 500, body: ASCFixtures.errorBody(status: "500", code: "UNEXPECTED_ERROR"))
             == .http(status: 500, code: "UNEXPECTED_ERROR"))
         #expect(await failure(status: 502, body: Data("<html>gateway</html>".utf8)) == .http(status: 502, code: nil))
@@ -185,7 +185,20 @@ struct ASCClientTests {
         )
         transport.enqueue(path: "/v1/apps", query: ["cursor": "page2"], status: 429,
                           body: ASCFixtures.errorBody(status: "429", code: "RATE_LIMIT"))
-        await #expect(throws: SourceError.rateLimited) {
+        await #expect(throws: SourceError.rateLimited(retryAfter: nil)) {
+            _ = try await ASCTestSupport.makeClient(transport).apps()
+        }
+    }
+
+    @Test(arguments: [
+        ("120", 120.0), (" 30 ", 30.0), ("0", 0.0), ("-5", nil), ("Wed, 02 Dec 2026 10:00:00 GMT", nil),
+        ("999999999", nil), ("1e3", nil)
+    ] as [(String, TimeInterval?)])
+    func retryAfterIsReadAsWholeSeconds(header: String, expected: TimeInterval?) async {
+        let transport = ScriptedTransport()
+        transport.enqueue(path: "/v1/apps", status: 429, headers: ["Retry-After": header],
+                          body: ASCFixtures.errorBody(status: "429", code: "RATE_LIMIT"))
+        await #expect(throws: SourceError.rateLimited(retryAfter: expected)) {
             _ = try await ASCTestSupport.makeClient(transport).apps()
         }
     }

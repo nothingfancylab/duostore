@@ -6,7 +6,8 @@ public enum SourceError: Error, Equatable, Sendable {
     case invalidKey
     case unauthorized
     case forbidden
-    case rateLimited
+    /// `retryAfter` is the server's `Retry-After` in seconds, when it sent one.
+    case rateLimited(retryAfter: TimeInterval?)
     /// `code` is Apple's `errors[0].code` only.
     case http(status: Int, code: String?)
     /// Not connected, timed out, host not found or connection lost.

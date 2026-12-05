@@ -140,11 +140,23 @@ public struct ASCClient: Sendable {
         case 403:
             throw SourceError.forbidden
         case 429:
-            throw SourceError.rateLimited
+            throw SourceError.rateLimited(retryAfter: Self.retryAfter(response))
         default:
             let code = (try? JSONDecoder().decode(ASCErrorBody.self, from: data))?.errors?.first?.code
             throw SourceError.http(status: response.statusCode, code: code)
         }
+    }
+
+    /// Longest wait a `Retry-After` may ask for; anything longer is treated as not given.
+    private static let maxRetryAfter: TimeInterval = 24 * 60 * 60
+
+    /// `Retry-After` as whole seconds. A date, a negative number or an absurd wait gives nil.
+    private static func retryAfter(_ response: HTTPURLResponse) -> TimeInterval? {
+        guard let text = response.value(forHTTPHeaderField: "Retry-After"),
+              let seconds = Int(text.trimmingCharacters(in: .whitespaces)),
+              seconds >= 0, TimeInterval(seconds) <= maxRetryAfter
+        else { return nil }
+        return TimeInterval(seconds)
     }
 
     // MARK: - Review mapping

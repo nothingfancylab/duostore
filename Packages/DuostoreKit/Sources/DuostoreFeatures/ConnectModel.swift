@@ -67,12 +67,18 @@ public final class ConnectModel: CustomReflectable {
 
     /// On the edit form, true when the source has a key: the form says it stays.
     public var keepsKey: Bool {
-        isEditing && descriptor.fields.contains {
-            if case .keyFile = $0.kind {
-                true
-            } else {
-                false
-            }
+        isEditing && descriptor.fields.contains { $0.kind != .text }
+    }
+
+    /// The text of a `.secret` field while it is typed, for the secure field only. Held with the key and
+    /// dropped with it; never shown, never logged.
+    public var secretText: String {
+        // Reads `hasKey` so the field follows it, and empties when the key is dropped.
+        get { hasKey ? key ?? "" : "" }
+        set {
+            guard !isEditing else { return }
+            key = newValue.isEmpty ? nil : newValue
+            hasKey = key != nil
         }
     }
 
@@ -191,6 +197,13 @@ public final class ConnectModel: CustomReflectable {
                     return nil
                 }
                 fields[field.id] = key
+            case .secret:
+                let text = (key ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else {
+                    error = "Enter the \(field.label)."
+                    return nil
+                }
+                fields[field.id] = text
             }
         }
         return fields

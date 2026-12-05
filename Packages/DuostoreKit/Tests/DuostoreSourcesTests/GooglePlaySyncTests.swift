@@ -85,7 +85,10 @@ struct GooglePlaySyncTests {
         #expect(reviews.map(\.id.rawValue).sorted() == ["com.example.app/r1", "com.example.app/r2"])
 
         let overview = try await sync.store.overview(MetricQuery(store: .all, range: .last30Days, now: clock.now))
-        #expect(overview.kpis.allSatisfy { $0.sub == "Not available from Google Play" })
+        #expect(overview.kpis.map(\.sub) == [
+            "Not available from Google Play", "Needs RevenueCat", "Not available from Google Play",
+            "Not available from Google Play"
+        ])
         #expect(overview.pulse.map(\.app.name) == [Self.package])
         #expect(overview.attention.map(\.id) == ["reviews-reply"])
 
@@ -109,7 +112,10 @@ struct GooglePlaySyncTests {
         let onlyPlay = try await sync.store.overview(MetricQuery(store: .only(.googlePlay), range: .last30Days,
                                                                  now: clock.now))
         #expect(onlyPlay.pulse.map(\.app.name) == [Self.package])
-        #expect(onlyPlay.kpis.allSatisfy { $0.sub == "Not available from Google Play" })
+        #expect(onlyPlay.kpis.map(\.sub) == [
+            "Not available from Google Play", "Needs RevenueCat", "Not available from Google Play",
+            "Not available from Google Play"
+        ])
         let all = try await sync.store.overview(MetricQuery(store: .all, range: .last30Days, now: clock.now))
         #expect(all.pulse.count == 2)
         #expect(try await sync.store.apps().map(\.stores) == [[.appStore], [.googlePlay]])

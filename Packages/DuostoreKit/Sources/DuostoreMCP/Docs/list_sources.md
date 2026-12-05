@@ -15,6 +15,8 @@ apps, the state that needs the owner first, in the same shape as get_app_metrics
 impressions and coverage.
 The detail of a synced Google Play source says that Google Play gives only reviews from the last week and that
 Duostore keeps the ones it has read since the first sync.
+The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
+or store; its apps list is empty, and the figures themselves are in get_overview's data.subscriptions.
 The detail of a synced App Store Connect source also says what is missing and what the person does in the app:
 without a vendor number, "Add your vendor number in Sources › App Store Connect › Edit…"; with a key whose role
 cannot read sales reports, which roles can and that another key means disconnecting and connecting again.

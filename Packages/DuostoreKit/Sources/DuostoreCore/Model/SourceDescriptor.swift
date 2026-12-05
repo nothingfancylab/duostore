@@ -17,6 +17,9 @@ public struct SourceField: Hashable, Sendable {
         case text
         /// A key file with one of these extensions ("p8"); its text is never shown.
         case keyFile(extensions: [String])
+        /// A key typed or pasted as text, such as an API key. It is entered in a secure field, never shown,
+        /// never logged, never filled in again on the edit form and never editable.
+        case secret
     }
 
     public let id: String

@@ -6,6 +6,11 @@ import os
 /// `store`. One sync runs at a time; a failed one keeps the last good data and shows its sentence.
 public actor SourceSync {
     public static let interval: Duration = .seconds(15 * 60)
+    /// The sources this version can connect.
+    public static var defaultConnectors: [any SourceConnector.Type] {
+        [ASCConnector.self, GooglePlayConnector.self, RevenueCatConnector.self]
+    }
+
     static let keychainDelete = "Duostore could not remove the key from the Keychain."
 
     public nonisolated let store: LiveStore
@@ -64,7 +69,7 @@ public actor SourceSync {
         secrets: any SecretStore,
         transport: any HTTPTransport,
         now: @escaping @Sendable () -> Date,
-        connectors: [any SourceConnector.Type] = [ASCConnector.self, GooglePlayConnector.self],
+        connectors: [any SourceConnector.Type] = SourceSync.defaultConnectors,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         exchangeRates: ExchangeRates? = nil,
         displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),

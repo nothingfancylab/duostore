@@ -12,7 +12,11 @@ public extension SourceError {
         let name = kind.displayName
         switch self {
         case .invalidKey, .unauthorized, .forbidden:
-            return kind == .googlePlay ? googlePlayKeySentence : appStoreKeySentence
+            switch kind {
+            case .googlePlay: return googlePlayKeySentence
+            case .revenueCat: return revenueCatKeySentence
+            default: return appStoreKeySentence
+            }
         case let .rateLimited(retryAfter):
             if let retryAfter {
                 return "\(name) is limiting requests. Try again in \(Self.minutes(retryAfter)) min."
@@ -46,6 +50,19 @@ public extension SourceError {
                 + "and invite the account in Play Console › Users and permissions."
         default:
             "This is not a Google service account key. Choose the JSON key file you downloaded from Google Cloud."
+        }
+    }
+
+    private var revenueCatKeySentence: String {
+        switch self {
+        case .unauthorized:
+            "RevenueCat did not accept this key. Check that it is a version 2 secret key that was not revoked, "
+                + "or create a new one."
+        case .forbidden:
+            "RevenueCat did not accept this key for these figures. Give it read access to "
+                + "charts_metrics:overview:read and project_configuration:projects:read in RevenueCat."
+        default:
+            "This is not a RevenueCat secret API key. Copy a version 2 secret key; it starts with sk_."
         }
     }
 

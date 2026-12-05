@@ -251,4 +251,36 @@ struct ConnectModelTests {
         #expect(await model.connect())
         #expect(fake.connects.last == ["issuerID": "issuer-1", "vendorNumber": "80000001", "privateKey": Self.keyText])
     }
+
+    @Test func aSecretIsAskedForPassedTrimmedAndDroppedLikeAKey() async {
+        let app = AppModel(scenario: .empty, clock: { Date(timeIntervalSince1970: 1_780_000_000) })
+        let fake = FakeConnections()
+        app.connections = fake
+        let descriptor = SourceDescriptor(kind: .revenueCat, fields: [
+            SourceField(id: "apiKey", label: "Secret API key", help: "", kind: .secret),
+            SourceField(id: "projectID", label: "Project ID", help: "", kind: .text, isOptional: true, isEditable: true)
+        ], invalidKeyMessage: invalidKey)
+        let model = ConnectModel(app: app, descriptor: descriptor)
+        #expect(await model.connect() == false)
+        #expect(model.error == "Enter the Secret API key.")
+
+        model.secretText = " \(Self.keyText) "
+        #expect(model.hasKey)
+        #expect(model.values.isEmpty)
+        var dumped = ""
+        dump(model, to: &dumped)
+        #expect(!dumped.contains(Self.keyText))
+        fake.fail(with: SourceFailure("RevenueCat did not accept this key."))
+        #expect(await model.connect() == false)
+        #expect(fake.connects == [["apiKey": Self.keyText]])
+        // Dropped after the try, so it has to be entered again.
+        #expect(model.secretText.isEmpty)
+        #expect(!model.hasKey)
+
+        let editing = ConnectModel(app: app, descriptor: descriptor, editing: true)
+        #expect(editing.inputFields.map(\.id) == ["projectID"])
+        #expect(editing.keepsKey)
+        editing.secretText = Self.keyText
+        #expect(!editing.hasKey)
+    }
 }

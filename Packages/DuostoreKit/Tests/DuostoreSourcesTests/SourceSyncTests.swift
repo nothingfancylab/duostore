@@ -54,9 +54,10 @@ struct SourceSyncTests {
         let sync = make(ScriptedTransport())
         #expect(sync.descriptor(for: asc)?.fields.count == 4)
         #expect(sync.descriptor(for: .googlePlay)?.fields.count == 2)
-        #expect(sync.descriptor(for: .revenueCat) == nil)
-        await #expect(throws: SourceFailure("RevenueCat cannot be connected in this version.")) {
-            try await sync.connect(.revenueCat, fields: [:])
+        #expect(sync.descriptor(for: .revenueCat)?.fields.count == 2)
+        #expect(sync.descriptor(for: .adMob) == nil)
+        await #expect(throws: SourceFailure("AdMob cannot be connected in this version.")) {
+            try await sync.connect(.adMob, fields: [:])
         }
     }
 

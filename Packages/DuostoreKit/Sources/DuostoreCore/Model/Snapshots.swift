@@ -88,19 +88,23 @@ public struct OverviewSnapshot: Equatable, Sendable {
     public let waitingReviews: [Review]
     /// Non-nil while a first sync is running.
     public let firstSync: FirstSyncProgress?
+    /// The subscription source's figures, for MCP; nil while none has synced (and for sample data).
+    public let subscriptions: SubscriptionOverview?
 
     public init(
         kpis: [KPI],
         attention: [AttentionItem],
         pulse: [PulseRow],
         waitingReviews: [Review],
-        firstSync: FirstSyncProgress?
+        firstSync: FirstSyncProgress?,
+        subscriptions: SubscriptionOverview? = nil
     ) {
         self.kpis = kpis
         self.attention = attention
         self.pulse = pulse
         self.waitingReviews = waitingReviews
         self.firstSync = firstSync
+        self.subscriptions = subscriptions
     }
 }
 

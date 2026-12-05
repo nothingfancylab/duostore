@@ -14,6 +14,7 @@ extension ToolRouter {
             "attention": .array(snapshot.attention.map(Self.attention)),
             "pulse": .array(snapshot.pulse.map(Self.pulse)),
             "firstSync": Self.firstSync(snapshot.firstSync),
+            "subscriptions": Self.subscriptions(snapshot.subscriptions),
             "currency": [
                 "display": .string(currency.display),
                 "ratesDate": currency.ratesDate.map(Encode.day) ?? .null
@@ -104,6 +105,26 @@ extension ToolRouter {
                     "source": .string(row.source.rawValue),
                     "fraction": Encode.number(row.fraction),
                     "note": .string(row.note)
+                ]
+            })
+        ]
+    }
+
+    /// RevenueCat's figures for its whole project; null until it has synced.
+    private static func subscriptions(_ overview: SubscriptionOverview?) -> JSONValue {
+        guard let overview else { return .null }
+        return [
+            "source": .string(overview.source.rawValue),
+            "project": .string(overview.project),
+            "scope": "project",
+            "updatedAt": overview.updatedAt.map(Encode.date) ?? .null,
+            "figures": .array(overview.figures.map { figure in
+                [
+                    "id": .string(figure.id),
+                    "title": .string(figure.title),
+                    "value": Encode.availability(figure.value, Encode.number),
+                    "currency": .optional(figure.currency),
+                    "periodDays": .int(figure.periodDays)
                 ]
             })
         ]

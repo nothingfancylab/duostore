@@ -3,9 +3,10 @@ import DuostoreFeatures
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The connect form for one source, built from its descriptor: text fields and one key file.
-/// The key comes from "Choose File…" or the system Paste button and is never shown; the form only
-/// says whether one is loaded. "Test and Connect" makes one read, then saves the key in the Keychain.
+/// The connect form for one source, built from its descriptor: text fields and one key, a file or a secret.
+/// A key file comes from "Choose File…" or the system Paste button and is never shown; the form only
+/// says whether one is loaded. A secret is typed or pasted in a secure field. "Test and Connect" makes one read, then
+/// saves the key in the Keychain.
 /// The edit form of a connected source shows only the editable fields, the others read-only, and no key.
 struct ConnectForm: View {
     @Bindable var model: ConnectModel
@@ -43,6 +44,7 @@ struct ConnectForm: View {
                 switch field.kind {
                 case .text: textField(field)
                 case let .keyFile(extensions): keyField(field, extensions: extensions)
+                case .secret: secretField(field)
                 }
             }
 
@@ -101,6 +103,20 @@ struct ConnectForm: View {
             if let link = field.link {
                 pageLink(link, identifier: "connect.field.\(field.id).link")
             }
+        }
+    }
+
+    /// A key typed or pasted as text, in a secure field: its characters are never shown.
+    private func secretField(_ field: SourceField) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fieldLabel(field.label)
+            SecureField(field.label, text: $model.secretText,
+                        prompt: field.placeholder.isEmpty ? nil : Text(field.placeholder))
+                .textFieldStyle(.roundedBorder)
+                .disabled(model.isConnecting)
+                .accessibilityLabel(field.label)
+                .accessibilityIdentifier("connect.secret.\(field.id)")
+            help(field.help)
         }
     }
 

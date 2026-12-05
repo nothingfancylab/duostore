@@ -61,7 +61,9 @@ struct LiveStoreTests {
         #expect(try await store.apps().map(\.name) == ["Plumeroot", "Nimblefig"])
         let overview = try await store.overview(Self.query)
         #expect(overview.kpis.count == 4)
-        #expect(overview.kpis.prefix(3).allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.map(\.value).prefix(3) == [
+            .notAvailable(from: .appStoreConnect), .notConnected(.revenueCat), .notAvailable(from: .appStoreConnect)
+        ])
         #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
         #expect(overview.pulse.map(\.toReply) == [2, 0])
         for row in overview.pulse {
@@ -149,7 +151,9 @@ struct LiveStoreTests {
         await store.replace(Self.asc, with: SourceSnapshot())
         #expect(try await store.apps().isEmpty)
         let overview = try await store.overview(Self.query)
-        #expect(overview.kpis.prefix(3).allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.map(\.value).prefix(3) == [
+            .notAvailable(from: .appStoreConnect), .notConnected(.revenueCat), .notAvailable(from: .appStoreConnect)
+        ])
         #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
         #expect(overview.attention.map(\.id) == ["sales-vendor-number"])
         #expect(try await store.reviews(ReviewQuery(store: .all, view: .all)).isEmpty)

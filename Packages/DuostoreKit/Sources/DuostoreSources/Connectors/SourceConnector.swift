@@ -1,7 +1,7 @@
 import DuostoreCore
 import Foundation
 
-/// One source the app can connect: App Store Connect and Google Play implement it.
+/// One source the app can connect: App Store Connect, Google Play and RevenueCat implement it.
 public protocol SourceConnector: Sendable {
     static var descriptor: SourceDescriptor { get }
     /// A limit of what the source gives, added to its Sources row after a good sync. Nil when there is none.
@@ -95,10 +95,14 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     public var salesState: SalesState
     /// Apple's analytics reports per app; empty for a source without them.
     public var analytics: [AppID: AppAnalytics]
+    /// RevenueCat's overview metrics for its project; nil for any other source. Optional, so a file stored
+    /// before it existed still reads.
+    public var subscriptions: RevenueCatMetrics?
 
     public init(
         apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
-        sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:]
+        sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:],
+        subscriptions: RevenueCatMetrics? = nil
     ) {
         self.apps = apps
         self.previousVersions = previousVersions
@@ -106,5 +110,6 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
         self.sales = sales
         self.salesState = salesState
         self.analytics = analytics
+        self.subscriptions = subscriptions
     }
 }

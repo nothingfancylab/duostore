@@ -14,17 +14,21 @@ private extension SourceKind {
 
 extension LiveStore: MetricsRepository {
     public func overview(_ query: MetricQuery) async throws -> OverviewSnapshot {
-        guard let first = syncedKinds.first else {
-            return OverviewSnapshot(kpis: Self.notConnectedKPIs, attention: [], pulse: [], waitingReviews: [],
-                                    firstSync: firstSync)
+        let stores = syncedKinds.filter { $0.store != nil }
+        guard let first = stores.first else {
+            return OverviewSnapshot(
+                kpis: Self.notConnectedKPIs.map { $0.title == Self.subscribersTitle ? subscribersKPI() : $0 },
+                attention: [], pulse: [], waitingReviews: [], firstSync: firstSync,
+                subscriptions: subscriptionOverview()
+            )
         }
-        // The source a missing number is "not available from": the first one the store filter shows.
-        let source = syncedKinds.first { $0.store.map(query.store.includes) ?? true } ?? first
+        // The store source a missing number is "not available from": the first one the store filter shows.
+        let source = stores.first { $0.store.map(query.store.includes) ?? false } ?? first
         let apps = shownApps(query.store)
         let reviews = allReviews
-        let tiles = [
+        let tiles: [String: KPI?] = [
             "Downloads": downloadsKPI(query, apps: apps), "Net revenue": revenueKPI(query, apps: apps),
-            "Average rating": ratingKPI(query, apps: apps)
+            "Average rating": ratingKPI(query, apps: apps), Self.subscribersTitle: subscribersKPI()
         ]
         return OverviewSnapshot(
             kpis: Self.kpiTitles.map { title in
@@ -48,7 +52,8 @@ extension LiveStore: MetricsRepository {
                 )
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
-            firstSync: firstSync
+            firstSync: firstSync,
+            subscriptions: subscriptionOverview()
         )
     }
 
@@ -77,13 +82,17 @@ extension LiveStore: MetricsRepository {
         if let countryCard {
             provenance["countries"] = countryCard.provenance
         }
+        if snapshots[.revenueCat]?.subscriptions != nil, let funnel = provenance["funnel"] {
+            provenance["funnel"] = Provenance(rows: funnel.rows + [Self.subscriptionFunnelRow])
+        }
+        let funnel = kind == .appStoreConnect
+            ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
+            : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
+                FunnelStep(title: $0, value: absent, ofPrevious: nil)
+            }
         return ProductSnapshot(
             app: app,
-            funnel: kind == .appStoreConnect
-                ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
-                : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
-                    FunnelStep(title: $0, value: absent, ofPrevious: nil)
-                },
+            funnel: subscriptionFunnel(funnel),
             health: ReleaseHealth(
                 current: app.listings.first?.version,
                 previous: snapshot.previousVersions[id],
@@ -105,7 +114,7 @@ extension LiveStore: MetricsRepository {
 
     // MARK: - Overview parts
 
-    private static let kpiTitles = ["Net revenue", "Active subscribers", "Downloads", "Average rating"]
+    private static let kpiTitles = ["Net revenue", subscribersTitle, "Downloads", "Average rating"]
 
     /// The overview before any source has synced: the same four tiles the empty sample shows.
     private static var notConnectedKPIs: [KPI] {
@@ -138,7 +147,8 @@ extension LiveStore: MetricsRepository {
         let rows = SourceKind.allCases.compactMap { kind -> FirstSyncRow? in
             guard let fraction = firstSyncFractions[kind] else { return nil }
             let percent = Int((fraction * 100).rounded())
-            return FirstSyncRow(source: kind, fraction: fraction, note: "Apps and reviews · \(percent)%")
+            let what = kind == .revenueCat ? "Subscription figures" : "Apps and reviews"
+            return FirstSyncRow(source: kind, fraction: fraction, note: "\(what) · \(percent)%")
         }
         guard !rows.isEmpty else { return nil }
         let hundredths = rows.map { Int(($0.fraction * 100).rounded()) }.reduce(0, +)

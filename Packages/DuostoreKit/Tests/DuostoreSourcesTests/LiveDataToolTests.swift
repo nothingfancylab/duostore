@@ -77,7 +77,10 @@ struct LiveDataToolTests {
         let overview = try await body(call(router, "get_overview"))
         let kpis = try #require(overview["data"]?["kpis"]?.arrayValue)
         #expect(kpis.count == 4)
-        #expect(kpis.prefix(3).allSatisfy { $0["value"] == absent })
+        #expect(kpis[0]["value"] == absent)
+        #expect(kpis[1]["value"] == ["value": .null, "reason": "not_connected", "source": "revenueCat"])
+        #expect(kpis[2]["value"] == absent)
+        #expect(overview["data"]?["subscriptions"] == .null)
         // No ratings reader in this sync: the rating tile waits.
         #expect(kpis.last?["value"] == ["value": .null, "reason": "waiting", "note": "Waiting for ratings"])
         #expect(kpis.last?["deltaFraction"] == .null)

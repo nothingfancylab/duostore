@@ -50,6 +50,15 @@ public struct SourceField: Hashable, Sendable {
     }
 }
 
+/// How connecting proves who the person is, besides the form's values.
+public enum SourceSignIn: Hashable, Sendable {
+    /// The form's values are enough.
+    case none
+    /// The person signs in with `provider` in the browser after the form is filled; the primary button reads
+    /// "Sign In with <provider>…".
+    case browser(provider: String)
+}
+
 /// What the connect form needs to know about a source.
 public struct SourceDescriptor: Hashable, Sendable {
     public let kind: SourceKind
@@ -62,11 +71,13 @@ public struct SourceDescriptor: Hashable, Sendable {
     public let steps: [String]
     /// The pages those steps mention, in the order of the steps, then the source's own guide.
     public let links: [SourceLink]
+    public let signIn: SourceSignIn
 
     public init(
         kind: SourceKind, fields: [SourceField], invalidKeyMessage: String, note: String = "",
-        steps: [String] = [], links: [SourceLink] = []
+        steps: [String] = [], links: [SourceLink] = [], signIn: SourceSignIn = .none
     ) {
+        self.signIn = signIn
         self.kind = kind
         self.fields = fields
         self.invalidKeyMessage = invalidKeyMessage

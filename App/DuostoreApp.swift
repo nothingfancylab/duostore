@@ -1,3 +1,4 @@
+import AppKit
 import DuostoreDemo
 import DuostoreFeatures
 import DuostoreSources
@@ -74,7 +75,11 @@ struct DuostoreApp: App {
             displayCurrencies: UserDefaultsDisplayCurrencyStore(),
             appRatings: AppRatings(transport: transport, now: options.clock, region: Locale.current.region?.identifier),
             // Only the person's own data is stored; a scripted run keeps everything in memory.
-            snapshots: FileSnapshotStore(directory: MCPHost.defaultDirectory())
+            snapshots: FileSnapshotStore(directory: MCPHost.defaultDirectory()),
+            // AdMob's Google sign-in opens in the default browser; a scripted run has no browser.
+            browser: BrowserSignIn { url in
+                await MainActor.run { _ = NSWorkspace.shared.open(url) }
+            }
         )
         let preview = Demo.repositories(.empty, now: options.clock()).mcp
         let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)

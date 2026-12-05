@@ -202,7 +202,7 @@ public final class SourcesModel {
     }
 
     /// False for the sources that are not in the first release, and, with the person's own data, for one this
-    /// version has no connect form for (AdMob).
+    /// version has no connect form for.
     public func isAvailable(_ kind: SourceKind) -> Bool {
         guard kind.isInFirstRelease else { return false }
         guard app.isShowingOwnData, let connections = app.connections else { return true }
@@ -270,7 +270,7 @@ public final class SourcesModel {
         case .appStoreConnect: "Reviews and replies, sales, version status"
         case .googlePlay: "Reviews and replies"
         case .revenueCat: "Subscriptions, trials, MRR"
-        case .adMob: "Ad earnings, impressions, RPM"
+        case .adMob: "Estimated ad earnings and impressions"
         case .appleSearchAds: "Ad spend and installs"
         case .googleAds: "Ad spend and conversions"
         case .firebaseAnalytics: "Active users, new users, sessions, version adoption"
@@ -284,7 +284,7 @@ public final class SourcesModel {
         case .appStoreConnect: "Finds your iOS and Mac apps. Reviews, sales, version status."
         case .googlePlay: "Reviews of the Android apps you name, and replies to them."
         case .revenueCat: "Subscribers, trials, subscription revenue."
-        case .adMob: "Ad earnings, impressions, RPM."
+        case .adMob: "Estimated ad earnings and impressions per app."
         case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
         case .crashlytics: whatItGives(kind)
         case .appleSearchAds, .googleAds: whatItGives(kind) + "."

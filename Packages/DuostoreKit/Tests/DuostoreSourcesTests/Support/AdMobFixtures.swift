@@ -1,0 +1,165 @@
+import DuostoreCore
+@testable import DuostoreSources
+import Foundation
+
+/// Hand-written AdMob API and Google token answers with invented values. Token- and secret-like strings are
+/// put together at run time.
+enum AdMobFixtures {
+    static let clientID = "1234567890-abc123.apps.googleusercontent.com"
+    static let clientSecret = ["invented", "client", "secret"].joined(separator: "-")
+    static let refreshToken = ["invented", "refresh", "token"].joined(separator: "-")
+    static let accessToken = ["invented", "access", "token"].joined(separator: "-")
+    static let publisher = "pub-1234567890123456"
+    static let iosAdApp = "ca-app-pub-1234567890123456~1111111111"
+    static let androidAdApp = "ca-app-pub-1234567890123456~2222222222"
+    static let manualAdApp = "ca-app-pub-1234567890123456~3333333333"
+    static let tokenPath = "/token"
+    static let accountsPath = "/v1/accounts"
+    static let appsPath = "/v1/accounts/\(publisher)/apps"
+    static let reportPath = "/v1/accounts/\(publisher)/networkReport:generate"
+
+    static func fields(publisherID: String? = nil) -> [String: String] {
+        var fields = ["clientID": clientID, "clientSecret": clientSecret]
+        fields["publisherID"] = publisherID
+        return fields
+    }
+
+    /// The Keychain item after a sign-in.
+    static func secret(publisherID: String? = nil) throws -> Data {
+        try JSONEncoder().encode(AdMobCredentials(
+            clientID: clientID, clientSecret: clientSecret, refreshToken: refreshToken, publisherID: publisherID
+        ))
+    }
+
+    static func data(_ value: Any) -> Data {
+        (try? JSONSerialization.data(withJSONObject: value)) ?? Data()
+    }
+
+    static func tokenBody(refresh: Bool = false) -> Data {
+        var body: [String: Any] = ["access_token": accessToken, "expires_in": 3599, "token_type": "Bearer"]
+        body["refresh_token"] = refresh ? refreshToken : nil
+        return data(body)
+    }
+
+    static func errorBody(_ code: String) -> Data {
+        data(["error": code, "error_description": "Invented description that must not be shown."])
+    }
+
+    static func accounts(_ ids: [String] = [publisher], timeZone: String = "America/Los_Angeles") -> Data {
+        data(["account": ids.map {
+            ["name": "accounts/\($0)", "publisherId": $0, "currencyCode": "EUR", "reportingTimeZone": timeZone]
+        }])
+    }
+
+    /// An iOS app linked to App Store id `iosStoreID`, an Android app linked to `package` and a manual app.
+    static func apps(iosStoreID: String = "6400000201", package: String = "com.example.play") -> Data {
+        data(["apps": [
+            ["name": "accounts/\(publisher)/apps/1", "appId": iosAdApp, "platform": "IOS",
+             "linkedAppInfo": ["appStoreId": iosStoreID, "displayName": "Invented iOS"]],
+            ["name": "accounts/\(publisher)/apps/2", "appId": androidAdApp, "platform": "ANDROID",
+             "linkedAppInfo": ["appStoreId": package, "displayName": "Invented Android"]],
+            ["name": "accounts/\(publisher)/apps/3", "appId": manualAdApp, "platform": "ANDROID",
+             "manualAppInfo": ["displayName": "Invented manual"]]
+        ]])
+    }
+
+    /// One row: micros as a string when `stringMicros`, as a number otherwise; impressions as a string.
+    static func row(_ day: String, _ app: String, micros: Int, impressions: Int, stringMicros: Bool = true) -> Any {
+        [
+            "row": [
+                "dimensionValues": ["DATE": ["value": day], "APP": ["value": app, "displayLabel": "Invented"]],
+                "metricValues": [
+                    "ESTIMATED_EARNINGS": ["microsValue": stringMicros ? String(micros) as Any : micros as Any],
+                    "IMPRESSIONS": ["integerValue": String(impressions)]
+                ]
+            ]
+        ]
+    }
+
+    /// A report stream: header, `rows`, footer.
+    static func report(_ rows: [Any]) -> Data {
+        let header: Any = ["header": [
+            "dateRange": ["startDate": ["year": 2026, "month": 10, "day": 1],
+                          "endDate": ["year": 2026, "month": 11, "day": 30]],
+            "localizationSettings": ["currencyCode": "EUR"], "reportingTimeZone": "America/Los_Angeles"
+        ]]
+        let footer: Any = ["footer": ["matchingRowCount": String(rows.count)]]
+        return data([header] + rows + [footer])
+    }
+
+    /// One whole sync: a token, the accounts, the apps and one report.
+    static func scriptSync(_ transport: ScriptedTransport, report rows: [Any] = [], apps: Data = apps()) {
+        transport.enqueue(path: tokenPath, body: tokenBody())
+        transport.enqueue(path: accountsPath, body: accounts())
+        transport.enqueue(path: appsPath, body: apps)
+        transport.enqueue(path: reportPath, body: report(rows))
+    }
+
+    /// The form-encoded fields of a request body.
+    static func form(_ request: URLRequest) -> [String: String] {
+        let text = String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? ""
+        var fields: [String: String] = [:]
+        for pair in text.split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            fields[parts[0]] = parts.count > 1 ? parts[1].removingPercentEncoding : ""
+        }
+        return fields
+    }
+}
+
+/// A receiver that answers at once, never opening a socket.
+final class ScriptedReceiver: RedirectReceiver, @unchecked Sendable {
+    let redirectURI = "http://127.0.0.1:50123"
+    let state: String
+    private let answer: Result<String, any Error>
+    private let lock = NSLock()
+    private var stopped = false
+
+    init(state: String, answer: Result<String, any Error>) {
+        self.state = state
+        self.answer = answer
+    }
+
+    var isStopped: Bool {
+        lock.withLock { stopped }
+    }
+
+    func code() async throws -> String {
+        try answer.get()
+    }
+
+    func stop() {
+        lock.withLock { stopped = true }
+    }
+}
+
+/// A browser sign-in that records the page it would open and answers through a `ScriptedReceiver`.
+final class ScriptedBrowser: @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened: [URL] = []
+    private var receivers: [ScriptedReceiver] = []
+    let answer: Result<String, any Error>
+
+    init(answer: Result<String, any Error> = .success("invented-code")) {
+        self.answer = answer
+    }
+
+    var pages: [URL] {
+        lock.withLock { opened }
+    }
+
+    var lastReceiver: ScriptedReceiver? {
+        lock.withLock { receivers.last }
+    }
+
+    var signIn: BrowserSignIn {
+        BrowserSignIn(
+            open: { [self] url in lock.withLock { opened.append(url) } },
+            receiver: { [self] state in
+                let receiver = ScriptedReceiver(state: state, answer: answer)
+                lock.withLock { receivers.append(receiver) }
+                return receiver
+            }
+        )
+    }
+}

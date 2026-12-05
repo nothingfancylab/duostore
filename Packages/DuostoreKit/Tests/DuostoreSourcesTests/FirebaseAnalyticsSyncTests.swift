@@ -231,7 +231,7 @@ struct FirebaseAnalyticsSyncTests {
         #expect(row.detail == "Crash data has no public API. It is not available in this version.")
         #expect(sync.descriptor(for: .crashlytics) == nil)
         let admob = try #require(try await sync.sources().first { $0.kind == .adMob })
-        #expect(admob.detail == SourceKind.adMob.unavailableReason)
-        #expect(sync.descriptor(for: .adMob) == nil)
+        #expect(admob.detail == "Not connected.")
+        #expect(sync.descriptor(for: .adMob) == AdMobConnector.descriptor)
     }
 }

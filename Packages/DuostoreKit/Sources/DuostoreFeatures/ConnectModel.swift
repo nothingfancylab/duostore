@@ -29,6 +29,8 @@ public final class ConnectModel: CustomReflectable {
 
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private var key: String?
+    /// The connect or save that runs; `cancel()` cancels it, which stops a browser sign-in's listener.
+    @ObservationIgnored private var running: Task<Void, any Error>?
 
     public init(app: AppModel, descriptor: SourceDescriptor, editing: Bool = false) {
         self.app = app
@@ -46,6 +48,9 @@ public final class ConnectModel: CustomReflectable {
     }
 
     public var submitTitle: String {
+        if case let .browser(provider) = descriptor.signIn, !isEditing {
+            return isConnecting ? "Signing In…" : "Sign In with \(provider)…"
+        }
         if isConnecting {
             return "Testing…"
         }
@@ -64,6 +69,14 @@ public final class ConnectModel: CustomReflectable {
             !field.isEditable && field.kind == .text && fixedValues[field.id] != nil
         }
     }
+
+    /// While a browser sign-in runs, what the form says; nil otherwise.
+    public var waitingText: String? {
+        guard isConnecting, !isEditing, case .browser = descriptor.signIn else { return nil }
+        return Self.finishInBrowser
+    }
+
+    public static let finishInBrowser = "Finish signing in in your browser…"
 
     /// On the edit form, true when the source has a key: the form says it stays.
     public var keepsKey: Bool {
@@ -157,17 +170,24 @@ public final class ConnectModel: CustomReflectable {
             return false
         }
         isConnecting = true
-        defer { isConnecting = false }
+        error = nil
         removeKey()
+        let (kind, editing) = (descriptor.kind, isEditing)
+        let task = Task {
+            try await editing ? connections.update(kind, fields: fields) : connections.connect(kind, fields: fields)
+        }
+        running = task
+        defer {
+            isConnecting = false
+            running = nil
+        }
         do {
-            if isEditing {
-                try await connections.update(descriptor.kind, fields: fields)
-            } else {
-                try await connections.connect(descriptor.kind, fields: fields)
-            }
+            try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
             values = [:]
             error = nil
             return true
+        } catch is CancellationError {
+            error = nil
         } catch let failure as SourceFailure {
             error = failure.message
         } catch {
@@ -209,8 +229,9 @@ public final class ConnectModel: CustomReflectable {
         return fields
     }
 
-    /// Drops the values and the key.
+    /// Stops a connect that runs (a browser sign-in stops waiting), then drops the values and the key.
     public func cancel() {
+        running?.cancel()
         values = [:]
         fixedValues = [:]
         removeKey()

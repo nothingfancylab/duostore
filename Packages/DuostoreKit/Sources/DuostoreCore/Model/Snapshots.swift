@@ -92,6 +92,8 @@ public struct OverviewSnapshot: Equatable, Sendable {
     public let subscriptions: SubscriptionOverview?
     /// The analytics source's users per data stream over the range, for MCP; nil while none has synced.
     public let usage: UsageOverview?
+    /// The ad source's estimated earnings over the range, for MCP; nil while none has synced.
+    public let ads: AdRevenueOverview?
 
     public init(
         kpis: [KPI],
@@ -100,8 +102,10 @@ public struct OverviewSnapshot: Equatable, Sendable {
         waitingReviews: [Review],
         firstSync: FirstSyncProgress?,
         subscriptions: SubscriptionOverview? = nil,
-        usage: UsageOverview? = nil
+        usage: UsageOverview? = nil,
+        ads: AdRevenueOverview? = nil
     ) {
+        self.ads = ads
         self.usage = usage
         self.kpis = kpis
         self.attention = attention
@@ -226,6 +230,8 @@ public struct ProductSnapshot: Equatable, Sendable {
     public let impressions: Double?
     /// The users of the analytics stream matched to this app over the range; nil when there is none.
     public let usage: StreamUsage?
+    /// The ad source's estimated earnings of the ad app matched to this app over the range; nil for none.
+    public let ads: AdRevenue?
 
     public init(
         app: AppSummary,
@@ -237,8 +243,10 @@ public struct ProductSnapshot: Equatable, Sendable {
         provenance: [String: Provenance],
         analytics: AnalyticsState? = nil,
         impressions: Double? = nil,
-        usage: StreamUsage? = nil
+        usage: StreamUsage? = nil,
+        ads: AdRevenue? = nil
     ) {
+        self.ads = ads
         self.usage = usage
         self.impressions = impressions
         self.app = app

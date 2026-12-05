@@ -17,9 +17,11 @@ extension LiveStore: MetricsRepository {
         let stores = syncedKinds.filter { $0.store != nil }
         guard let first = stores.first else {
             return OverviewSnapshot(
-                kpis: Self.notConnectedKPIs.map { $0.title == Self.subscribersTitle ? subscribersKPI() : $0 },
+                kpis: Self.notConnectedKPIs.map {
+                    $0.title == Self.subscribersTitle ? subscribersKPI() : addingAds(to: $0, query)
+                },
                 attention: [], pulse: [], waitingReviews: [], firstSync: firstSync,
-                subscriptions: subscriptionOverview(), usage: usageOverview(query)
+                subscriptions: subscriptionOverview(), usage: usageOverview(query), ads: adsOverview(query)
             )
         }
         // The store source a missing number is "not available from": the first one the store filter shows.
@@ -38,7 +40,7 @@ extension LiveStore: MetricsRepository {
                 return KPI(title: title, value: .notAvailable(from: source), delta: nil,
                            sub: "Not available from \(source.displayName)", spark: [],
                            provenance: Self.notAvailable(from: source))
-            },
+            }.map { addingAds(to: $0, query) },
             attention: Self.releaseItems(apps) + salesItems(query.store) + analyticsItems(query.store)
                 + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
@@ -53,8 +55,7 @@ extension LiveStore: MetricsRepository {
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
             firstSync: firstSync,
-            subscriptions: subscriptionOverview(),
-            usage: usageOverview(query)
+            subscriptions: subscriptionOverview(), usage: usageOverview(query), ads: adsOverview(query)
         )
     }
 
@@ -73,10 +74,9 @@ extension LiveStore: MetricsRepository {
         var provenance = Self.productProvenance(kind)
         if kind == .appStoreConnect {
             let funnel = Self.funnelProvenance(snapshot.salesState, query)
-            provenance["funnel"] = Provenance(rows: funnel.rows + Self.funnelAnalyticsRows(
-                figures,
-                state: analyticsState
-            ))
+            provenance["funnel"] = Provenance(
+                rows: funnel.rows + Self.funnelAnalyticsRows(figures, state: analyticsState)
+            )
             provenance["health"] = ratingHealthProvenance()
             provenance["traffic"] = Self.trafficProvenance(figures, state: analyticsState, query)
         }
@@ -89,6 +89,7 @@ extension LiveStore: MetricsRepository {
         if snapshots[.revenueCat]?.subscriptions != nil, let funnel = provenance["funnel"] {
             provenance["funnel"] = Provenance(rows: funnel.rows + [Self.subscriptionFunnelRow])
         }
+        provenance["funnel"] = provenance["funnel"].map { Provenance(rows: $0.rows + adsProvenance(id, query)) }
         let funnel = kind == .appStoreConnect
             ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
             : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
@@ -107,8 +108,7 @@ extension LiveStore: MetricsRepository {
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
             provenance: provenance,
             analytics: analyticsState,
-            impressions: figures?.impressions,
-            usage: usage(of: id, query)
+            impressions: figures?.impressions, usage: usage(of: id, query), ads: ads(of: id, query)
         )
     }
 
@@ -155,6 +155,7 @@ extension LiveStore: MetricsRepository {
             let what = switch kind {
             case .revenueCat: "Subscription figures"
             case .firebaseAnalytics: "Active users"
+            case .adMob: "Ad earnings"
             default: "Apps and reviews"
             }
             return FirstSyncRow(source: kind, fraction: fraction, note: "\(what) · \(percent)%")

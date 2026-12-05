@@ -56,8 +56,6 @@ public enum SourceKind: String, CaseIterable, Hashable, Codable, Sendable {
     public var unavailableReason: String? {
         switch self {
         case .crashlytics: "Crash data has no public API. It is not available in this version."
-        case .adMob: "AdMob lets an app read reports only after you sign in with Google in the browser, which "
-            + "this version cannot do yet. It is not available in this version."
         default: nil
         }
     }

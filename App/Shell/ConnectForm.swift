@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 /// The connect form for one source, built from its descriptor: text fields and one key, a file or a secret.
 /// A key file comes from "Choose File…" or the system Paste button and is never shown; the form only
 /// says whether one is loaded. A secret is typed or pasted in a secure field. "Test and Connect" makes one read, then
-/// saves the key in the Keychain.
+/// saves the key in the Keychain. A source that signs in in the browser says "Sign In with Google…" instead and,
+/// while the browser is open, "Finish signing in in your browser…"; Cancel stops waiting.
 /// The edit form of a connected source shows only the editable fields, the others read-only, and no key.
 struct ConnectForm: View {
     @Bindable var model: ConnectModel
@@ -50,6 +51,17 @@ struct ConnectForm: View {
 
             if let error = model.error {
                 InlineProblem(message: error, identifier: "connect.error")
+            }
+
+            if let waiting = model.waitingText {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(waiting)
+                        .font(Theme.Font.body)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("connect.waiting")
             }
 
             HStack(spacing: 8) {

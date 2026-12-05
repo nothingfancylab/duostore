@@ -60,7 +60,8 @@ extension SourceSync: ConnectionsRepository {
         connectorTypes[kind]?.descriptor
     }
 
-    /// Checks the values, makes one read, saves the Keychain item, then syncs in the background.
+    /// Checks the values, signs in in the browser for a source that does, makes one read, saves the Keychain
+    /// item, then syncs in the background. A cancelled task throws `CancellationError` and saves nothing.
     public func connect(_ kind: SourceKind, fields: [String: String]) async throws {
         guard let type = connectorType(kind) else {
             throw SourceFailure("\(kind.displayName) cannot be connected in this version.")
@@ -68,9 +69,13 @@ extension SourceSync: ConnectionsRepository {
         let secret: Data
         let connector: any SourceConnector
         do {
-            secret = try type.secret(from: fields)
+            secret = try await signIn(type, secret: type.secret(from: fields))
             connector = try makeConnector(type, secret: secret)
             try await connector.test()
+            // A sign-in cancelled while its read ran saves nothing.
+            try Task.checkCancellation()
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw SourceFailure(SourceSentence.sentence(for: error, kind: kind))
         }

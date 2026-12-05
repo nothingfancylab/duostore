@@ -16,6 +16,7 @@ extension ToolRouter {
             "firstSync": Self.firstSync(snapshot.firstSync),
             "subscriptions": Self.subscriptions(snapshot.subscriptions),
             "usage": Encode.usage(snapshot.usage),
+            "ads": Encode.ads(snapshot.ads),
             "currency": [
                 "display": .string(currency.display),
                 "ratesDate": currency.ratesDate.map(Encode.day) ?? .null
@@ -46,7 +47,8 @@ extension ToolRouter {
             "countries": .array(snapshot.countries.map(Self.country)),
             "reviewsWaiting": .int(snapshot.reviewsWaiting),
             "analytics": Self.analytics(snapshot),
-            "usage": snapshot.usage.map(Encode.stream) ?? .null
+            "usage": snapshot.usage.map(Encode.stream) ?? .null,
+            "ads": snapshot.ads.map(Encode.adRevenue) ?? .null
         ]
         return ToolResult(
             data: data, summary: "\(range.summaryLabel), \(store.summaryLabel) · \(snapshot.app.name)"

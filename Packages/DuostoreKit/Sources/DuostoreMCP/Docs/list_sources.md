@@ -21,9 +21,14 @@ The detail of a synced Firebase Analytics source says that Google Analytics can 
 that Duostore reads them again at every sync; when the property's data streams could not be read it also says that
 the numbers stay for the whole property and how to fix it. Its apps list is empty; the figures are in
 get_overview's data.usage and get_app_metrics' data.usage.
+The detail of a synced AdMob source says that its earnings are estimates that can change for a few days, that
+Duostore reads the last 3 days again at every sync, and that they show beside net revenue, never added to it. Its
+apps list is empty; the figures are in get_overview's data.ads and get_app_metrics' data.ads. When Google no longer
+accepts the sign-in (revoked, or 7 days passed with the consent screen in Testing), it is "needsAction" with the
+detail "Google signed Duostore out of AdMob. Connect it again." AdMob is connected only in the app, with a Google
+sign-in in the browser; no tool signs in or touches its credentials.
 Firebase Crashlytics cannot be connected: its detail says that crash data has no public API and is not available in
-this version. AdMob cannot be connected in this version either: its detail says that its API needs a Google sign-in
-in the browser, which this version does not have.
+this version.
 The detail of a synced App Store Connect source also says what is missing and what the person does in the app:
 without a vendor number, "Add your vendor number in Sources › App Store Connect › Edit…"; with a key whose role
 cannot read sales reports, which roles can and that another key means disconnecting and connecting again.

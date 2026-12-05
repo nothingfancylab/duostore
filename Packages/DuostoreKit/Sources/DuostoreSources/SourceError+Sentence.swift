@@ -16,6 +16,7 @@ public extension SourceError {
             case .googlePlay: return googlePlayKeySentence
             case .revenueCat: return revenueCatKeySentence
             case .firebaseAnalytics: return firebaseKeySentence
+            case .adMob: return adMobKeySentence
             default: return appStoreKeySentence
             }
         case let .rateLimited(retryAfter):
@@ -64,6 +65,19 @@ public extension SourceError {
                 + "API, and add the account’s email as a Viewer in Admin › Access Management under Property."
         default:
             "This is not a Google service account key. Choose the JSON key file you downloaded from Google Cloud."
+        }
+    }
+
+    private var adMobKeySentence: String {
+        switch self {
+        case .unauthorized:
+            "Google signed Duostore out of AdMob. Connect it again."
+        case .forbidden:
+            "This Google account cannot read AdMob reports. Enable the AdMob API in the client’s Google Cloud "
+                + "project, and sign in with an account that can see your AdMob account."
+        default:
+            "Google did not accept this client ID and client secret. Copy both again from your Desktop app client "
+                + "on the Clients page in Google Cloud."
         }
     }
 

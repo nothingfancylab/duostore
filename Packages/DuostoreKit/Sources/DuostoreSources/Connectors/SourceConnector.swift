@@ -1,7 +1,8 @@
 import DuostoreCore
 import Foundation
 
-/// One source the app can connect: App Store Connect, Google Play and RevenueCat implement it.
+/// One source the app can connect: App Store Connect, Google Play, RevenueCat, Firebase Analytics and AdMob
+/// implement it.
 public protocol SourceConnector: Sendable {
     static var descriptor: SourceDescriptor { get }
     /// A limit of what the source gives, added to its Sources row after a good sync. Nil when there is none.
@@ -9,6 +10,10 @@ public protocol SourceConnector: Sendable {
     /// Validates the form values without a request; returns what the Keychain item holds.
     /// Throws `SourceError.invalidKey`, or a `SourceFailure` with the sentence for another bad value.
     static func secret(from fields: [String: String]) throws -> Data
+    /// For a source that signs in in the browser (`descriptor.signIn`): runs the sign-in with what
+    /// `secret(from:)` returned and returns the secret with what it brought. Without `browser` it throws a
+    /// `SourceFailure`; cancelling the task stops it. Every other source returns `secret` as it is.
+    static func signIn(_ secret: Data, browser: BrowserSignIn?, transport: any HTTPTransport) async throws -> Data
     /// The stored values of the descriptor's text fields that may be shown when editing, by field id. Never
     /// a key. Throws `SourceError.invalidKey` when `secret` is not what `secret(from:)` returns.
     static func currentValues(from secret: Data) throws -> [String: String]
@@ -48,6 +53,10 @@ public protocol SourceConnector: Sendable {
 public extension SourceConnector {
     static var syncNote: String? {
         nil
+    }
+
+    static func signIn(_ secret: Data, browser _: BrowserSignIn?, transport _: any HTTPTransport) async throws -> Data {
+        secret
     }
 
     /// Nothing can be edited unless the connector says so.
@@ -103,13 +112,16 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     /// App Store bundle IDs by app, so an analytics stream can be matched to an app. Optional, so older files
     /// still read; nil for a source whose app ids are the bundle or package names already.
     public var bundleIDs: [AppID: String]?
+    /// AdMob's apps and estimated earnings; nil for any other source. Optional, so older files still read.
+    public var adMob: AdMobData?
 
     public init(
         apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
         sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:],
         subscriptions: RevenueCatMetrics? = nil, firebase: FirebaseAnalyticsData? = nil,
-        bundleIDs: [AppID: String]? = nil
+        bundleIDs: [AppID: String]? = nil, adMob: AdMobData? = nil
     ) {
+        self.adMob = adMob
         self.firebase = firebase
         self.bundleIDs = bundleIDs
         self.apps = apps

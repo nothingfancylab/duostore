@@ -15,11 +15,15 @@ public struct ConnectorCache: Equatable, Codable, Sendable {
     public var analyticsRequested: [String: Date]
     /// Firebase Analytics users per final reporting day. Optional, so a file stored before it existed still reads.
     public var usersDays: [Date: [AnalyticsUsersRow]]?
+    /// AdMob estimates per final reporting day. Optional, so a file stored before it existed still reads.
+    public var adDays: [Date: [AdMobDayRow]]?
 
     public init(
         salesDays: [Date: [ASCSalesRow]] = [:], analyticsFiles: [String: [Date: [ASCAnalyticsRow]]] = [:],
-        analyticsRequested: [String: Date] = [:], usersDays: [Date: [AnalyticsUsersRow]]? = nil
+        analyticsRequested: [String: Date] = [:], usersDays: [Date: [AnalyticsUsersRow]]? = nil,
+        adDays: [Date: [AdMobDayRow]]? = nil
     ) {
+        self.adDays = adDays
         self.salesDays = salesDays
         self.analyticsFiles = analyticsFiles
         self.analyticsRequested = analyticsRequested

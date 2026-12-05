@@ -126,11 +126,11 @@ struct SourcesModelTests {
         #expect(sources.isAvailable(.adMob) == false)
         #expect(sources.action(admob) == nil)
         #expect(sources.syncText(admob) == "Not in this version yet")
-        #expect(sources.summary(admob).hasPrefix("AdMob lets an app read reports only after you sign in with Google"))
+        #expect(sources.summary(admob) == SourcesModel.whatItGives(.adMob))
         let crash = SourceStatus(kind: .crashlytics, state: .notConnected, account: nil, lastSync: nil, detail: nil,
                                  apps: [])
         #expect(sources.summary(crash) == "Crash data has no public API. It is not available in this version.")
-        #expect(sources.setupText(.adMob) == SourceKind.adMob.unavailableReason)
+        #expect(sources.setupText(.adMob) == SourcesModel.setupSummary(.adMob))
         #expect(sources.setupText(.appStoreConnect) == SourcesModel.setupSummary(.appStoreConnect))
         // The form this fake offers.
         #expect(sources.isAvailable(.appStoreConnect))

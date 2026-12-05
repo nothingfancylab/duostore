@@ -8,7 +8,10 @@ public actor SourceSync {
     public static let interval: Duration = .seconds(15 * 60)
     /// The sources this version can connect.
     public static var defaultConnectors: [any SourceConnector.Type] {
-        [ASCConnector.self, GooglePlayConnector.self, RevenueCatConnector.self, FirebaseAnalyticsConnector.self]
+        [
+            ASCConnector.self, GooglePlayConnector.self, RevenueCatConnector.self, AdMobConnector.self,
+            FirebaseAnalyticsConnector.self
+        ]
     }
 
     static let keychainDelete = "Duostore could not remove the key from the Keychain."
@@ -64,6 +67,8 @@ public actor SourceSync {
     let appRatings: AppRatings?
     /// What each connected source gave, kept between launches.
     let snapshotStore: any SnapshotStore
+    /// Opens the browser for a source that signs in there; nil where nothing may open one (tests, scripted runs).
+    private let browser: BrowserSignIn?
 
     public init(
         secrets: any SecretStore,
@@ -74,8 +79,10 @@ public actor SourceSync {
         exchangeRates: ExchangeRates? = nil,
         displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),
         appRatings: AppRatings? = nil,
-        snapshots: any SnapshotStore = InMemorySnapshotStore()
+        snapshots: any SnapshotStore = InMemorySnapshotStore(),
+        browser: BrowserSignIn? = nil
     ) {
+        self.browser = browser
         snapshotStore = snapshots
         self.exchangeRates = exchangeRates
         self.appRatings = appRatings
@@ -169,6 +176,11 @@ public actor SourceSync {
 
     func makeConnector(_ type: any SourceConnector.Type, secret: Data) throws -> any SourceConnector {
         try type.init(secret: secret, transport: transport, now: now)
+    }
+
+    /// The source's browser sign-in, when it has one; `secret` as it is otherwise.
+    func signIn(_ type: any SourceConnector.Type, secret: Data) async throws -> Data {
+        try await type.signIn(secret, browser: browser, transport: transport)
     }
 
     func saveSecret(_ secret: Data, _ kind: SourceKind) throws {

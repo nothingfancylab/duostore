@@ -4,12 +4,12 @@
 
 When you connect App Store Connect:
 
-- Duostore reads your apps, their versions and version status, and customer reviews with your replies. If you enter your vendor number it also reads your daily sales reports (units and proceeds per app, country and day) to count downloads and net revenue. The only thing it writes there is a reply to a review, when you send one or an assistant you allowed does.
+- Duostore reads your apps, their versions and version status, and customer reviews with your replies. It also reads your daily sales reports (units and proceeds per app, country and day) to count downloads and net revenue. The only thing it writes there is a reply to a review, when you send one or an assistant you allowed does.
 - Requests about your account go from this Mac to Apple's App Store Connect API (`api.appstoreconnect.apple.com`) only, signed with your key.
 - To show amounts in the currency you choose in Settings, Duostore also fetches the European Central Bank's public reference rates from `www.ecb.europa.eu`, only while a store is connected: once, then again 12 hours after a successful fetch (a failed one is tried again at the next sync). It is a plain request for a public file: no key, token or detail about you, your apps or your account is sent. The rates are kept in memory only.
 - To show your apps' average App Store rating, Duostore also asks Apple's public lookup at `itunes.apple.com`, only while App Store Connect is connected: once, then again 12 hours after a successful fetch (a failed one is tried again at the next sync). Each request carries your apps' public App Store ids and one two-letter country code (the countries where your apps sell most, and your Mac's region), and nothing else: no key, token or detail about you or your account. The ratings are kept in memory only and are cleared when you disconnect.
 - What is read is kept in memory only. It is not written to disk and is gone when the app quits or you disconnect.
-- The key (Issuer ID, Key ID, the private key and the optional vendor number) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
+- The key (Issuer ID, Key ID, the private key and the vendor number) is stored in this Mac's Keychain, for this device only and not synced to iCloud. Disconnecting removes it.
 - The key file you choose is read once through the system file dialog; the app has no other access to your files.
 
 The optional MCP server is off by default. When you turn it on it listens on this Mac only (`127.0.0.1`), answers only requests that carry a token you created, and keeps its settings (a fingerprint of each token, the tool switches and the port) in the app's own folder. Its activity list is kept in memory and is gone when the app quits.

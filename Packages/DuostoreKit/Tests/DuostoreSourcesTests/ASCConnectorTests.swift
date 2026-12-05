@@ -80,15 +80,22 @@ struct ASCConnectorTests {
         }
     }
 
-    @Test func descriptorHasTheFourFieldsAndOnlyTheVendorNumberIsOptional() {
+    @Test func descriptorAsksForFourFieldsAndSaysWhereEachIs() {
         let descriptor = ASCConnector.descriptor
         #expect(descriptor.kind == .appStoreConnect)
-        #expect(descriptor.fields.map(\.id) == ["issuerID", "keyID", "vendorNumber", "privateKey"])
-        #expect(descriptor.fields.map(\.label) == ["Issuer ID", "Key ID", "Vendor number", "Private key"])
-        #expect(descriptor.fields.map(\.kind) == [.text, .text, .text, .keyFile(extensions: ["p8"])])
-        #expect(descriptor.fields.map(\.isOptional) == [false, false, true, false])
-        #expect(descriptor.fields[2].help == "Optional. Needed for downloads and revenue. "
-            + "Shown in App Store Connect › Payments and Financial Reports.")
+        #expect(descriptor.fields.map(\.id) == ["issuerID", "keyID", "privateKey", "vendorNumber"])
+        #expect(descriptor.fields.map(\.label) == ["Issuer ID", "Key ID", "Private key", "Vendor number"])
+        #expect(descriptor.fields.map(\.kind) == [.text, .text, .keyFile(extensions: ["p8"]), .text])
+        #expect(descriptor.fields.allSatisfy { !$0.isOptional && !$0.help.isEmpty })
+        #expect(descriptor.fields.map(\.placeholder.isEmpty) == [false, false, true, false])
+        #expect(descriptor.steps.count == 3)
+        let links = [descriptor.stepsLink, descriptor.guideLink, descriptor.fields[3].link].compactMap(\.self)
+        #expect(links.map(\.url.host) == [
+            "appstoreconnect.apple.com",
+            "developer.apple.com",
+            "appstoreconnect.apple.com"
+        ])
+        #expect(links.allSatisfy { $0.url.scheme == "https" })
     }
 
     @Test func printingTheConnectorShowsNoKeyAndNoIssuer() throws {

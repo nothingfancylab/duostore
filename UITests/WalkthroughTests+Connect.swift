@@ -36,6 +36,7 @@ extension WalkthroughTests {
 
         type("00000000-0000-0000-0000-000000000000", into: elements["connect.field.issuerID"])
         type("DEMOKEY01", into: elements["connect.field.keyID"])
+        type("80000001", into: elements["connect.field.vendorNumber"])
         submit.click()
         expect(error, says: "Choose the private key file.")
 

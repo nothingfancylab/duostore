@@ -11,21 +11,47 @@ public struct ASCConnector: SourceConnector {
 
     private static let keyPlace = "App Store Connect › Users and Access › Integrations › App Store Connect API"
 
-    public static let descriptor = SourceDescriptor(kind: .appStoreConnect, fields: [
-        SourceField(id: "issuerID", label: "Issuer ID", help: "Shown above the key list in \(keyPlace).", kind: .text),
-        SourceField(id: "keyID", label: "Key ID", help: "Shown next to the key in \(keyPlace).", kind: .text),
-        SourceField(
-            id: "vendorNumber", label: "Vendor number",
-            help: "Optional. Needed for downloads and revenue. "
-                + "Shown in App Store Connect › Payments and Financial Reports.",
-            kind: .text, isOptional: true
-        ),
-        SourceField(
-            id: "privateKey", label: "Private key",
-            help: "The .p8 file downloaded when the key was created in \(keyPlace).",
-            kind: .keyFile(extensions: ["p8"])
-        )
-    ], invalidKeyMessage: SourceError.invalidKey.sentence)
+    public static let descriptor = SourceDescriptor(
+        kind: .appStoreConnect,
+        fields: [
+            SourceField(
+                id: "issuerID", label: "Issuer ID",
+                help: "Above the list of keys. It is the same for every key of your team.",
+                kind: .text, placeholder: "00000000-0000-0000-0000-000000000000"
+            ),
+            SourceField(
+                id: "keyID", label: "Key ID", help: "In the row of the key you created.",
+                kind: .text, placeholder: "ABCDE12345"
+            ),
+            SourceField(
+                id: "privateKey", label: "Private key",
+                help: "The .p8 file Apple gave you when you created the key. It is kept in this Mac’s Keychain.",
+                kind: .keyFile(extensions: ["p8"])
+            ),
+            SourceField(
+                id: "vendorNumber", label: "Vendor number",
+                help: "The number of your account in Apple’s sales reports; downloads and revenue come from "
+                    + "them. It is at the top left of Payments and Financial Reports.",
+                kind: .text, placeholder: "80000000",
+                link: link("Open Payments and Financial Reports", "itc/payments_and_financial_reports")
+            )
+        ],
+        invalidKeyMessage: SourceError.invalidKey.sentence,
+        steps: [
+            "Open \(keyPlace).",
+            "Create a team key. The Admin role covers everything Duostore reads; "
+                + "Finance or Sales is enough for sales reports.",
+            "Copy the Issuer ID and the Key ID, and download the key file. Apple lets you download it once."
+        ],
+        stepsLink: link("Open API keys in App Store Connect", "access/integrations/api"),
+        guideLink: URL(
+            string: "https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api"
+        ).map { SourceLink(title: "Apple’s guide to API keys", url: $0) }
+    )
+
+    private static func link(_ title: String, _ path: String) -> SourceLink? {
+        URL(string: "https://appstoreconnect.apple.com/\(path)").map { SourceLink(title: title, url: $0) }
+    }
 
     public static func secret(from fields: [String: String]) throws -> Data {
         func value(_ id: String) -> String? {

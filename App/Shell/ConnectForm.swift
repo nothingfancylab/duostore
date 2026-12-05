@@ -20,6 +20,10 @@ struct ConnectForm: View {
                 .foregroundStyle(Theme.Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
+            if !model.descriptor.steps.isEmpty {
+                steps
+            }
+
             ForEach(model.descriptor.fields, id: \.id) { field in
                 switch field.kind {
                 case .text: textField(field)
@@ -57,14 +61,46 @@ struct ConnectForm: View {
             TextField(field.label, text: Binding(
                 get: { model.values[field.id] ?? "" },
                 set: { model.values[field.id] = $0 }
-            ))
-            .textFieldStyle(.roundedBorder)
-            .autocorrectionDisabled()
-            .disabled(model.isConnecting)
-            .accessibilityLabel(field.label)
-            .accessibilityIdentifier("connect.field.\(field.id)")
+            ), prompt: field.placeholder.isEmpty ? nil : Text(field.placeholder))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                .disabled(model.isConnecting)
+                .accessibilityLabel(field.label)
+                .accessibilityIdentifier("connect.field.\(field.id)")
             help(field.help)
+            if let link = field.link {
+                pageLink(link, identifier: "connect.field.\(field.id).link")
+            }
         }
+    }
+
+    /// What to do in the source's console first, numbered, with a link to where it starts.
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fieldLabel("Before you start")
+            ForEach(Array(model.descriptor.steps.enumerated()), id: \.offset) { index, step in
+                Text("\(index + 1). \(step)")
+                    .font(Theme.Font.sub)
+                    .foregroundStyle(Theme.Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 16) {
+                if let link = model.descriptor.stepsLink {
+                    pageLink(link, identifier: "connect.steps.link")
+                }
+                if let link = model.descriptor.guideLink {
+                    pageLink(link, identifier: "connect.steps.guide")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Before you start")
+    }
+
+    private func pageLink(_ link: SourceLink, identifier: String) -> some View {
+        Link(link.title, destination: link.url)
+            .font(Theme.Font.sub)
+            .accessibilityIdentifier(identifier)
     }
 
     private func keyField(_ field: SourceField, extensions: [String]) -> some View {

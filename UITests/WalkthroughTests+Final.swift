@@ -29,7 +29,10 @@ extension WalkthroughTests {
     /// such as on the CI runner's 1024 × 768 display, and still attaches its images.
     @MainActor
     func testWalkthroughSample() {
-        let app = launchScenario("sample", windowSize: screenshotWindowSize)
+        // A state folder makes the MCP server real, so its screenshot shows what the app does.
+        let app = launchScenario(
+            "sample", windowSize: screenshotWindowSize, mcpState: "mcp-ui-test-\(UUID().uuidString)"
+        )
         let window = app.windows["Duostore"]
         if ProcessInfo.processInfo.environment["DUOSTORE_SCREENSHOTS"] == "1" {
             let frame = window.frame
@@ -71,7 +74,11 @@ extension WalkthroughTests {
         elements["sidebar.mcp"].click()
         XCTAssertTrue(elements["screen.mcp"].waitForExistence(timeout: 10))
         XCTAssertTrue(elements["mcp.server.state"].waitForExistence(timeout: 10))
+        elements["mcp.server.toggle"].click()
+        let isOn = NSPredicate(format: "label == %@ OR value == %@", "MCP server is on", "MCP server is on")
+        wait(for: [expectation(for: isOn, evaluatedWith: elements["mcp.server.state"])], timeout: 10)
         attachScreenshot(of: window, named: "mcp", when: elements["mcp.server.state"], in: app)
+        elements["mcp.server.toggle"].click()
 
         elements["sidebar.overview"].click()
         XCTAssertTrue(elements["overview.normal"].waitForExistence(timeout: 10))
@@ -264,11 +271,16 @@ extension WalkthroughTests {
     /// Launches `scenario` with the main window at `windowSize` (`-windowSize`: the app keeps it
     /// inside the display's visible area and no smaller than its minimum).
     @MainActor
-    private func launchScenario(_ scenario: String, windowSize: CGSize? = nil) -> XCUIApplication {
+    private func launchScenario(
+        _ scenario: String, windowSize: CGSize? = nil, mcpState: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-scenario", scenario, "-frozenNow", frozenNow]
         if let windowSize {
             app.launchArguments += ["-windowSize", "\(Int(windowSize.width))x\(Int(windowSize.height))"]
+        }
+        if let mcpState {
+            app.launchArguments += ["-mcpStateDirectory", mcpState]
         }
         launchOnScreen(app)
         return app

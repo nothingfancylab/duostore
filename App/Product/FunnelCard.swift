@@ -9,15 +9,22 @@ struct FunnelCard: View {
 
     var body: some View {
         ProductCard(product: product, card: .funnel, title: "Conversion funnel", skeletonRows: 4) { snapshot in
-            HStack(alignment: .top, spacing: 12) {
-                let first = Self.firstValue(snapshot.funnel)
-                ForEach(Array(snapshot.funnel.enumerated()), id: \.offset) { index, step in
-                    FunnelStepView(
-                        step: step,
-                        isFirst: index == 0,
-                        fill: Self.fill(index: index, count: snapshot.funnel.count),
-                        fraction: Self.fraction(step, first: first)
-                    )
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    let first = Self.firstValue(snapshot.funnel)
+                    ForEach(Array(snapshot.funnel.enumerated()), id: \.offset) { index, step in
+                        FunnelStepView(
+                            step: step,
+                            isFirst: index == 0,
+                            fill: Self.fill(index: index, count: snapshot.funnel.count),
+                            fraction: Self.fraction(step, first: first)
+                        )
+                    }
+                }
+                // Page views wait on Apple's analytics reports; the Traffic card below has the button.
+                if let state = ProductModel.analyticsNotice(snapshot) {
+                    AnalyticsNotice(app: product.app, state: state, identifier: "product.funnel.analytics",
+                                    showsButton: true)
                 }
             }
             .padding(.horizontal, Theme.Space.cardHorizontal)

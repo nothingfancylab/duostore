@@ -156,7 +156,9 @@ public struct ToolRouter: Sendable {
         case "get_app_metrics": try await getAppMetrics(args)
         case "list_reviews": try await listReviews(args)
         case "list_saved_replies": try await listSavedReplies()
-        default: try await replyToReview(args)
+        case "reply_to_review": try await replyToReview(args)
+        case "request_analytics_reports": try await requestAnalyticsReports()
+        default: throw ToolFailure(Message.cannotRead)
         }
     }
 

@@ -134,7 +134,7 @@ enum SyncTestSupport {
         "/v1/apps/\(app.id)/customerReviews"
     }
 
-    /// Scripts one whole sync: every app live at 1.0, with `reviewsPerApp` reviews each.
+    /// Scripts one whole sync: every app live at 1.0, with `reviewsPerApp` reviews each and no analytics request.
     static func scriptSync(_ transport: ScriptedTransport, _ apps: [ASCFixtures.App], reviewsPerApp: Int = 2) {
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage(apps))
         for app in apps {
@@ -144,6 +144,7 @@ enum SyncTestSupport {
             ]))
             transport.enqueue(path: reviews(app), body: ASCFixtures.reviewsPage(0 ..< reviewsPerApp))
         }
+        AnalyticsFixtures.scriptNone(transport, apps.map(\.id))
     }
 
     /// Polls until `condition` holds; false after about two seconds.

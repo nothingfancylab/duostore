@@ -42,7 +42,8 @@ extension ToolRouter {
             "health": Self.health(snapshot.health),
             "traffic": .array(snapshot.traffic.map(Self.traffic)),
             "countries": .array(snapshot.countries.map(Self.country)),
-            "reviewsWaiting": .int(snapshot.reviewsWaiting)
+            "reviewsWaiting": .int(snapshot.reviewsWaiting),
+            "analytics": Self.analytics(snapshot)
         ]
         return ToolResult(
             data: data, summary: "\(range.summaryLabel), \(store.summaryLabel) · \(snapshot.app.name)"
@@ -130,10 +131,22 @@ extension ToolRouter {
         ]
     }
 
+    /// The analytics state, the impressions and, when the range is covered only in part, the sentence the
+    /// app shows about it; null for an app without analytics reports (and for sample data).
+    private static func analytics(_ snapshot: ProductSnapshot) -> JSONValue {
+        guard let state = snapshot.analytics, case var .object(fields) = Encode.analytics(state) else { return .null }
+        fields["impressions"] = snapshot.impressions.map { Encode.number($0) } ?? .null
+        let coverage = snapshot.provenance["traffic"]?.rows.first { $0.label == "Coverage" }
+        fields["coverage"] = coverage.map { .string($0.text) } ?? .null
+        return .object(fields)
+    }
+
     private static func traffic(_ row: TrafficRow) -> JSONValue {
         [
             "source": .string(row.source),
-            "downloads": Encode.number(row.downloads),
+            // A row from Apple's analytics reports counts page views: it has no downloads, which is not zero.
+            "downloads": row.pageViews == nil ? Encode.number(row.downloads) : .null,
+            "pageViews": row.pageViews.map { Encode.number($0) } ?? .null,
             "netRevenue": Encode.availability(row.netRevenue, Encode.money),
             "adSpend": Encode.availability(row.adSpend, Encode.money),
             // nil means organic: there is no ad spend to return against, which is not the same as missing.

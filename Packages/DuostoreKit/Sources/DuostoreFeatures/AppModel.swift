@@ -68,6 +68,10 @@ public final class AppModel {
     @ObservationIgnored public var connections: (any ConnectionsRepository)?
     /// The failure from the last `refresh()`, or nil when it succeeded.
     public private(set) var lastRefreshError: String?
+    /// True while `requestAnalytics()` runs.
+    public internal(set) var isRequestingAnalytics = false
+    /// The failure from the last `requestAnalytics()`, or nil.
+    public internal(set) var analyticsRequestError: String?
 
     @ObservationIgnored private let clock: @Sendable () -> Date
     /// The repositories over the person's own data, kept while a demo scenario shows.

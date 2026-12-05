@@ -8,7 +8,7 @@ let fixedNow = Date(timeIntervalSince1970: 1_796_119_200)
 
 let allToolNames = [
     "read_doc", "list_sources", "list_apps", "get_overview", "get_app_metrics",
-    "list_reviews", "list_saved_replies", "reply_to_review"
+    "list_reviews", "list_saved_replies", "reply_to_review", "request_analytics_reports"
 ]
 
 /// The state in memory only.

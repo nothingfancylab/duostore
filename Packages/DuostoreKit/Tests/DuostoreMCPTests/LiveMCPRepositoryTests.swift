@@ -70,12 +70,14 @@ struct LiveMCPRepositoryTests {
         #expect(try await rig.repository.address() == "http://127.0.0.1:8772/mcp")
     }
 
-    @Test func theSevenSwitchableToolsCarryTheirState() async throws {
+    @Test func theSwitchableToolsCarryTheirState() async throws {
         let rig = Rig()
         let repository = rig.repository
         let state = rig.state
         let tools = try await repository.tools()
-        #expect(tools.count == 7)
+        #expect(tools.count == 8)
+        #expect(tools.first { $0.name == "request_analytics_reports" }?.isOn == false)
+        #expect(tools.first { $0.name == "request_analytics_reports" }?.writes == true)
         #expect(!tools.contains { $0.name == "read_doc" })
         #expect(tools.first { $0.name == "reply_to_review" }?.isOn == false)
         #expect(tools.first { $0.name == "reply_to_review" }?.writes == true)

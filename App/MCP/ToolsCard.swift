@@ -18,6 +18,17 @@ struct ToolsCard: View {
     static let confirmMessage =
         "With a store connected, a reply an agent sends is posted publicly on the store in your name and cannot be "
             + "taken back from here. On sample data nothing is sent."
+    static let analyticsTool = "request_analytics_reports"
+    static let analyticsConfirmTitle = "Let agents turn on analytics reports?"
+    static let analyticsConfirmMessage =
+        "With App Store Connect connected, an agent can create an ongoing analytics report request in your account "
+            + "for each app that has none, as the Turn On Analytics Reports… button does. Nothing else is changed. "
+            + "On sample data nothing is sent."
+
+    /// The confirmation for the tool waiting to be switched on.
+    private var pendingIsAnalytics: Bool {
+        mcp.pendingWriteTool?.name == Self.analyticsTool
+    }
 
     var body: some View {
         Card(padded: false) {
@@ -41,8 +52,9 @@ struct ToolsCard: View {
                 )
             }
             Text(
-                "reply_to_review is off until you turn it on here. With a store connected it posts the reply "
-                    + "publicly on that store in your name."
+                "reply_to_review and request_analytics_reports are off until you turn them on here. With a store "
+                    + "connected, reply_to_review posts the reply publicly on that store in your name, and "
+                    + "request_analytics_reports creates analytics report requests in App Store Connect."
             )
             .font(Theme.Font.sub)
             .foregroundStyle(Theme.Color.textMuted)
@@ -56,7 +68,7 @@ struct ToolsCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tools an MCP client can use")
         .alert(
-            Self.confirmTitle,
+            pendingIsAnalytics ? Self.analyticsConfirmTitle : Self.confirmTitle,
             isPresented: Binding(
                 get: { mcp.pendingWriteTool != nil },
                 // The buttons decide; dismissing on its own changes nothing.
@@ -70,7 +82,7 @@ struct ToolsCard: View {
                 mcp.cancelPendingWriteTool()
             }
         } message: {
-            Text(Self.confirmMessage)
+            Text(pendingIsAnalytics ? Self.analyticsConfirmMessage : Self.confirmMessage)
         }
         .onChange(of: mcp.changeFailureCount) {
             if let error = mcp.changeError {

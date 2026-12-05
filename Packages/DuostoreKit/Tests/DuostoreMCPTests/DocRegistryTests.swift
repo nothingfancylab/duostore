@@ -42,7 +42,7 @@ struct DocRegistryTests {
         #expect(DocRegistry.hash("abc") == "ba7816bf8f01cfea")
     }
 
-    @Test func catalogHasTheEightToolsInOrderAndRequiresDocHash() {
+    @Test func catalogHasEveryToolInOrderAndRequiresDocHash() {
         #expect(ToolCatalog.all.map(\.name) == allToolNames)
         for tool in ToolCatalog.all {
             let required = tool.inputSchema["required"]?.arrayValue?.compactMap(\.stringValue) ?? []
@@ -57,6 +57,7 @@ struct DocRegistryTests {
         let defaults = Dictionary(uniqueKeysWithValues: ToolCatalog.all.map { ($0.name, $0.defaultOn) })
         #expect(defaults["reply_to_review"] == false)
         #expect(defaults["list_apps"] == true)
-        #expect(ToolCatalog.all.filter(\.writes).map(\.name) == ["reply_to_review"])
+        #expect(defaults["request_analytics_reports"] == false)
+        #expect(ToolCatalog.all.filter(\.writes).map(\.name) == ["reply_to_review", "request_analytics_reports"])
     }
 }

@@ -12,6 +12,7 @@ Duostore shows App Store and Google Play metrics and reviews that are stored on 
 - list_reviews: reviews by app, store, stars and reply state, newest first, paged.
 - list_saved_replies: the saved reply templates.
 - reply_to_review: send a reply to a review. Off unless the owner turns it on.
+- request_analytics_reports: turn on Apple's analytics reports (page views, traffic) in App Store Connect. Off unless the owner turns it on.
 
 ## Rules for every tool
 

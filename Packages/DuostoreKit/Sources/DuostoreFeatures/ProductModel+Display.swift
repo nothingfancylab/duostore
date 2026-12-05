@@ -76,9 +76,28 @@ public extension ProductModel {
         return "\(Int((share * 100).rounded()))%"
     }
 
+    /// True when the traffic rows count page views (from Apple's analytics reports) instead of downloads.
+    nonisolated static func trafficCountsPageViews(_ rows: [TrafficRow]) -> Bool {
+        rows.contains { $0.pageViews != nil }
+    }
+
+    /// The analytics state a card explains in place of its numbers; nil when there is nothing to explain
+    /// (no analytics for this app, or data is in hand).
+    nonisolated static func analyticsNotice(_ snapshot: ProductSnapshot) -> AnalyticsState? {
+        guard let state = snapshot.analytics else { return nil }
+        if case .loaded = state {
+            return nil
+        }
+        return state
+    }
+
     /// One sentence for a traffic row's accessibility value:
     /// "2,131 downloads, net revenue $1,056, ad spend $528, ROAS 2.00×, above 1, 20% of downloads".
     nonisolated static func trafficSentence(_ row: TrafficRow) -> String {
+        if let pageViews = row.pageViews {
+            // A row from Apple's analytics reports: page views only, no money.
+            return "\(wholeNumber(pageViews)) page views, \(shareText(row.share)) of page views"
+        }
         var roas = "ROAS \(roasText(row.roas).lowercased())"
         if case let .value(value)? = row.roas {
             roas = "ROAS \(roasText(row.roas)), \(roasAccessibilityValue(value))"

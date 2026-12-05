@@ -16,7 +16,8 @@ struct FileMCPStateStoreTests {
         #expect(state == .defaults)
         #expect(!state.isServerOn)
         #expect(state.clients.isEmpty)
-        #expect(state.toolSwitches.count == 7)
+        #expect(state.toolSwitches.count == 8)
+        #expect(state.toolSwitches["request_analytics_reports"] == false)
         #expect(state.toolSwitches["reply_to_review"] == false)
         #expect(state.toolSwitches["list_apps"] == true)
         #expect(state.toolSwitches["read_doc"] == nil)
@@ -221,6 +222,16 @@ struct FileMCPStateStoreTests {
         let current = try await load("{\"version\": 2, \(switches)}")
         defer { try? FileManager.default.removeItem(at: current.directory) }
         #expect(current.state.toolSwitches["reply_to_review"] == true)
+    }
+
+    /// A file saved before request_analytics_reports existed leaves it off; an older one never turns it on.
+    @Test func theAnalyticsToolStartsOffInAFileThatPredatesIt() async throws {
+        let saved = try await load("{\"version\": 2, \"toolSwitches\": {\"reply_to_review\": true}}")
+        defer { try? FileManager.default.removeItem(at: saved.directory) }
+        #expect(saved.state.toolSwitches["request_analytics_reports"] == false)
+        let old = try await load("{\"version\": 1, \"toolSwitches\": {\"request_analytics_reports\": true}}")
+        defer { try? FileManager.default.removeItem(at: old.directory) }
+        #expect(old.state.toolSwitches["request_analytics_reports"] == false)
     }
 
     @Test func aNewerVersionStartsEmptyAndOffAndIsKept() async throws {

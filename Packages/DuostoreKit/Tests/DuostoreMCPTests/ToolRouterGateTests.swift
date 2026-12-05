@@ -35,6 +35,7 @@ struct ToolRouterGateTests {
     @Test func everyOtherToolRefusesABadDocHash() async {
         let harness = Harness()
         await harness.set("reply_to_review", on: true)
+        await harness.set("request_analytics_reports", on: true)
         let tools = allToolNames.filter { $0 != "read_doc" }
         for tool in tools {
             let other = harness.hash(of: tools.first { $0 != tool } ?? "")
@@ -69,7 +70,8 @@ struct ToolRouterGateTests {
 
     @Test func aToolSwitchedOffIsHiddenAndRefused() async {
         let harness = Harness()
-        #expect(await harness.router.visibleTools().map(\.name) == allToolNames.filter { $0 != "reply_to_review" })
+        let writers: Set = ["reply_to_review", "request_analytics_reports"]
+        #expect(await harness.router.visibleTools().map(\.name) == allToolNames.filter { !writers.contains($0) })
         await harness.set("list_apps", on: false)
         let visible = await harness.router.visibleTools().map(\.name)
         #expect(!visible.contains("list_apps"))

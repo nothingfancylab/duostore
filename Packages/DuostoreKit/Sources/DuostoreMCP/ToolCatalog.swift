@@ -22,7 +22,7 @@ public enum ToolCatalog {
     /// The one tool that cannot be switched off and needs no `docHash`.
     public static let alwaysOn = "read_doc"
 
-    /// The eight tools, `read_doc` first.
+    /// Every tool, `read_doc` first.
     public static let all: [ToolDescriptor] = [
         tool("read_doc", "Read the index or one tool's document. Read a tool's document before calling it.",
              properties: ["topic": string("A tool name. Leave out for the index.")], gated: false),
@@ -46,6 +46,14 @@ public enum ToolCatalog {
             "Send a reply to a review. Off by default; on live data it posts publicly on the store.",
             properties: ["reviewId": string("A review id from list_reviews."), "text": string("The reply text.")],
             required: ["reviewId", "text"],
+            writes: true,
+            defaultOn: false
+        ),
+        tool(
+            "request_analytics_reports",
+            "Turn on Apple's analytics reports for page views and traffic. Off by default; it creates a report "
+                + "request in the App Store Connect account.",
+            properties: [:],
             writes: true,
             defaultOn: false
         )

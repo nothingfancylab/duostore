@@ -51,6 +51,7 @@ public extension SourceSync {
         connections[kind]?.lastSync = old.lastSync
         connections[kind]?.apps = old.apps
         connections[kind]?.notes = old.notes
+        connections[kind]?.analytics = old.analytics
         await store.fence(kind, through: stale)
         emit()
         Task { _ = await self.sync() }

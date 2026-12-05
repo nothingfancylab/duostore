@@ -19,40 +19,10 @@ struct SourceRow: View {
     }
 
     var body: some View {
-        Group {
-            if isWide {
-                TableColumns(columns: [
-                    .flex(220, minimum: 160),
-                    .flex(180, minimum: 120),
-                    .flex(200, minimum: 150),
-                    .fixed(Self.statusWidth),
-                    .fixed(Self.actionWidth)
-                ], spacing: 16) {
-                    nameCell
-                    accountCell
-                    AppChips(chips: sources.chips(for: source), identifier: "sources.row.\(source.kind.rawValue).more")
-                    statusCell
-                    actionCell
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    TableColumns(columns: [
-                        .flex(1, minimum: 160),
-                        .fixed(Self.statusWidth),
-                        .fixed(Self.actionWidth)
-                    ], spacing: 16) {
-                        nameCell
-                        statusCell
-                        actionCell
-                    }
-                    TableColumns(columns: [.flex(180, minimum: 120), .flex(200, minimum: 150)], spacing: 16) {
-                        accountCell
-                        AppChips(
-                            chips: sources.chips(for: source),
-                            identifier: "sources.row.\(source.kind.rawValue).more"
-                        )
-                    }
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            columns
+            if let state = sources.analyticsNotice(source) {
+                AnalyticsNotice(app: app, state: state, identifier: "sources.row.\(source.kind.rawValue).analytics")
             }
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
@@ -73,6 +43,44 @@ struct SourceRow: View {
                 "The key is removed from this Mac's Keychain and its data is cleared from Duostore. "
                     + "Nothing changes in \(source.kind.displayName)."
             )
+        }
+    }
+
+    @ViewBuilder
+    private var columns: some View {
+        if isWide {
+            TableColumns(columns: [
+                .flex(220, minimum: 160),
+                .flex(180, minimum: 120),
+                .flex(200, minimum: 150),
+                .fixed(Self.statusWidth),
+                .fixed(Self.actionWidth)
+            ], spacing: 16) {
+                nameCell
+                accountCell
+                AppChips(chips: sources.chips(for: source), identifier: "sources.row.\(source.kind.rawValue).more")
+                statusCell
+                actionCell
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                TableColumns(columns: [
+                    .flex(1, minimum: 160),
+                    .fixed(Self.statusWidth),
+                    .fixed(Self.actionWidth)
+                ], spacing: 16) {
+                    nameCell
+                    statusCell
+                    actionCell
+                }
+                TableColumns(columns: [.flex(180, minimum: 120), .flex(200, minimum: 150)], spacing: 16) {
+                    accountCell
+                    AppChips(
+                        chips: sources.chips(for: source),
+                        identifier: "sources.row.\(source.kind.rawValue).more"
+                    )
+                }
+            }
         }
     }
 

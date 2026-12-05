@@ -35,7 +35,8 @@ extension LiveStore: MetricsRepository {
                            sub: "Not available from \(source.displayName)", spark: [],
                            provenance: Self.notAvailable(from: source))
             },
-            attention: Self.releaseItems(apps) + salesItems(query.store) + Self.replyItems(reviews, query.store),
+            attention: Self.releaseItems(apps) + salesItems(query.store) + analyticsItems(query.store)
+                + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
                 let revenue = pulseRevenue(of: app.id, query)
                 let own = sourceKind(of: app.id) ?? source
@@ -61,29 +62,39 @@ extension LiveStore: MetricsRepository {
         let appStore = MetricQuery(store: .only(.appStore), range: query.range, now: query.now)
         let appDownloads = kind == .appStoreConnect ? downloads(of: id, appStore) : nil
         let countryCard = kind == .appStoreConnect ? countries(of: id, query) : nil
+        let figures = kind == .appStoreConnect ? pageViewFigures(of: id, query) : nil
+        let analyticsState = kind == .appStoreConnect ? analytics(of: id)?.state : nil
         var provenance = Self.productProvenance(kind)
         if kind == .appStoreConnect {
-            provenance["funnel"] = Self.funnelProvenance(snapshot.salesState, query)
+            let funnel = Self.funnelProvenance(snapshot.salesState, query)
+            provenance["funnel"] = Provenance(rows: funnel.rows + Self.funnelAnalyticsRows(
+                figures,
+                state: analyticsState
+            ))
             provenance["health"] = ratingHealthProvenance()
+            provenance["traffic"] = Self.trafficProvenance(figures, state: analyticsState, query)
         }
         if let countryCard {
             provenance["countries"] = countryCard.provenance
         }
         return ProductSnapshot(
             app: app,
-            funnel: ["Store page views", "Downloads", "Trial starts", "Paid"].map { title in
-                let value = title == "Downloads" ? appDownloads.map { .value($0) } ?? absent : absent
-                return FunnelStep(title: title, value: value, ofPrevious: nil)
-            },
+            funnel: kind == .appStoreConnect
+                ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
+                : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
+                    FunnelStep(title: $0, value: absent, ofPrevious: nil)
+                },
             health: ReleaseHealth(
                 current: app.listings.first?.version,
                 previous: snapshot.previousVersions[id],
                 rows: healthRows(kind, id)
             ),
-            traffic: [],
+            traffic: Self.trafficRows(figures),
             countries: countryCard?.rows ?? [],
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
-            provenance: provenance
+            provenance: provenance,
+            analytics: analyticsState,
+            impressions: figures?.impressions
         )
     }
 

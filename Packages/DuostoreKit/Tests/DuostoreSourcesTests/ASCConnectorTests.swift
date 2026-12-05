@@ -133,6 +133,7 @@ struct ASCConnectorTests {
                           body: ASCFixtures.reviewsPage(0 ..< 3, responses: [1], pendingResponses: [2]))
         transport.enqueue(path: versions(second), body: ASCFixtures.versionsPage([]))
         transport.enqueue(path: reviews(second), body: ASCFixtures.reviewsPage(0 ..< 0))
+        AnalyticsFixtures.scriptNone(transport, [first.id, second.id])
         return transport
     }
 
@@ -158,7 +159,8 @@ struct ASCConnectorTests {
         #expect(log.values == [0.5, 1])
         #expect(transport.unscriptedRequests.isEmpty)
         #expect(transport.requests.compactMap(\.url?.path) == [
-            "/v1/apps", versions(first), reviews(first), versions(second), reviews(second)
+            "/v1/apps", versions(first), reviews(first), versions(second), reviews(second),
+            AnalyticsFixtures.requestsPath(first.id), AnalyticsFixtures.requestsPath(second.id)
         ])
     }
 
@@ -237,6 +239,7 @@ struct ASCConnectorTests {
             transport.enqueue(path: versions(app), body: ASCFixtures.versionsPage([]))
             transport.enqueue(path: reviews(app), body: ASCFixtures.reviewsPage(0 ..< 0))
         }
+        AnalyticsFixtures.scriptNone(transport, apps.map(\.id))
         let snapshot = try await connector(transport).fetch { _ in }
         #expect(snapshot.apps.map(\.isPinned) == [true, true, true, true, true, false, false, false])
         #expect(snapshot.apps[7].tint == snapshot.apps[0].tint)

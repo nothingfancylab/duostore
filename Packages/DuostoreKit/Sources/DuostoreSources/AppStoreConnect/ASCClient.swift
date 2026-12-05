@@ -1,14 +1,14 @@
 import Foundation
 
-/// Client for the App Store Connect API: reads, and one write (a reply to a review). It maps HTTP statuses and decoding
-/// failures to
-/// `SourceError`; transport failures are already mapped by the transport.
+/// Client for the App Store Connect API: reads, and two writes (a reply to a review, an analytics report request),
+/// each only on the person's action. It maps HTTP statuses and decoding failures to `SourceError`; transport
+/// failures are already mapped by the transport.
 public struct ASCClient: Sendable {
     /// Following `links.next` past this many pages is a failure, so a looping server cannot hold a sync forever.
     private static let maxPages = 100
 
     private let signer: ASCTokenSigner
-    private let transport: any HTTPTransport
+    let transport: any HTTPTransport
     let baseURL: URL
 
     public init(
@@ -74,8 +74,8 @@ public struct ASCClient: Sendable {
         return Array(result.prefix(max))
     }
 
-    /// Creates your response to a review; a response that is already there is replaced. The only
-    /// request that writes. It is sent once and never retried, so a reply cannot be posted twice.
+    /// Creates your response to a review; a response that is already there is replaced. It is sent once
+    /// and never retried, so a reply cannot be posted twice.
     public func respond(toReview reviewID: String, text: String) async throws {
         guard !reviewID.isEmpty, var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw SourceError.badResponse
@@ -94,13 +94,13 @@ public struct ASCClient: Sendable {
     // MARK: - Paging and requests
 
     /// App ids are numeric; anything else could change the request path.
-    private static func validate(appID: String) throws {
+    static func validate(appID: String) throws {
         guard !appID.isEmpty, appID.utf8.allSatisfy({ (0x30 ... 0x39).contains($0) }) else {
             throw SourceError.badResponse
         }
     }
 
-    private func listURL(_ path: String, extra: [URLQueryItem] = []) throws -> URL {
+    func listURL(_ path: String, extra: [URLQueryItem] = []) throws -> URL {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw SourceError.badResponse
         }
@@ -123,7 +123,7 @@ public struct ASCClient: Sendable {
 
     /// Calls `body` for each page; `body` returns whether to continue to `links.next`.
     /// A repeated URL, an off-origin `next`, or a `next` after the page cap all throw `.badResponse`.
-    private func forEachPage<Attributes: Decodable & Sendable>(
+    func forEachPage<Attributes: Decodable & Sendable>(
         _: Attributes.Type,
         from first: URL,
         _ body: (ASCPage<Attributes>) throws -> Bool
@@ -140,7 +140,7 @@ public struct ASCClient: Sendable {
         throw SourceError.badResponse
     }
 
-    private func get<T: Decodable>(_ url: URL) async throws -> T {
+    func get<T: Decodable>(_ url: URL) async throws -> T {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         let data = try await send(request)

@@ -84,6 +84,25 @@ enum Encode {
         ]
     }
 
+    /// `{"state": "waiting", "sentence": …, "requested": day or null, "through": day or null, "canRequest": …}`.
+    static func analytics(_ state: AnalyticsState) -> JSONValue {
+        var requested: JSONValue = .null
+        var through: JSONValue = .null
+        if case let .waiting(day?) = state {
+            requested = Encode.day(day)
+        }
+        if case let .loaded(day) = state {
+            through = Encode.day(day)
+        }
+        return [
+            "state": .string(state.argumentName),
+            "sentence": .string(state.sentence),
+            "requested": requested,
+            "through": through,
+            "canRequest": .bool(state.canRequest)
+        ]
+    }
+
     static func review(_ review: Review) -> JSONValue {
         var reply: JSONValue = .null
         if let sent = review.reply {

@@ -28,6 +28,11 @@ public protocol SourceConnector: Sendable {
     /// Posts the reply to one review of this source, replacing a reply that is there. One request,
     /// never retried. A source that cannot reply throws `ReplyError.readOnly`.
     func reply(_ text: String, toReview id: String) async throws
+    /// Creates an analytics report request for each of `apps` that has none; returns the apps it was created for.
+    /// Writes to the
+    /// account, so it runs only on the person's action, once, never retried. A source without analytics
+    /// reports throws `SourceFailure`.
+    func requestAnalytics(apps: [AppID]) async throws -> [AppID]
 }
 
 public extension SourceConnector {
@@ -51,6 +56,10 @@ public extension SourceConnector {
     func reply(_: String, toReview _: String) async throws {
         throw ReplyError.readOnly
     }
+
+    func requestAnalytics(apps _: [AppID]) async throws -> [AppID] {
+        throw SourceFailure("\(Self.descriptor.kind.displayName) has no analytics reports to turn on.")
+    }
 }
 
 /// What one sync of one source brought. It replaces the previous snapshot as a whole.
@@ -62,15 +71,18 @@ public struct SourceSnapshot: Equatable, Sendable {
     /// Units and proceeds from the store's sales reports, when `salesState` is `.loaded`.
     public var sales: [SalesEntry]
     public var salesState: SalesState
+    /// Apple's analytics reports per app; empty for a source without them.
+    public var analytics: [AppID: AppAnalytics]
 
     public init(
         apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
-        sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber
+        sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:]
     ) {
         self.apps = apps
         self.previousVersions = previousVersions
         self.reviews = reviews
         self.sales = sales
         self.salesState = salesState
+        self.analytics = analytics
     }
 }

@@ -1,0 +1,133 @@
+import DuostoreCore
+@testable import DuostoreSources
+import Foundation
+import Testing
+
+/// Page views, impressions and traffic sources from analytics on the product and the overview.
+struct LiveStoreAnalyticsTests {
+    private static let now = Date(timeIntervalSince1970: 1_796_205_600) // 2026-12-02T10:00:00Z
+    private static let first = AppID(rawValue: "6400000001")
+    private static let second = AppID(rawValue: "6400000002")
+
+    private static func day(_ month: Int, _ day: Int) -> Date {
+        UTCDays.calendar.date(from: DateComponents(year: 2026, month: month, day: day)) ?? .distantPast
+    }
+
+    private static func views(_ dayOfMonth: Int, _ source: String, _ counts: Double) -> AnalyticsEntry {
+        AnalyticsEntry(day: day(11, dayOfMonth), event: .pageView, sourceType: source, counts: counts)
+    }
+
+    private static func download(_ dayOfMonth: Int, _ units: Decimal) -> SalesEntry {
+        SalesEntry(day: day(11, dayOfMonth), app: first, country: "US", kind: .download, units: units, proceeds: 0,
+                   currency: "USD")
+    }
+
+    /// Analytics from Nov 25 to Dec 1; sales on Nov 20 (not covered) and Nov 30.
+    private func store(second state: AnalyticsState = .waiting(requested: nil)) async -> LiveStore {
+        let store = LiveStore()
+        let analytics = AppAnalytics(
+            state: .loaded(through: Self.day(12, 1)),
+            entries: [
+                Self.views(30, "App Store search", 60), Self.views(29, "Web referrer", 30),
+                Self.views(26, "app store search", 10),
+                AnalyticsEntry(day: Self.day(11, 30), event: .impression, sourceType: "App Store browse", counts: 900)
+            ],
+            firstDay: Self.day(11, 25), lastDay: Self.day(12, 1)
+        )
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [
+                AppSummary(id: Self.first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true),
+                AppSummary(id: Self.second, name: "Nimblefig", tint: .cyan, listings: [], isPinned: true)
+            ],
+            sales: [Self.download(20, 50), Self.download(30, 20)], salesState: .loaded,
+            analytics: [Self.first: analytics, Self.second: AppAnalytics(state: state)]
+        ))
+        return store
+    }
+
+    private func query(_ range: DateRangePreset) -> MetricQuery {
+        MetricQuery(store: .all, range: range, now: Self.now)
+    }
+
+    @Test func funnelHasPageViewsAndDownloadsOfThemOverTheCoveredDaysOnly() async throws {
+        let product = try await store().product(Self.first, query(.last30Days))
+        #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
+        #expect(product.funnel[0].value == .value(100))
+        #expect(product.funnel[1].value == .value(70))
+        // 20 downloads on covered days (Nov 20 is before the first file) over 100 page views.
+        #expect(product.funnel[1].ofPrevious == 0.2)
+        #expect(product.impressions == 900)
+        #expect(product.analytics == .loaded(through: Self.day(12, 1)))
+        let coverage = product.provenance["traffic"]?.rows.first { $0.label == "Coverage" }
+        #expect(coverage?.text == "From Nov 25 on only: Apple keeps report files 35 days and has data only "
+            + "from the request on")
+    }
+
+    @Test func aRangePastTheNewestFileSaysTheLaterDaysAreNotDeliveredYet() async throws {
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [AppSummary(id: Self.first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true)],
+            analytics: [Self.first: AppAnalytics(state: .loaded(through: Self.day(11, 29)),
+                                                 entries: [Self.views(28, "App Store search", 5)],
+                                                 firstDay: Self.day(11, 1), lastDay: Self.day(11, 29))]
+        ))
+        let product = try await store.product(Self.first, query(.last7Days))
+        let coverage = product.provenance["traffic"]?.rows.first { $0.label == "Coverage" }
+        #expect(coverage?.text == "Through Nov 29 only: Apple has not delivered a report for the later days yet")
+    }
+
+    @Test func moreDownloadsThanPageViewsNeverGoAboveOne() async throws {
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [AppSummary(id: Self.first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true)],
+            sales: [Self.download(30, 20)], salesState: .loaded,
+            analytics: [Self.first: AppAnalytics(state: .loaded(through: Self.day(12, 1)),
+                                                 entries: [Self.views(30, "App Store search", 5)],
+                                                 firstDay: Self.day(11, 1), lastDay: Self.day(12, 1))]
+        ))
+        let product = try await store.product(Self.first, query(.last7Days))
+        #expect(product.funnel[1].ofPrevious == 1)
+        #expect(product.provenance["traffic"]?.rows.contains { $0.label == "Coverage" } == false)
+    }
+
+    @Test func trafficRowsArePageViewsBySourceMostFirst() async throws {
+        let product = try await store().product(Self.first, query(.last30Days))
+        #expect(product.traffic.map(\.source) == ["App Store search", "Web referrer"])
+        #expect(product.traffic.map(\.pageViews) == [70, 30])
+        #expect(product.traffic.map(\.share) == [0.7, 0.3])
+        #expect(product.traffic.allSatisfy { $0.roas == .notAvailable(from: .appStoreConnect) })
+    }
+
+    @Test func withoutAnalyticsTheCardsExplainTheState() async throws {
+        let product = try await store().product(Self.second, query(.last30Days))
+        #expect(product.traffic.isEmpty)
+        #expect(product.funnel[0].value == .notAvailable(from: .appStoreConnect))
+        #expect(product.funnel[1].ofPrevious == nil)
+        #expect(product.analytics == .waiting(requested: nil))
+        #expect(product.provenance["traffic"]?.rows.first?.text == AnalyticsState.waiting(requested: nil).sentence)
+    }
+
+    @Test func oneAttentionRowWhenAnyAppIsNotRequested() async throws {
+        let off = try await store(second: .notRequested).overview(query(.last30Days))
+        #expect(off.attention.filter { $0.id == "analytics-off" }.count == 1)
+        #expect(off.attention.first { $0.id == "analytics-off" }?.target == .sources)
+        let waiting = try await store().overview(query(.last30Days))
+        #expect(!waiting.attention.contains { $0.id == "analytics-off" })
+        let playOnly = try await store(second: .notRequested).overview(
+            MetricQuery(store: .only(.googlePlay), range: .last30Days, now: Self.now)
+        )
+        #expect(!playOnly.attention.contains { $0.id == "analytics-off" })
+    }
+
+    @Test func combinedStateShowsWhatNeedsThePersonFirst() {
+        let loaded = AnalyticsState.loaded(through: Self.day(11, 30))
+        #expect(AnalyticsState.combined([]) == nil)
+        #expect(AnalyticsState.combined([loaded, .notRequested, .stopped]) == .notRequested)
+        #expect(AnalyticsState.combined([loaded, .waiting(requested: nil)]) == .waiting(requested: nil))
+        #expect(AnalyticsState.combined([loaded, .loaded(through: Self.day(11, 20))]) == .loaded(through: Self.day(
+            11,
+            20
+        )))
+        #expect(AnalyticsState.combined([.notRequested, .notAllowed]) == .notAllowed)
+    }
+}

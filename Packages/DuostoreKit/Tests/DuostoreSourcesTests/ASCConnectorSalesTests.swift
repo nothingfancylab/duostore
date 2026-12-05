@@ -57,6 +57,7 @@ struct ASCConnectorSalesTests {
                               body: ASCFixtures.reviewsPage(app.id == Self.first.id ? 0 ..< 1 : 0 ..< 0))
         }
         scriptSales(transport, reports: reports, status: status, days: days)
+        AnalyticsFixtures.scriptNone(transport, [Self.first.id, Self.second.id])
         return transport
     }
 
@@ -170,7 +171,7 @@ struct ASCConnectorSalesTests {
         scriptSales(transport, reports: [Self.yesterday: [Self.line(Self.first, "1F", "3")]], days: missing)
         let second = try await connector.fetch { _ in }
         #expect(salesRequests(transport) == 64)
-        let asked = transport.requests.suffix(2).compactMap { request in
+        let asked = transport.requests.filter { $0.url?.path == SalesFixtures.path }.suffix(2).compactMap { request in
             request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
                 .queryItems?.first { $0.name == "filter[reportDate]" }?.value
         }

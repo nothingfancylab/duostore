@@ -23,6 +23,7 @@ struct SourceSyncReplyTests {
             .init(id: "v1", versionString: "1.0", state: "READY_FOR_DISTRIBUTION", createdDate: "2026-10-01T10:00:00Z")
         ]))
         transport.enqueue(path: Support.reviews(app[0]), body: ASCFixtures.reviewsPage(0 ..< 2, responses: replied))
+        AnalyticsFixtures.scriptNone(transport, app.map(\.id))
     }
 
     private func synced(_ transport: any HTTPTransport, script: ScriptedTransport) async throws -> SourceSync {

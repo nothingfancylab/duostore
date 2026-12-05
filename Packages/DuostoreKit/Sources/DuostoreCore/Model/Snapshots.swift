@@ -152,8 +152,11 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
     public let adSpend: Availability<Money>
     /// nil means organic.
     public let roas: Availability<Double>?
-    /// Share of the shown rows' downloads, 0...1.
+    /// Share of the shown rows' downloads, 0...1; of their page views when `pageViews` is set.
     public let share: Double
+    /// Store page views from this source. When set, the row counts page views instead of downloads
+    /// (Apple's analytics reports give no downloads by source here) and `downloads` is not a value.
+    public let pageViews: Double?
 
     public init(
         id: String,
@@ -162,7 +165,8 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
         netRevenue: Availability<Money>,
         adSpend: Availability<Money>,
         roas: Availability<Double>?,
-        share: Double
+        share: Double,
+        pageViews: Double? = nil
     ) {
         self.id = id
         self.source = source
@@ -171,6 +175,12 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
         self.adSpend = adSpend
         self.roas = roas
         self.share = share
+        self.pageViews = pageViews
+    }
+
+    /// The number the row is sorted and shared by: page views when it has them, else downloads.
+    public var measure: Double {
+        pageViews ?? downloads
     }
 }
 
@@ -201,6 +211,11 @@ public struct ProductSnapshot: Equatable, Sendable {
     public let reviewsWaiting: Int
     /// Keyed by card: "funnel", "health", "traffic", "countries", "productReviews".
     public let provenance: [String: Provenance]
+    /// Apple's analytics reports for an App Store Connect app; nil for any other app and for sample data.
+    public let analytics: AnalyticsState?
+    /// Times the app was shown on the App Store in the days of the range the analytics reports cover;
+    /// nil when none were read.
+    public let impressions: Double?
 
     public init(
         app: AppSummary,
@@ -209,8 +224,11 @@ public struct ProductSnapshot: Equatable, Sendable {
         traffic: [TrafficRow],
         countries: [CountryRow],
         reviewsWaiting: Int,
-        provenance: [String: Provenance]
+        provenance: [String: Provenance],
+        analytics: AnalyticsState? = nil,
+        impressions: Double? = nil
     ) {
+        self.impressions = impressions
         self.app = app
         self.funnel = funnel
         self.health = health
@@ -218,6 +236,7 @@ public struct ProductSnapshot: Equatable, Sendable {
         self.countries = countries
         self.reviewsWaiting = reviewsWaiting
         self.provenance = provenance
+        self.analytics = analytics
     }
 }
 

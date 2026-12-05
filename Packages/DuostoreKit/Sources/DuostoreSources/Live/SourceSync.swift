@@ -28,6 +28,8 @@ public actor SourceSync {
         var apps: [AppID] = []
         /// From the connector after a good sync: what it could not bring and how to fix it.
         var notes: [String] = []
+        /// Apple's analytics reports over the apps, after a good sync; nil for a source without them.
+        var analytics: AnalyticsState?
     }
 
     let secrets: any SecretStore
@@ -267,6 +269,7 @@ public actor SourceSync {
             connections[kind]?.retryNotBefore = nil
             connections[kind]?.apps = snapshot.apps.map(\.id)
             connections[kind]?.notes = connectorTypes[kind]?.notes(for: snapshot) ?? []
+            connections[kind]?.analytics = AnalyticsState.combined(snapshot.analytics.values.map(\.state))
             log.info("\(kind.rawValue, privacy: .public): synced")
             return nil
         case let .failure(error):

@@ -43,6 +43,16 @@ public protocol ConnectionsRepository: Sendable {
     /// Changes the editable fields of a connected source, keeping its key: checks the values, makes one
     /// read, then replaces the Keychain item and syncs. Throws `SourceFailure`; nothing changes on failure.
     func update(_ kind: SourceKind, fields: [String: String]) async throws
+    /// Creates one ongoing analytics report request in App Store Connect for each app that has none (or
+    /// only a stopped one), then syncs. Only ever called on the person's own action. Returns how many
+    /// requests were created. Throws `SourceFailure`.
+    func requestAnalytics() async throws -> Int
+}
+
+public extension ConnectionsRepository {
+    func requestAnalytics() async throws -> Int {
+        throw SourceFailure("Analytics reports cannot be turned on here.")
+    }
 }
 
 /// A source could not be reached, connected or disconnected. `message` is the sentence shown as is.

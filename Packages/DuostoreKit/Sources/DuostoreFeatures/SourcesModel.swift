@@ -231,6 +231,16 @@ public final class SourcesModel {
         }
     }
 
+    /// The analytics state the row explains under it, with "Turn On Analytics Reports…" when it applies; nil
+    /// when the source has no analytics or its data is in hand.
+    public func analyticsNotice(_ source: SourceStatus) -> AnalyticsState? {
+        guard let state = source.analytics, source.state != .notConnected else { return nil }
+        if case .loaded = state {
+            return nil
+        }
+        return state
+    }
+
     /// The names of the apps that use this source, in its order; unknown ids are skipped.
     public func appNames(_ source: SourceStatus) -> [String] {
         guard case let .loaded(apps) = app.apps else { return [] }

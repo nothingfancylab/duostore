@@ -76,18 +76,25 @@ public struct SourceStatus: Identifiable, Hashable, Sendable {
     public let lastSync: Date?
     public let detail: String?
     public let apps: [AppID]
+    /// Apple's analytics reports over the source's apps (`AnalyticsState.combined`); nil for a source
+    /// without them or before its first good sync.
+    public let analytics: AnalyticsState?
 
     public var id: SourceKind {
         kind
     }
 
-    public init(kind: SourceKind, state: SyncState, account: String?, lastSync: Date?, detail: String?, apps: [AppID]) {
+    public init(
+        kind: SourceKind, state: SyncState, account: String?, lastSync: Date?, detail: String?, apps: [AppID],
+        analytics: AnalyticsState? = nil
+    ) {
         self.kind = kind
         self.state = state
         self.account = account
         self.lastSync = lastSync
         self.detail = detail
         self.apps = apps
+        self.analytics = analytics
     }
 }
 

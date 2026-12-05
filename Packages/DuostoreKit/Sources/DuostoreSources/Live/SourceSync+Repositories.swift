@@ -45,7 +45,8 @@ extension SourceSync: SourcesRepository {
                 + connection.notes).joined(separator: " ")
         }
         return SourceStatus(kind: kind, state: state, account: connection.connector.account,
-                            lastSync: connection.lastSync, detail: detail, apps: connection.apps)
+                            lastSync: connection.lastSync, detail: detail, apps: connection.apps,
+                            analytics: connection.analytics)
     }
 }
 

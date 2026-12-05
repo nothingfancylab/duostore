@@ -1,8 +1,8 @@
 import DuostoreCore
 import Foundation
 
-/// App Store Connect: apps, their version status per platform, customer reviews with replies to them, and,
-/// with a vendor number, units from the daily sales reports.
+/// App Store Connect: apps, their version status per platform, customer reviews with replies to them, with a
+/// vendor number units from the daily sales reports, and, where a report request exists, Apple's analytics reports.
 public struct ASCConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -42,8 +42,8 @@ public struct ASCConnector: SourceConnector {
         invalidKeyMessage: SourceError.invalidKey.sentence,
         steps: [
             "Open \(keyPlace).",
-            "Create a team key. The Admin role covers everything Duostore reads; "
-                + "Finance or Sales is enough for sales reports.",
+            "Create a team key. The Admin role covers everything Duostore reads and is needed to turn on "
+                + "analytics reports; Finance or Sales is enough for sales reports.",
             "Copy the Issuer ID and the Key ID, and download the key file. Apple lets you download it once.",
             "Open Payments and Financial Reports and copy the vendor number at the top left."
         ],
@@ -86,6 +86,8 @@ public struct ASCConnector: SourceConnector {
     let now: @Sendable () -> Date
     /// Report days already read, kept for the life of this connection.
     let salesDays = SalesDayCache()
+    /// Analytics files already read and requests made, kept for the life of this connection.
+    let analyticsCache = AnalyticsCache()
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
         guard let credentials = try? JSONDecoder().decode(ASCCredentials.self, from: secret) else {
@@ -102,7 +104,8 @@ public struct ASCConnector: SourceConnector {
     }
 
     /// Apps one at a time (no parallel requests), each with its versions and newest reviews; then, with a
-    /// vendor number, the sales report days not read yet. Apps take the first half of the progress then.
+    /// vendor number, the sales report days not read yet; then the analytics files not read yet. Apps take
+    /// the first half of the progress when there are sales.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         let apps = try await client.apps()
         let share = vendorNumber == nil ? 1.0 : 0.5
@@ -128,6 +131,7 @@ public struct ASCConnector: SourceConnector {
             snapshot.sales = sales.entries
             snapshot.salesState = sales.state
         }
+        snapshot.analytics = try await analytics(apps: apps)
         return snapshot
     }
 

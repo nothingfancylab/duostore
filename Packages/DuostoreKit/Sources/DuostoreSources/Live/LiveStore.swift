@@ -39,7 +39,7 @@ public actor LiveStore {
         self.ratings = ratings
     }
 
-    private func accepts(_ kind: SourceKind, _ generation: Int) -> Bool {
+    func accepts(_ kind: SourceKind, _ generation: Int) -> Bool {
         generation > floors[kind, default: -1]
     }
 

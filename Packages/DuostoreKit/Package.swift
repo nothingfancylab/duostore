@@ -7,12 +7,15 @@ let package = Package(
     products: [
         .library(name: "DuostoreCore", targets: ["DuostoreCore"]),
         .library(name: "DuostoreDemo", targets: ["DuostoreDemo"]),
-        .library(name: "DuostoreFeatures", targets: ["DuostoreFeatures"])
+        .library(name: "DuostoreFeatures", targets: ["DuostoreFeatures"]),
+        .library(name: "DuostoreSources", targets: ["DuostoreSources"])
     ],
     targets: [
         .target(name: "DuostoreCore"),
         .target(name: "DuostoreDemo", dependencies: ["DuostoreCore"]),
         .target(name: "DuostoreFeatures", dependencies: ["DuostoreCore", "DuostoreDemo"]),
+        .target(name: "DuostoreSources", dependencies: ["DuostoreCore"]),
+        .testTarget(name: "DuostoreSourcesTests", dependencies: ["DuostoreSources", "DuostoreCore"]),
         .testTarget(name: "DuostoreCoreTests", dependencies: ["DuostoreCore"]),
         .testTarget(name: "DuostoreDemoTests", dependencies: ["DuostoreDemo"]),
         .testTarget(name: "DuostoreFeaturesTests", dependencies: ["DuostoreFeatures", "DuostoreDemo"])

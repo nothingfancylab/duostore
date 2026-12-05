@@ -75,24 +75,7 @@ extension InMemoryWorld: SourcesRepository {
     }
 
     public func summary(now: Date) async throws -> SyncSummary {
-        let connected = world.sources.filter { $0.state != .notConnected }
-        guard !connected.isEmpty else {
-            return SyncSummary(oldestSync: nil, anyCached: false, anyConnected: false,
-                               tooltip: "No sources connected")
-        }
-        let tooltip = connected.map { source in
-            guard let lastSync = source.lastSync else {
-                return "\(source.kind.displayName): \(source.detail ?? "not synced yet")"
-            }
-            let state = source.state == .synced ? "synced" : source.state.label.lowercased()
-            return "\(source.kind.displayName): \(state) · \(Format.age(of: lastSync, now: now))"
-        }.joined(separator: "\n")
-        return SyncSummary(
-            oldestSync: connected.compactMap(\.lastSync).min(),
-            anyCached: connected.contains { $0.state == .cached },
-            anyConnected: true,
-            tooltip: tooltip
-        )
+        world.sources.summary(now: now)
     }
 
     public func refresh() async throws {

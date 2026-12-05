@@ -1,0 +1,289 @@
+import DuostoreCore
+import Foundation
+import os
+
+/// Owns the connections: the Keychain items, the connectors built from them and the sync that fills
+/// `store`. One sync runs at a time; a failed one keeps the last good data and shows its sentence.
+public actor SourceSync {
+    public static let interval: Duration = .seconds(15 * 60)
+    static let keychainDelete = "Duostore could not remove the key from the Keychain."
+
+    public nonisolated let store = LiveStore()
+
+    struct Failure {
+        let sentence: String
+        let needsAction: Bool
+    }
+
+    /// One connected source. `generation` tells its results from those of an earlier connection.
+    struct Connection {
+        let connector: any SourceConnector
+        let generation: Int
+        var lastSync: Date?
+        var failure: Failure?
+        /// After a rate limit with a retry time: no request before this moment.
+        var retryNotBefore: Date?
+        /// 0...1 while the first sync runs.
+        var progress: Double?
+        var apps: [AppID] = []
+    }
+
+    private let secrets: any SecretStore
+    private let transport: any HTTPTransport
+    private let now: @Sendable () -> Date
+    private let sleep: @Sendable (Duration) async throws -> Void
+    nonisolated let connectorTypes: [SourceKind: any SourceConnector.Type]
+    private let log = Logger(subsystem: "com.nothingfancylab.duostore", category: "sync")
+
+    var connections: [SourceKind: Connection] = [:]
+    /// Sources whose Keychain item exists but could not be used, with the sentence to show.
+    var broken: [SourceKind: String] = [:]
+    private var generation = 0
+    private var running: (id: Int, task: Task<String?, Never>)?
+    private var syncCounter = 0
+    private var timer: Task<Void, Never>?
+    private var listeners: [Int: AsyncStream<Void>.Continuation] = [:]
+    private var listenerCounter = 0
+
+    public init(
+        secrets: any SecretStore,
+        transport: any HTTPTransport,
+        now: @escaping @Sendable () -> Date,
+        connectors: [any SourceConnector.Type] = [ASCConnector.self],
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.secrets = secrets
+        self.transport = transport
+        self.now = now
+        self.sleep = sleep
+        connectorTypes = Dictionary(
+            connectors.map { ($0.descriptor.kind, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    public nonisolated func repositories(mcp: any MCPRepository) -> Repositories {
+        Repositories(apps: store, metrics: store, reviews: store, sources: self, mcp: mcp)
+    }
+
+    // MARK: - Lifecycle
+
+    /// Reads each Keychain item, syncs the connected sources once, then syncs every `interval`.
+    public func start() async {
+        guard timer == nil else { return }
+        for kind in SourceKind.allCases {
+            guard let type = connectorTypes[kind] else { continue }
+            do {
+                guard let secret = try secrets.read(account: kind.rawValue) else { continue }
+                try install(kind, type.init(secret: secret, transport: transport, now: now))
+            } catch {
+                broken[kind] = SourceSentence.keychainRead
+                log.error("\(kind.rawValue, privacy: .public): stored key could not be used")
+            }
+        }
+        emit()
+        timer = Task { [weak self, sleep] in
+            while !Task.isCancelled {
+                do {
+                    try await sleep(Self.interval)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                _ = await self?.sync()
+            }
+        }
+        _ = await sync()
+    }
+
+    /// Cancels the timer and any sync. Data and connections stay as they are.
+    public func stop() {
+        timer?.cancel()
+        timer = nil
+        running?.task.cancel()
+        running = nil
+    }
+
+    /// One element after every change of state or data.
+    public func updates() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        listenerCounter += 1
+        let id = listenerCounter
+        listeners[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeListener(id) }
+        }
+        return stream
+    }
+
+    private func removeListener(_ id: Int) {
+        listeners[id] = nil
+    }
+
+    func emit() {
+        for listener in listeners.values {
+            listener.yield()
+        }
+    }
+
+    // MARK: - Connections
+
+    func connectorType(_ kind: SourceKind) -> (any SourceConnector.Type)? {
+        connectorTypes[kind]
+    }
+
+    func makeConnector(_ type: any SourceConnector.Type, secret: Data) throws -> any SourceConnector {
+        try type.init(secret: secret, transport: transport, now: now)
+    }
+
+    func saveSecret(_ secret: Data, _ kind: SourceKind) throws {
+        try secrets.save(secret, account: kind.rawValue)
+    }
+
+    func deleteSecret(_ kind: SourceKind) throws {
+        try secrets.delete(account: kind.rawValue)
+    }
+
+    func install(_ kind: SourceKind, _ connector: any SourceConnector) {
+        generation += 1
+        broken[kind] = nil
+        connections[kind] = Connection(connector: connector, generation: generation)
+    }
+
+    /// Forgets the connection and any running sync in one step, and returns the generation that
+    /// the store must refuse from now on.
+    func drop(_ kind: SourceKind) -> Int {
+        connections[kind] = nil
+        broken[kind] = nil
+        running?.task.cancel()
+        running = nil
+        generation += 1
+        return generation
+    }
+
+    private func isCurrent(_ kind: SourceKind, _ generation: Int) -> Bool {
+        connections[kind]?.generation == generation
+    }
+
+    // MARK: - Sync
+
+    /// Joins the running sync or starts one. Returns the first failure's sentence, nil when all went well
+    /// (or the sync was cancelled).
+    func sync() async -> String? {
+        if let running {
+            return await running.task.value
+        }
+        syncCounter += 1
+        let id = syncCounter
+        let task = Task { await self.syncAll() }
+        running = (id, task)
+        let result = await task.value
+        // A disconnect may have dropped this sync and a newer one may own the handle.
+        if running?.id == id {
+            running = nil
+        }
+        return result
+    }
+
+    private func syncAll() async -> String? {
+        var first: String?
+        for kind in SourceKind.allCases {
+            if let sentence = broken[kind] {
+                first = first ?? sentence
+            } else if let connection = connections[kind] {
+                let failure = await syncOne(kind, connection)
+                first = first ?? failure
+            }
+        }
+        return first
+    }
+
+    private func syncOne(_ kind: SourceKind, _ connection: Connection) async -> String? {
+        let generation = connection.generation
+        if let until = connection.retryNotBefore, now() < until {
+            return connection.failure?.sentence
+        }
+        let isFirst = connection.lastSync == nil
+        let (progress, input) = AsyncStream<Double>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        // One reader, so progress lands in order; it ends when the fetch does.
+        let reader = Task {
+            guard isFirst else { return }
+            await self.setProgress(kind, generation, 0)
+            for await value in progress {
+                await self.setProgress(kind, generation, value)
+            }
+        }
+        let result: Result<SourceSnapshot, any Error>
+        do {
+            result = try await .success(connection.connector.fetch { input.yield($0) })
+        } catch {
+            result = .failure(error)
+        }
+        input.finish()
+        await reader.value
+        return await finish(kind, generation, result)
+    }
+
+    private func setProgress(_ kind: SourceKind, _ generation: Int, _ value: Double) async {
+        guard isCurrent(kind, generation) else { return }
+        connections[kind]?.progress = value
+        await store.setFirstSync(kind, fraction: value, generation: generation)
+        emit()
+    }
+
+    /// Applies one fetch result. A cancelled sync, or one whose connection is gone, changes nothing.
+    private func finish(
+        _ kind: SourceKind, _ generation: Int, _ result: Result<SourceSnapshot, any Error>
+    ) async -> String? {
+        guard isCurrent(kind, generation) else { return nil }
+        connections[kind]?.progress = nil
+        await store.setFirstSync(kind, fraction: nil, generation: generation)
+        defer { emit() }
+        switch result {
+        case let .success(snapshot):
+            guard !Task.isCancelled else { return nil }
+            await store.replace(kind, with: snapshot, generation: generation)
+            guard isCurrent(kind, generation) else { return nil }
+            connections[kind]?.lastSync = now()
+            connections[kind]?.failure = nil
+            connections[kind]?.retryNotBefore = nil
+            connections[kind]?.apps = snapshot.apps.map(\.id)
+            log.info("\(kind.rawValue, privacy: .public): synced")
+            return nil
+        case let .failure(error):
+            guard !Task.isCancelled, !(error is CancellationError) else { return nil }
+            let failure = Self.failure(for: error)
+            connections[kind]?.failure = failure
+            connections[kind]?.retryNotBefore = Self.retryAfter(error).map { now().addingTimeInterval($0) }
+            log.error("\(kind.rawValue, privacy: .public): \(Self.caseName(error), privacy: .public)")
+            return failure.sentence
+        }
+    }
+
+    private static func failure(for error: any Error) -> Failure {
+        let needsAction = switch error as? SourceError {
+        case .unauthorized, .forbidden, .invalidKey: true
+        default: false
+        }
+        return Failure(sentence: SourceSentence.sentence(for: error), needsAction: needsAction)
+    }
+
+    private static func retryAfter(_ error: any Error) -> TimeInterval? {
+        guard case let .rateLimited(retryAfter)? = error as? SourceError else { return nil }
+        return retryAfter
+    }
+
+    /// The error's case name only: no status, code or associated text reaches the log.
+    private static func caseName(_ error: any Error) -> String {
+        switch error as? SourceError {
+        case .invalidKey: "invalidKey"
+        case .unauthorized: "unauthorized"
+        case .forbidden: "forbidden"
+        case .rateLimited: "rateLimited"
+        case .http: "http"
+        case .offline: "offline"
+        case .badResponse: "badResponse"
+        case .transport: "transport"
+        case nil: "other"
+        }
+    }
+}

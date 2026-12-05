@@ -1,0 +1,95 @@
+import DuostoreCore
+import Foundation
+
+extension SourceSync: SourcesRepository {
+    public func sources() async throws -> [SourceStatus] {
+        SourceKind.allCases.map(status)
+    }
+
+    public func summary(now: Date) async throws -> SyncSummary {
+        SourceKind.allCases.map(status).summary(now: now)
+    }
+
+    /// Syncs every connected source, joining a sync that is already running. Throws `SourceFailure`
+    /// with the first failure's sentence; the last good data stays.
+    public func refresh() async throws {
+        guard !connections.isEmpty || !broken.isEmpty else { return }
+        if let sentence = await sync() {
+            throw SourceFailure(sentence)
+        }
+    }
+
+    private func status(_ kind: SourceKind) -> SourceStatus {
+        if let sentence = broken[kind] {
+            return SourceStatus(kind: kind, state: .needsAction, account: nil, lastSync: nil, detail: sentence,
+                                apps: [])
+        }
+        guard let connection = connections[kind] else {
+            return SourceStatus(kind: kind, state: .notConnected, account: nil, lastSync: nil,
+                                detail: "Not connected.", apps: [])
+        }
+        let state: SyncState
+        let detail: String
+        if let progress = connection.progress {
+            state = .synced
+            detail = "First sync in progress · \(Int((progress * 100).rounded()))%"
+        } else if let failure = connection.failure {
+            state = failure.needsAction ? .needsAction : .cached
+            detail = failure.sentence
+        } else if connection.lastSync == nil {
+            state = .synced
+            detail = "First sync queued."
+        } else {
+            state = .synced
+            detail = "Last pull finished without errors."
+        }
+        return SourceStatus(kind: kind, state: state, account: connection.connector.account,
+                            lastSync: connection.lastSync, detail: detail, apps: connection.apps)
+    }
+}
+
+extension SourceSync: ConnectionsRepository {
+    public nonisolated func descriptor(for kind: SourceKind) -> SourceDescriptor? {
+        connectorTypes[kind]?.descriptor
+    }
+
+    /// Checks the values, makes one read, saves the Keychain item, then syncs in the background.
+    public func connect(_ kind: SourceKind, fields: [String: String]) async throws {
+        guard let type = connectorType(kind) else {
+            throw SourceFailure("\(kind.displayName) cannot be connected in this version.")
+        }
+        let secret: Data
+        let connector: any SourceConnector
+        do {
+            secret = try type.secret(from: fields)
+            connector = try makeConnector(type, secret: secret)
+            try await connector.test()
+        } catch {
+            throw SourceFailure(SourceSentence.sentence(for: error))
+        }
+        do {
+            try saveSecret(secret, kind)
+        } catch {
+            throw SourceFailure(SourceSentence.keychainSave)
+        }
+        // A connection that was there before is replaced as a whole, with its data.
+        let stale = drop(kind)
+        install(kind, connector)
+        await store.clear(kind, through: stale)
+        emit()
+        Task { _ = await self.sync() }
+    }
+
+    /// Deletes the Keychain item first: if that fails nothing else changes. Then the connection and
+    /// any running sync are dropped in one step, so a result that still arrives is ignored.
+    public func disconnect(_ kind: SourceKind) async throws {
+        do {
+            try deleteSecret(kind)
+        } catch {
+            throw SourceFailure(Self.keychainDelete)
+        }
+        let stale = drop(kind)
+        await store.clear(kind, through: stale)
+        emit()
+    }
+}

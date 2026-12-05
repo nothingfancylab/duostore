@@ -1,0 +1,165 @@
+import DuostoreCore
+import Foundation
+
+private extension SourceKind {
+    /// The store a store source's apps are on.
+    var store: Store? {
+        switch self {
+        case .appStoreConnect: .appStore
+        case .googlePlay: .googlePlay
+        default: nil
+        }
+    }
+}
+
+extension LiveStore: MetricsRepository {
+    public func overview(_ query: MetricQuery) async throws -> OverviewSnapshot {
+        guard let source = syncedKinds.first else {
+            return OverviewSnapshot(kpis: Self.notConnectedKPIs, attention: [], pulse: [], waitingReviews: [],
+                                    firstSync: firstSync)
+        }
+        let apps = shownApps(query.store)
+        let reviews = allReviews
+        return OverviewSnapshot(
+            kpis: Self.kpiTitles.map { title in
+                KPI(title: title, value: .notAvailable(from: source), delta: nil,
+                    sub: "Not available from \(source.displayName)", spark: [],
+                    provenance: Self.notAvailable(from: source))
+            },
+            attention: Self.releaseItems(apps) + Self.replyItems(reviews, query.store),
+            pulse: apps.map { app in
+                PulseRow(app: app, netRevenue: .notAvailable(from: source), downloads: .notAvailable(from: source),
+                         rating: nil, toReply: reviews.needsReplyCount(query.store, app: app.id), trend: [])
+            },
+            waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
+            firstSync: firstSync
+        )
+    }
+
+    public func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
+        guard let kind = syncedKinds.first(where: { snapshots[$0]?.apps.contains { $0.id == id } == true }),
+              let snapshot = snapshots[kind],
+              let app = snapshot.apps.first(where: { $0.id == id })
+        else { throw RepositoryError.unknownApp(id) }
+        let absent = Availability<Double>.notAvailable(from: kind)
+        let text = Availability<String>.notAvailable(from: kind)
+        return ProductSnapshot(
+            app: app,
+            funnel: ["Store page views", "Downloads", "Trial starts", "Paid"].map {
+                FunnelStep(title: $0, value: absent, ofPrevious: nil)
+            },
+            health: ReleaseHealth(
+                current: app.listings.first?.version,
+                previous: snapshot.previousVersions[id],
+                rows: ["Average rating", "Adoption", "Crash-free users", "Crash reports"].map {
+                    HealthRow(title: $0, current: text, previous: text)
+                }
+            ),
+            traffic: [],
+            countries: [],
+            reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
+            provenance: Self.productProvenance(kind)
+        )
+    }
+
+    // MARK: - Overview parts
+
+    private static let kpiTitles = ["Net revenue", "Active subscribers", "Downloads", "Average rating"]
+
+    /// The overview before any source has synced: the same four tiles the empty sample shows.
+    private static var notConnectedKPIs: [KPI] {
+        func tile(_ title: String, _ kind: SourceKind) -> KPI {
+            let sub = kind == .revenueCat ? "Needs RevenueCat" : "Needs App Store Connect or Google Play"
+            return KPI(title: title, value: .notConnected(kind), delta: nil, sub: sub, spark: [],
+                       provenance: Provenance(rows: [ProvenanceRow(label: "Source", text: "Not connected")]))
+        }
+        return [
+            tile("Net revenue", .appStoreConnect), tile("Active subscribers", .revenueCat),
+            tile("Downloads", .appStoreConnect), tile("Average rating", .appStoreConnect)
+        ]
+    }
+
+    private static func notAvailable(from kind: SourceKind) -> Provenance {
+        Provenance(rows: [ProvenanceRow(label: "Source", text: "Not available from \(kind.displayName)")])
+    }
+
+    /// Apps of the sources whose store is in the filter. An app without a version is still shown.
+    private func shownApps(_ filter: StoreFilter) -> [AppSummary] {
+        syncedKinds.filter { kind in kind.store.map(filter.includes) ?? true }
+            .flatMap { snapshots[$0]?.apps ?? [] }
+    }
+
+    private var firstSync: FirstSyncProgress? {
+        let rows = SourceKind.allCases.compactMap { kind -> FirstSyncRow? in
+            guard let fraction = firstSyncFractions[kind] else { return nil }
+            let percent = Int((fraction * 100).rounded())
+            return FirstSyncRow(source: kind, fraction: fraction, note: "Apps and reviews · \(percent)%")
+        }
+        guard !rows.isEmpty else { return nil }
+        let hundredths = rows.map { Int(($0.fraction * 100).rounded()) }.reduce(0, +)
+        return FirstSyncProgress(percent: hundredths / rows.count, rows: rows)
+    }
+
+    /// Rejected first, then waiting, then in review; worded as the sample words the same kinds.
+    /// The listing's position is in the id: two platforms can hold the same version and status.
+    private static func releaseItems(_ apps: [AppSummary]) -> [AttentionItem] {
+        let ordered: [ReleaseStatus] = [.rejected, .waitingForReview, .inReview]
+        return ordered.flatMap { status in
+            apps.flatMap { app in
+                app.listings.enumerated().filter { $0.element.status == status }.map { index, listing in
+                    let store = listing.store.displayName
+                    let (title, detail, action) = switch status {
+                    case .rejected:
+                        ("\(app.name) \(listing.version) was rejected",
+                         "\(store) · read the message from App Review", "Read")
+                    case .inReview:
+                        ("\(app.name) \(listing.version) is in review", store, "Open")
+                    default:
+                        ("\(app.name) \(listing.version) is waiting for review", store, "Open")
+                    }
+                    return AttentionItem(
+                        id: "release-\(app.id.rawValue)-\(listing.store.rawValue)-\(index)-\(listing.version)",
+                        level: status.level, title: title, detail: detail, action: action, target: .product(app.id)
+                    )
+                }
+            }
+        }
+    }
+
+    private static func replyItems(_ reviews: [Review], _ filter: StoreFilter) -> [AttentionItem] {
+        let waiting = reviews.filter { $0.state == .needsReply && filter.includes($0.store) }
+        guard !waiting.isEmpty else { return [] }
+        let low = waiting.count { $0.stars <= 2 }
+        let title = waiting.count == 1
+            ? "1 review needs a reply"
+            : "\(Format.count(Double(waiting.count))) reviews need a reply"
+        let detail = switch low {
+        case 0: "None of them are 1 or 2 stars"
+        case 1: "1 of them is 1 or 2 stars"
+        default: "\(Format.count(Double(low))) of them are 1 or 2 stars"
+        }
+        return [AttentionItem(id: "reviews-reply", level: .warning, title: title, detail: detail,
+                              action: "Reply", target: .reviews)]
+    }
+
+    // MARK: - Product parts
+
+    private static func productProvenance(_ kind: SourceKind) -> [String: Provenance] {
+        let name = kind.displayName
+        let row = ProvenanceRow.init(label:text:)
+        let absent = notAvailable(from: kind)
+        return [
+            "funnel": absent,
+            "health": Provenance(rows: [
+                row("Versions", "\(name) version and release status"),
+                row("Rating, adoption, crashes", "Not available from \(name)")
+            ]),
+            "traffic": absent,
+            "countries": absent,
+            "productReviews": Provenance(rows: [
+                row("Source", "\(name) customer reviews"),
+                row("Note", "The newest \(ASCConnector.reviewsPerApp) reviews of each app.")
+            ])
+        ]
+    }
+}

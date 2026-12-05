@@ -39,6 +39,9 @@ public final class AppModel {
     /// The palette reads and clears it when it appears.
     public var paletteListsAllApps = false
     public var isConnectSheetPresented = false
+    /// The source whose connect form the sheet opens on ("Connect" or "Fix" on a Sources row); nil
+    /// opens the list of sources.
+    public var connectSheetSource: SourceKind?
     /// One-shot hand-off: the filters the next All reviews screen starts with; it clears it.
     /// Not observed: no view shows it, and the Reviews screen reads it while its parent's body runs.
     @ObservationIgnored public var pendingReviews: ReviewsHandOff?
@@ -57,10 +60,16 @@ public final class AppModel {
     /// Increments on every reload; screen models reload when it changes.
     public private(set) var dataRevision = 0
     public private(set) var isSampleData = false
+    /// True while the person's own data (from connected sources) is showing, false on demo data.
+    public private(set) var isShowingOwnData = false
+    /// Connects and disconnects sources. The app sets it once at launch; nil in tests and previews.
+    @ObservationIgnored public var connections: (any ConnectionsRepository)?
     /// The failure from the last `refresh()`, or nil when it succeeded.
     public private(set) var lastRefreshError: String?
 
     @ObservationIgnored private let clock: @Sendable () -> Date
+    /// The repositories over the person's own data, kept while a demo scenario shows.
+    @ObservationIgnored private var ownRepositories: Repositories?
     /// The app's own MCP repository, kept when the scenario changes.
     @ObservationIgnored private var serverRepository: (any MCPRepository)?
     /// Identifies the newest reload; internal so tests can check that `use` supersedes in-flight reloads.
@@ -77,6 +86,23 @@ public final class AppModel {
     public convenience init(scenario: DemoScenario, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.init(repositories: Demo.repositories(scenario, now: clock(), clock: clock), clock: clock)
         isSampleData = Self.isSample(scenario)
+    }
+
+    /// Shows the person's own data, from repositories over the connected sources.
+    public convenience init(ownData: Repositories, clock: @escaping @Sendable () -> Date = { Date() }) {
+        self.init(repositories: ownData, clock: clock)
+        ownRepositories = ownData
+        isShowingOwnData = true
+    }
+
+    /// True when the app has own data and a demo scenario is showing instead.
+    public var canShowOwnData: Bool {
+        ownRepositories != nil && !isShowingOwnData
+    }
+
+    /// Replies are sent on demo data only: nothing is written to a store in this version.
+    public var canReply: Bool {
+        !isShowingOwnData
     }
 
     /// Makes `mcp` the MCP repository, now and after every scenario change, and the MCP server available.
@@ -213,9 +239,21 @@ public final class AppModel {
     /// The returned task finishes when the reload does; callers may ignore it.
     @discardableResult
     public func use(_ scenario: DemoScenario) -> Task<Void, Never> {
-        let demo = Demo.repositories(scenario, now: clock(), clock: clock)
-        repositories = serverRepository.map { Self.replacingMCP(in: demo, with: $0) } ?? demo
-        isSampleData = Self.isSample(scenario)
+        show(Demo.repositories(scenario, now: clock(), clock: clock), isSample: Self.isSample(scenario), isOwn: false)
+    }
+
+    /// Goes back to the person's own data, resets route and filters, and reloads. Does nothing
+    /// without own data.
+    @discardableResult
+    public func useOwnData() -> Task<Void, Never> {
+        guard let ownRepositories else { return Task {} }
+        return show(ownRepositories, isSample: false, isOwn: true)
+    }
+
+    private func show(_ next: Repositories, isSample: Bool, isOwn: Bool) -> Task<Void, Never> {
+        repositories = serverRepository.map { Self.replacingMCP(in: next, with: $0) } ?? next
+        isSampleData = isSample
+        isShowingOwnData = isOwn
         route = .overview
         pendingReviews = nil
         range = .last30Days

@@ -124,6 +124,12 @@ struct FailureTextTests {
         #expect(app.pinnedApps.isEmpty)
     }
 
+    @Test func aSourceFailureIsShownAsItsOwnSentenceOnlyForARefresh() {
+        let failure = SourceFailure("Can't reach App Store Connect. Check this Mac's internet connection.")
+        #expect(FailureText.sentence(for: failure, while: .refresh) == failure.message)
+        #expect(FailureText.sentence(for: failure, while: .apps) == FailureText.sentence(for: .apps))
+    }
+
     @Test func failedRefreshShowsTheFixedSentence() async {
         let app = await sampleApp()
         replacing(app, sources: LeakyRefreshSources(inner: app.repositories.sources))

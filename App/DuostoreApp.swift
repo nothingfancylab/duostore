@@ -1,4 +1,6 @@
+import DuostoreDemo
 import DuostoreFeatures
+import DuostoreSources
 import SwiftUI
 
 @main
@@ -17,7 +19,7 @@ struct DuostoreApp: App {
             arguments["ApplePersistenceIgnoreState"] = true
             defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
         }
-        let model = AppModel(scenario: options.scenario, clock: options.clock)
+        let (model, sync) = Self.makeModel(options)
         var host: MCPHost?
         if options.runsMCPServer {
             let owner = MCPHost(
@@ -33,18 +35,51 @@ struct DuostoreApp: App {
                 await model.reload()
             }
         }
-        _scenarios = State(initialValue: ScenarioController(scenario: options.scenario, model: model, host: host))
+        if let sync {
+            Task {
+                // Subscribed before the first sync starts, so its progress and its end both reload.
+                let updates = await sync.updates()
+                Task { await sync.start() }
+                for await _ in updates where model.isShowingOwnData {
+                    await model.reload()
+                }
+            }
+        }
+        _scenarios = State(initialValue: ScenarioController(
+            scenario: sync == nil ? options.scenario : nil, model: model, host: host
+        ))
+    }
+
+    /// A normal run shows the person's own data and syncs it. A scripted run (tests, screenshots)
+    /// shows the demo scenario and touches neither the Keychain nor the network: its connect form is
+    /// backed by a store in memory and a transport that refuses every request, and nothing syncs.
+    private static func makeModel(_ options: LaunchOptions) -> (AppModel, SourceSync?) {
+        guard !options.isScripted else {
+            let model = AppModel(scenario: options.scenario, clock: options.clock)
+            model.connections = SourceSync(
+                secrets: InMemorySecretStore(), transport: RefusingTransport(), now: options.clock
+            )
+            return (model, nil)
+        }
+        let sync = SourceSync(
+            secrets: KeychainSecretStore(service: "com.nothingfancylab.duostore.sources"),
+            transport: URLSessionTransport(), now: options.clock
+        )
+        let preview = Demo.repositories(.empty, now: options.clock()).mcp
+        let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)
+        model.connections = sync
+        return (model, sync)
     }
 
     var body: some Scene {
         #if DEBUG
             mainWindow.commands {
-                AppCommands(model: scenarios.model)
+                AppCommands(scenarios: scenarios)
                 DebugCommands(scenarios: scenarios)
             }
         #else
             mainWindow.commands {
-                AppCommands(model: scenarios.model)
+                AppCommands(scenarios: scenarios)
             }
         #endif
         aboutWindow

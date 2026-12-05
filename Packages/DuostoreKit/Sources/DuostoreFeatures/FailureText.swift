@@ -18,6 +18,10 @@ public enum FailedWork: String, Sendable {
 public enum FailureText {
     public static func sentence(for error: any Error, while work: FailedWork) -> String {
         log.error("\(work.rawValue, privacy: .public) failed: \(String(describing: error), privacy: .private)")
+        // A source's failure is already the sentence to show; it carries nothing else.
+        if let failure = error as? SourceFailure, work == .refresh {
+            return failure.message
+        }
         if case RepositoryError.unknownApp = error, work == .pins {
             return "An app in this list is no longer available. Try again."
         }

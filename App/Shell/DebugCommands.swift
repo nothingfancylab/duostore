@@ -9,6 +9,12 @@
         var body: some Commands {
             CommandMenu("Debug") {
                 Menu("Scenario") {
+                    Toggle("My Data", isOn: Binding(
+                        get: { scenarios.current == nil },
+                        set: { _ in scenarios.useOwnData() }
+                    ))
+                    .disabled(scenarios.current != nil && !scenarios.model.canShowOwnData)
+                    Divider()
                     ForEach(DemoScenario.allCases, id: \.self) { scenario in
                         Toggle(scenario.menuTitle, isOn: Binding(
                             get: { scenarios.current == scenario },

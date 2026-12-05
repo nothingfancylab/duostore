@@ -9,8 +9,12 @@ import SwiftUI
 /// The single-key shortcuts (`1`, `2`, `D`, `⇧A`, `⇧G`, `R`) are menu key equivalents too, so the menu
 /// shows them; `SingleKeyGuard` hands those keys to an editable text field before the menu sees them.
 struct AppCommands: Commands {
-    let model: AppModel
+    let scenarios: ScenarioController
     @Environment(\.openWindow) private var openWindow
+
+    private var model: AppModel {
+        scenarios.model
+    }
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -32,6 +36,12 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("r", modifiers: .command)
             .disabled(isBlocked || !model.filtersEnabled || model.isRefreshing)
+
+            Button("Show My Data") {
+                model.isPalettePresented = false
+                scenarios.useOwnData()
+            }
+            .disabled(isBlocked || !model.canShowOwnData)
 
             Divider()
             item(.replyToFirstReview, "Reply to first review")

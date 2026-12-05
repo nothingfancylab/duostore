@@ -294,4 +294,48 @@ extension AppModelTests {
         await model.refresh()
         #expect(model.lastRefreshError == nil)
     }
+
+    @Test func ownDataIsKeptWhileSampleDataShows() async {
+        let own = Demo.repositories(.empty, now: fixedNow)
+        let model = AppModel(ownData: own, clock: { fixedNow })
+        #expect(!model.isSampleData)
+        #expect(model.isShowingOwnData)
+        #expect(!model.canReply)
+        #expect(!model.canShowOwnData)
+        let server = Demo.repositories(.empty, now: fixedNow).mcp
+        model.useServerRepository(server)
+
+        model.route = .sources
+        await model.use(.sample).value
+        #expect(model.isSampleData)
+        #expect(!model.isShowingOwnData)
+        #expect(model.canShowOwnData)
+        #expect(model.canReply)
+        #expect((model.repositories.mcp as AnyObject) === (server as AnyObject))
+        #expect((model.repositories.apps as AnyObject) !== (own.apps as AnyObject))
+        #expect(model.pinnedApps.count == 5)
+
+        model.route = .reviews
+        model.storeFilter = .only(.appStore)
+        await model.useOwnData().value
+        #expect(!model.isSampleData)
+        #expect(model.isShowingOwnData)
+        #expect(!model.canShowOwnData)
+        #expect(!model.canReply)
+        #expect((model.repositories.apps as AnyObject) === (own.apps as AnyObject))
+        #expect((model.repositories.mcp as AnyObject) === (server as AnyObject))
+        #expect(model.route == .overview)
+        #expect(model.storeFilter == .all)
+        #expect(model.pinnedApps.isEmpty)
+    }
+
+    @Test func withoutOwnDataThereIsNothingToGoBackTo() async {
+        let model = makeModel(.sample)
+        #expect(!model.canShowOwnData)
+        #expect(model.canReply)
+        model.route = .sources
+        await model.useOwnData().value
+        #expect(model.isSampleData)
+        #expect(model.route == .sources)
+    }
 }

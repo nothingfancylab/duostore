@@ -1,0 +1,138 @@
+import DuostoreCore
+@testable import DuostoreMCP
+@testable import DuostoreSources
+import Foundation
+import Testing
+
+/// The MCP screen's repository is not read by the data tools.
+private struct NoMCP: MCPRepository {
+    func isServerOn() async throws -> Bool {
+        false
+    }
+
+    func setServerOn(_: Bool) async throws {}
+    func tools() async throws -> [MCPTool] {
+        []
+    }
+
+    func setTool(_: String, on _: Bool) async throws {}
+    func clients() async throws -> [MCPClient] {
+        []
+    }
+
+    func activity() async throws -> [MCPActivity] {
+        []
+    }
+
+    func address() async throws -> String {
+        ""
+    }
+
+    func createClient(named _: String) async throws -> String {
+        ""
+    }
+
+    func revokeClient(_: String) async throws {}
+}
+
+/// The MCP tools over a synced App Store Connect account: live freshness, real values, and
+/// "not available" for everything the source does not give.
+struct LiveDataToolTests {
+    private let clock = TestClock()
+    private let docs = DocRegistry()
+
+    private func synced() async throws -> (ToolRouter, InMemoryToolSettings) {
+        let secrets = InMemorySecretStore()
+        try secrets.save(SyncTestSupport.secret(), account: SyncTestSupport.account)
+        let transport = ScriptedTransport()
+        SyncTestSupport.scriptSync(transport, SyncTestSupport.apps(2))
+        let sync = SourceSync(secrets: secrets, transport: transport, now: { [clock] in clock.now })
+        await sync.start()
+        await sync.stop()
+        let settings = InMemoryToolSettings()
+        let router = ToolRouter(
+            repositories: sync.repositories(mcp: NoMCP()), docs: docs, settings: settings,
+            activity: ActivityLog(now: { [clock] in clock.now }), isSampleData: false, now: { [clock] in clock.now }
+        )
+        return (router, settings)
+    }
+
+    private func call(
+        _ router: ToolRouter, _ tool: String, _ arguments: [String: JSONValue] = [:]
+    ) async -> ToolOutcome {
+        var all = arguments
+        all["docHash"] = .string(docs.document(for: tool)?.hash ?? "")
+        return await router.call(tool, arguments: .object(all), client: "Test")
+    }
+
+    private func body(_ outcome: ToolOutcome) throws -> JSONValue {
+        #expect(!outcome.isError, "\(outcome.text)")
+        return try JSONDecoder().decode(JSONValue.self, from: Data(outcome.text.utf8))
+    }
+
+    @Test func sourcesAndFreshnessAreLive() async throws {
+        let (router, _) = try await synced()
+        let result = try await body(call(router, "list_sources"))
+        let syncTime = Encode.date(clock.now)
+        #expect(result["freshness"] == ["mode": "live", "lastSync": syncTime])
+        let sources = try #require(result["data"]?["sources"]?.arrayValue)
+        #expect(sources.count == SourceKind.allCases.count)
+        let connected = try #require(sources.first { $0["kind"]?.stringValue == "appStoreConnect" })
+        #expect(connected["state"]?.stringValue == "synced")
+        #expect(connected["lastSync"] == syncTime)
+        for other in sources where other["kind"]?.stringValue != "appStoreConnect" {
+            #expect(other["state"]?.stringValue == "notConnected")
+        }
+    }
+
+    @Test func appsAndReviewsComeFromTheAccount() async throws {
+        let (router, _) = try await synced()
+        let apps = try await body(call(router, "list_apps"))
+        #expect(apps["data"]?["apps"]?.arrayValue?.compactMap { $0["name"]?.stringValue } == ["App 1", "App 2"])
+        let reviews = try await body(call(router, "list_reviews"))
+        #expect(reviews["freshness"]?["mode"]?.stringValue == "live")
+        let list = try #require(reviews["data"]?["reviews"]?.arrayValue)
+        #expect(list.count == 4)
+        for review in list {
+            #expect(review["version"] == .null)
+            #expect(review["language"] == .null)
+            #expect(review["store"]?.stringValue == "appStore")
+        }
+        #expect(try await body(call(router, "list_saved_replies"))["data"]?["savedReplies"]?.arrayValue?
+            .isEmpty == true)
+    }
+
+    @Test func metricsTheSourceDoesNotGiveSaySo() async throws {
+        let (router, _) = try await synced()
+        let absent: JSONValue = ["value": .null, "reason": "not_available_from_source", "source": "appStoreConnect"]
+        let overview = try await body(call(router, "get_overview"))
+        let kpis = try #require(overview["data"]?["kpis"]?.arrayValue)
+        #expect(kpis.count == 4)
+        #expect(kpis.allSatisfy { $0["value"] == absent })
+        let pulse = try #require(overview["data"]?["pulse"]?.arrayValue)
+        #expect(pulse.count == 2)
+        for row in pulse {
+            #expect(row["netRevenue"] == absent)
+            #expect(row["downloads"] == absent)
+            #expect(row["rating"] == .null)
+            #expect(row["reviewsToReply"]?.intValue == 2)
+        }
+        let appID = SyncTestSupport.apps(1)[0].id
+        let metrics = try await body(call(router, "get_app_metrics", ["appId": .string(appID)]))
+        let data = try #require(metrics["data"])
+        #expect(data["health"]?["current"]?.stringValue == "1.0")
+        #expect(data["health"]?["previous"] == .null)
+        #expect(data["funnel"]?.arrayValue?.allSatisfy { $0["value"] == absent } == true)
+        #expect(data["traffic"]?.arrayValue?.isEmpty == true)
+        #expect(data["countries"]?.arrayValue?.isEmpty == true)
+        #expect(data["reviewsWaiting"]?.intValue == 2)
+    }
+
+    @Test func repliesAreRefusedOnLiveData() async throws {
+        let (router, settings) = try await synced()
+        try await settings.setOn("reply_to_review", true)
+        let outcome = await call(router, "reply_to_review", ["reviewId": "review-0", "text": "Thank you"])
+        #expect(outcome.isError)
+        #expect(outcome.text == "Replies are read-only in this version.")
+    }
+}

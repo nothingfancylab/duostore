@@ -78,7 +78,7 @@ struct WaitingReviewsCard: View {
                     self.draft = nil
                     Task { await overview.didSend(sent) }
                 })
-            } else {
+            } else if app.canReply {
                 Button("Reply") {
                     draft = ReplyDraft(
                         review: review,

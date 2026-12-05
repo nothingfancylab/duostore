@@ -33,7 +33,7 @@ let package = Package(
             ],
             resources: [.copy("Docs")]
         ),
-        .testTarget(name: "DuostoreSourcesTests", dependencies: ["DuostoreSources", "DuostoreCore"]),
+        .testTarget(name: "DuostoreSourcesTests", dependencies: ["DuostoreSources", "DuostoreCore", "DuostoreMCP"]),
         .testTarget(name: "DuostoreCoreTests", dependencies: ["DuostoreCore"]),
         .testTarget(name: "DuostoreDemoTests", dependencies: ["DuostoreDemo"]),
         .testTarget(name: "DuostoreMCPTests", dependencies: ["DuostoreMCP", "DuostoreDemo"]),

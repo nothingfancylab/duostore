@@ -147,7 +147,8 @@ struct ReplyDraftTests {
         let cases: [(ReplyError, String)] = [
             (.empty, "Write a reply first."),
             (.tooLong(limit: 350), "This reply is longer than Google Play allows."),
-            (.unknownReview, "This review is no longer available.")
+            (.unknownReview, "This review is no longer available."),
+            (.readOnly, "Replies are read-only in this version. Reply in App Store Connect.")
         ]
         for (failure, message) in cases {
             let draft = ReplyDraft(review: review, reviews: FailingReviews(inner: reviews, failure: failure))

@@ -1,4 +1,5 @@
 import DuostoreCore
+import DuostoreDemo
 @testable import DuostoreFeatures
 import Foundation
 import Testing
@@ -125,5 +126,17 @@ struct SingleKeyShortcutTests {
         app.route = .reviews
         #expect(Shortcut.replyToFirstReview.perform(on: app))
         #expect(app.replyRequests == 1)
+    }
+
+    @MainActor
+    @Test func replyIsOffOnOwnData() async {
+        let own = Demo.repositories(.sample, now: reviewsFixedNow)
+        let app = AppModel(ownData: own, clock: { reviewsFixedNow })
+        await app.reload()
+        app.route = .reviews
+        #expect(app.filtersEnabled)
+        #expect(!Shortcut.replyToFirstReview.perform(on: app))
+        #expect(app.replyRequests == 0)
+        #expect(Shortcut.cycleRange.perform(on: app))
     }
 }

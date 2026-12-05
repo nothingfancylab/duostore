@@ -4,7 +4,8 @@ import SwiftUI
 
 /// One review on the All reviews screen: app, store · version · country, stars, state and date;
 /// the title and text (selectable, in the string's own writing direction); the translation toggle;
-/// the current reply; and "Reply" / "Edit reply", which opens the inline composer.
+/// the current reply; and "Reply" / "Edit reply", which opens the inline composer (not on the
+/// person's own data: nothing is written to a store in this version).
 struct ReviewCard: View {
     let model: ReviewsModel
     let review: Review
@@ -81,7 +82,7 @@ struct ReviewCard: View {
                     onCancel: { model.composing = nil },
                     onSent: { sent in Task { await model.didSend(sent) } }
                 )
-            } else {
+            } else if app.canReply {
                 Button(review.reply == nil ? "Reply" : "Edit reply") {
                     _ = model.draft(for: review)
                     model.composing = review.id

@@ -37,6 +37,11 @@ extension InMemoryWorld: MetricsRepository {
     public func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
         try world.product(id, query)
     }
+
+    /// The sample's amounts are made up in US dollars; nothing is converted.
+    public func currency() async throws -> CurrencyInfo {
+        CurrencyInfo(display: "USD", ratesDate: nil)
+    }
 }
 
 extension InMemoryWorld: ReviewsRepository {

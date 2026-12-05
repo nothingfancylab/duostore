@@ -8,6 +8,11 @@ enum Encode {
         .string(date.formatted(.iso8601))
     }
 
+    /// The UTC calendar day only, as "2026-12-01".
+    static func day(_ date: Date) -> JSONValue {
+        .string(date.formatted(.iso8601.year().month().day()))
+    }
+
     static func money(_ money: Money) -> JSONValue {
         [
             // Through the decimal's text, so 608.84 stays 608.84 instead of 608.8399999999999.

@@ -20,7 +20,10 @@ extension LiveStore: MetricsRepository {
         }
         let apps = shownApps(query.store)
         let reviews = allReviews
-        let tiles = ["Downloads": downloadsKPI(query, apps: apps), "Net revenue": revenueKPI(query, apps: apps)]
+        let tiles = [
+            "Downloads": downloadsKPI(query, apps: apps), "Net revenue": revenueKPI(query, apps: apps),
+            "Average rating": ratingKPI(query, apps: apps)
+        ]
         return OverviewSnapshot(
             kpis: Self.kpiTitles.map { title in
                 if let tile = tiles[title] ?? nil {
@@ -36,7 +39,8 @@ extension LiveStore: MetricsRepository {
                 return PulseRow(
                     app: app, netRevenue: revenue?.value ?? .notAvailable(from: source),
                     downloads: downloads(of: app.id, query).map { .value($0) } ?? .notAvailable(from: source),
-                    rating: nil, toReply: reviews.needsReplyCount(query.store, app: app.id), trend: revenue?.trend ?? []
+                    rating: rating(of: app.id), toReply: reviews.needsReplyCount(query.store, app: app.id),
+                    trend: revenue?.trend ?? []
                 )
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
@@ -50,7 +54,6 @@ extension LiveStore: MetricsRepository {
               let app = snapshot.apps.first(where: { $0.id == id })
         else { throw RepositoryError.unknownApp(id) }
         let absent = Availability<Double>.notAvailable(from: kind)
-        let text = Availability<String>.notAvailable(from: kind)
         // The App Store has the app's sales whatever the store filter says.
         let appStore = MetricQuery(store: .only(.appStore), range: query.range, now: query.now)
         let appDownloads = kind == .appStoreConnect ? downloads(of: id, appStore) : nil
@@ -58,6 +61,7 @@ extension LiveStore: MetricsRepository {
         var provenance = Self.productProvenance(kind)
         if kind == .appStoreConnect {
             provenance["funnel"] = Self.funnelProvenance(snapshot.salesState, query)
+            provenance["health"] = ratingHealthProvenance()
         }
         if let countryCard {
             provenance["countries"] = countryCard.provenance
@@ -71,15 +75,18 @@ extension LiveStore: MetricsRepository {
             health: ReleaseHealth(
                 current: app.listings.first?.version,
                 previous: snapshot.previousVersions[id],
-                rows: ["Average rating", "Adoption", "Crash-free users", "Crash reports"].map {
-                    HealthRow(title: $0, current: text, previous: text)
-                }
+                rows: healthRows(kind, id)
             ),
             traffic: [],
             countries: countryCard?.rows ?? [],
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
             provenance: provenance
         )
+    }
+
+    /// The display currency, and the day of the rates in use (nil until a fetch succeeded).
+    public func currency() async throws -> CurrencyInfo {
+        CurrencyInfo(display: displayCurrency, ratesDate: rates?.date)
     }
 
     // MARK: - Overview parts
@@ -163,6 +170,17 @@ extension LiveStore: MetricsRepository {
     }
 
     // MARK: - Product parts
+
+    /// The average rating comes from the App Store's public lookup; the rest no store source gives.
+    private func healthRows(_ kind: SourceKind, _ id: AppID) -> [HealthRow] {
+        let text = Availability<String>.notAvailable(from: kind)
+        let rating = kind == .appStoreConnect
+            ? ratingHealthRow(id)
+            : HealthRow(title: "Average rating", current: text, previous: text)
+        return [rating] + ["Adoption", "Crash-free users", "Crash reports"].map {
+            HealthRow(title: $0, current: text, previous: text)
+        }
+    }
 
     private static func productProvenance(_ kind: SourceKind) -> [String: Provenance] {
         let name = kind.displayName

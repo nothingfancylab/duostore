@@ -18,6 +18,8 @@ public actor LiveStore {
     var rates: CurrencyRates?
     /// The code every amount is shown in.
     var displayCurrency: String
+    /// The App Store ratings of the connected apps; nil until a fetch succeeded.
+    var ratings: StoreRatings?
 
     public init(displayCurrency: String = "USD") {
         self.displayCurrency = displayCurrency
@@ -29,6 +31,12 @@ public actor LiveStore {
 
     func setDisplayCurrency(_ code: String) {
         displayCurrency = code
+    }
+
+    /// Ignored from a connection that was dropped meanwhile.
+    func setRatings(_ ratings: StoreRatings, generation: Int = 0) {
+        guard accepts(.appStoreConnect, generation) else { return }
+        self.ratings = ratings
     }
 
     private func accepts(_ kind: SourceKind, _ generation: Int) -> Bool {
@@ -87,6 +95,9 @@ public actor LiveStore {
         snapshots[kind] = nil
         firstSyncFractions[kind] = nil
         sentReplies[kind] = nil
+        if kind == .appStoreConnect {
+            ratings = nil
+        }
         if let generation {
             floors[kind] = max(generation, floors[kind, default: -1])
         }
@@ -100,6 +111,10 @@ public actor LiveStore {
 
     func appIDs(for kind: SourceKind) -> [AppID] {
         snapshots[kind]?.apps.map(\.id) ?? []
+    }
+
+    func sales(for kind: SourceKind) -> [SalesEntry] {
+        snapshots[kind]?.sales ?? []
     }
 
     /// Sources that have synced at least once, in the fixed source order.

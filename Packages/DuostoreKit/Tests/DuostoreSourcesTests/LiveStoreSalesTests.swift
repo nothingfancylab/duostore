@@ -63,9 +63,10 @@ struct LiveStoreSalesTests {
             text: "App Store Connect daily sales reports"
         ))
         #expect(kpi.provenance.rows.contains(ProvenanceRow(label: "Range", text: "Last 7 days")))
-        // Revenue waits for exchange rates; the other tiles are not available.
+        // Revenue waits for exchange rates and the rating for ratings; subscribers are not available.
         #expect(overview.kpis.first?.value == .waiting("Waiting for exchange rates"))
-        for other in overview.kpis where !["Downloads", "Net revenue"].contains(other.title) {
+        #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
+        for other in overview.kpis where !["Downloads", "Net revenue", "Average rating"].contains(other.title) {
             #expect(other.value == .notAvailable(from: .appStoreConnect))
         }
     }

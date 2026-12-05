@@ -66,6 +66,7 @@ struct ToolResultsTests {
         ])
         #expect(data["pulse"]?.arrayValue?.count == 7)
         #expect(data["attention"]?.arrayValue != nil)
+        #expect(data["currency"] == ["display": "USD", "ratesDate": .null])
     }
 
     @Test func overviewAcceptsRangeAndStore() async throws {

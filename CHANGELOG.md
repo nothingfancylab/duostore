@@ -18,5 +18,6 @@ All notable changes to this project are documented here. The format is based on 
 - Reply to App Store reviews that wait for one, from the app and, once you turn the tool on, from an assistant over MCP.
 - App Store downloads from the daily sales reports: enter the optional vendor number when you connect App Store Connect to see first-time downloads on the overview, per app and in each app's funnel, also over MCP.
 - App Store net revenue from the same sales reports, on the overview, per app and per country, also over MCP. Amounts are shown in one currency you choose in Settings (`⌘,`), converted with the European Central Bank's latest public reference rates.
+- App Store average rating from Apple's public lookup, weighted by rating count over the storefronts where your apps sell most and your Mac's region: on the overview, per app and in each app's release health, also over MCP. `get_overview` also returns the display currency and the day of the exchange rates in use.
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.

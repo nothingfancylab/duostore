@@ -70,7 +70,8 @@ struct DuostoreApp: App {
             secrets: KeychainSecretStore(service: "com.nothingfancylab.duostore.sources"),
             transport: transport, now: options.clock,
             exchangeRates: ExchangeRates(transport: transport, now: options.clock),
-            displayCurrencies: UserDefaultsDisplayCurrencyStore()
+            displayCurrencies: UserDefaultsDisplayCurrencyStore(),
+            appRatings: AppRatings(transport: transport, now: options.clock, region: Locale.current.region?.identifier)
         )
         let preview = Demo.repositories(.empty, now: options.clock()).mcp
         let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)

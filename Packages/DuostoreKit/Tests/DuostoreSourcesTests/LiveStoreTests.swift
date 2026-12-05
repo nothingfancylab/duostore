@@ -61,7 +61,8 @@ struct LiveStoreTests {
         #expect(try await store.apps().map(\.name) == ["Plumeroot", "Nimblefig"])
         let overview = try await store.overview(Self.query)
         #expect(overview.kpis.count == 4)
-        #expect(overview.kpis.allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.prefix(3).allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
         #expect(overview.pulse.map(\.toReply) == [2, 0])
         for row in overview.pulse {
             #expect(row.rating == nil)
@@ -95,7 +96,8 @@ struct LiveStoreTests {
         #expect(product.health.current == "2.1")
         #expect(product.health.previous == "2.0")
         #expect(product.health.rows.count == 4)
-        #expect(product.health.rows.allSatisfy {
+        #expect(product.health.rows.first?.current == .waiting("Waiting for ratings"))
+        #expect(product.health.rows.dropFirst().allSatisfy {
             $0.current == .notAvailable(from: .appStoreConnect) && $0.previous == .notAvailable(from: .appStoreConnect)
         })
         #expect(product.traffic.isEmpty)
@@ -145,7 +147,8 @@ struct LiveStoreTests {
         await store.replace(Self.asc, with: SourceSnapshot())
         #expect(try await store.apps().isEmpty)
         let overview = try await store.overview(Self.query)
-        #expect(overview.kpis.allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.prefix(3).allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) })
+        #expect(overview.kpis.last?.value == .waiting("Waiting for ratings"))
         #expect(overview.attention.isEmpty)
         #expect(try await store.reviews(ReviewQuery(store: .all, view: .all)).isEmpty)
         #expect(try await store.reviewFacets(ReviewQuery(store: .all, view: .all)).total == 0)

@@ -9,6 +9,8 @@ public protocol MetricsRepository: Sendable {
     func overview(_ query: MetricQuery) async throws -> OverviewSnapshot
     /// Throws `RepositoryError.unknownApp` for an id that is not in the account.
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot
+    /// The currency money is shown in and the day of the rates used.
+    func currency() async throws -> CurrencyInfo
 }
 
 public protocol ReviewsRepository: Sendable {

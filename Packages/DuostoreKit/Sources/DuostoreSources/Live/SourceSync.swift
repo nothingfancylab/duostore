@@ -49,6 +49,8 @@ public actor SourceSync {
     /// Nil in tests that do not convert money: no rates request is made.
     let exchangeRates: ExchangeRates?
     let displayCurrencies: any DisplayCurrencyStore
+    /// Nil in tests that do not read ratings: no lookup request is made.
+    let appRatings: AppRatings?
 
     public init(
         secrets: any SecretStore,
@@ -57,9 +59,11 @@ public actor SourceSync {
         connectors: [any SourceConnector.Type] = [ASCConnector.self],
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         exchangeRates: ExchangeRates? = nil,
-        displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD")
+        displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),
+        appRatings: AppRatings? = nil
     ) {
         self.exchangeRates = exchangeRates
+        self.appRatings = appRatings
         self.displayCurrencies = displayCurrencies
         store = LiveStore(displayCurrency: displayCurrencies.load())
         self.secrets = secrets
@@ -204,8 +208,9 @@ public actor SourceSync {
                 first = first ?? failure
             }
         }
-        // After the sources, so a slow rates host never holds up the store's own data.
+        // After the sources, so a slow public host never holds up the store's own data.
         await refreshRates()
+        await refreshRatings()
         return first
     }
 

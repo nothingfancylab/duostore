@@ -6,13 +6,18 @@ extension ToolRouter {
         let range = try args.range()
         let store = try args.store()
         let snapshot = try await repositories.metrics.overview(MetricQuery(store: store, range: range, now: now()))
+        let currency = try await repositories.metrics.currency()
         let data: JSONValue = [
             "range": .string(range.argumentName),
             "store": .string(store.argumentName),
             "kpis": .array(snapshot.kpis.map(Self.kpi)),
             "attention": .array(snapshot.attention.map(Self.attention)),
             "pulse": .array(snapshot.pulse.map(Self.pulse)),
-            "firstSync": Self.firstSync(snapshot.firstSync)
+            "firstSync": Self.firstSync(snapshot.firstSync),
+            "currency": [
+                "display": .string(currency.display),
+                "ratesDate": currency.ratesDate.map(Encode.day) ?? .null
+            ]
         ]
         return ToolResult(data: data, summary: "\(range.summaryLabel), \(store.summaryLabel)")
     }

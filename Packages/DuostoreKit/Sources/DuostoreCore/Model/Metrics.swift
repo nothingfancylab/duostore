@@ -70,3 +70,16 @@ public struct KPI: Equatable, Sendable {
         self.provenance = provenance
     }
 }
+
+/// The currency amounts are shown in, and the day of the exchange rates they were converted with.
+public struct CurrencyInfo: Equatable, Sendable {
+    /// A three-letter code such as "USD".
+    public let display: String
+    /// The UTC start of the day the rates are for; nil until rates were fetched, or when nothing is converted.
+    public let ratesDate: Date?
+
+    public init(display: String, ratesDate: Date?) {
+        self.display = display
+        self.ratesDate = ratesDate
+    }
+}

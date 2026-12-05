@@ -44,6 +44,10 @@ private final class CountingProductMetrics: MetricsRepository {
         try await inner.overview(query)
     }
 
+    func currency() async throws -> CurrencyInfo {
+        try await inner.currency()
+    }
+
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
         stores.withLock { $0.append(query.store) }
         return try await inner.product(id, query)
@@ -61,6 +65,10 @@ private struct FailingProductMetrics: MetricsRepository {
         try await inner.overview(query)
     }
 
+    func currency() async throws -> CurrencyInfo {
+        try await inner.currency()
+    }
+
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
         if query.store == failing {
             throw ProductMetricsFailure()
@@ -76,6 +84,10 @@ private struct GatedProductMetrics: MetricsRepository {
 
     func overview(_ query: MetricQuery) async throws -> OverviewSnapshot {
         try await inner.overview(query)
+    }
+
+    func currency() async throws -> CurrencyInfo {
+        try await inner.currency()
     }
 
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {

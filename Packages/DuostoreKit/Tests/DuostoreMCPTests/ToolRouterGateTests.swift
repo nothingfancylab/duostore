@@ -317,6 +317,10 @@ private final class Spy: AppsRepository, MetricsRepository, ReviewsRepository, S
         throw touch()
     }
 
+    func currency() async throws -> CurrencyInfo {
+        throw touch()
+    }
+
     func reviews(_: ReviewQuery) async throws -> [Review] {
         throw touch()
     }

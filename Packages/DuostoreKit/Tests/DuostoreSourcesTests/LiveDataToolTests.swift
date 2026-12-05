@@ -77,7 +77,11 @@ struct LiveDataToolTests {
         let overview = try await body(call(router, "get_overview"))
         let kpis = try #require(overview["data"]?["kpis"]?.arrayValue)
         #expect(kpis.count == 4)
-        #expect(kpis.allSatisfy { $0["value"] == absent })
+        #expect(kpis.prefix(3).allSatisfy { $0["value"] == absent })
+        // No ratings reader in this sync: the rating tile waits.
+        #expect(kpis.last?["value"] == ["value": .null, "reason": "waiting", "note": "Waiting for ratings"])
+        #expect(kpis.last?["deltaFraction"] == .null)
+        #expect(overview["data"]?["currency"] == ["display": "USD", "ratesDate": .null])
         let pulse = try #require(overview["data"]?["pulse"]?.arrayValue)
         #expect(pulse.count == 2)
         for row in pulse {
@@ -150,6 +154,7 @@ struct LiveDataToolTests {
         let overview = try await body(call(router, "get_overview"))
         let kpi = try #require(overview["data"]?["kpis"]?.arrayValue?.first)
         #expect(kpi["value"] == ["value": "£6.40"])
+        #expect(overview["data"]?["currency"] == ["display": "GBP", "ratesDate": "2026-12-01"])
         #expect(overview["data"]?["pulse"]?.arrayValue?.first?["netRevenue"] == [
             "value": ["amount": 6.4, "currency": "GBP"]
         ])
@@ -158,6 +163,36 @@ struct LiveDataToolTests {
             "country": "United States", "downloads": 2, "netRevenue": ["amount": 6.4, "currency": "GBP"],
             "toPaid": .null
         ]])
+    }
+
+    @Test func ratingsReachTheOverviewAndTheReleaseHealth() async throws {
+        let first = AppID(rawValue: "6400000001")
+        let second = AppID(rawValue: "6400000002")
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: SourceSnapshot(apps: [
+            AppSummary(id: first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true),
+            AppSummary(id: second, name: "Nimblefig", tint: .cyan, listings: [], isPinned: true)
+        ]))
+        await store.setRatings(StoreRatings(storefronts: ["US", "TR"], apps: [
+            first: AppRating(average: 4.0, count: 100, storefronts: ["US"]),
+            second: AppRating(average: 5.0, count: 300, storefronts: ["US", "TR"])
+        ]))
+        let router = ToolRouter(
+            repositories: Repositories(
+                apps: store, metrics: store, reviews: store, sources: NoSources(), mcp: NoMCPRepository()
+            ),
+            docs: docs, settings: InMemoryToolSettings(), activity: ActivityLog(now: { [clock] in clock.now }),
+            isSampleData: false, now: { [clock] in clock.now }
+        )
+        let overview = try await body(call(router, "get_overview"))
+        let kpi = try #require(overview["data"]?["kpis"]?.arrayValue?.last)
+        #expect(kpi["value"] == ["value": "4.8 ★"])
+        #expect(kpi["note"] == "400 ratings in 2 storefronts")
+        #expect(kpi["deltaFraction"] == .null)
+        #expect(kpi["spark"] == [])
+        #expect(overview["data"]?["pulse"]?.arrayValue?.map { $0["rating"] } == [4, 5])
+        let metrics = try await body(call(router, "get_app_metrics", ["appId": .string(second.rawValue)]))
+        #expect(metrics["data"]?["health"]?["rows"]?.arrayValue?.first?["current"] == ["value": "5.0"])
     }
 
     @Test func aSourceThatCannotReplySaysSo() async throws {

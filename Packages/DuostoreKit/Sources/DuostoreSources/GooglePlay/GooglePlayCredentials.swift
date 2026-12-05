@@ -4,7 +4,6 @@ import Foundation
 /// A Google service-account key and the package names of the apps to read. Printing it never shows the key.
 public struct GooglePlayCredentials: Codable, Equatable, Sendable {
     public static let maxPackages = 20
-    static let defaultTokenURI = "https://oauth2.googleapis.com/token"
 
     public private(set) var clientEmail: String
     public private(set) var privateKeyPEM: String
@@ -20,30 +19,23 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
     /// 1 to 20 package names. A bad key or token URI throws `SourceError.invalidKey`; bad package names throw
     /// a `SourceFailure` that says what to fix.
     public init(clientEmail: String, privateKeyPEM: String, tokenURI: String?, packageNames: [String]) throws {
-        let email = clientEmail.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard email.contains("@"), email.utf8.count <= 320, !email.contains(where: \.isWhitespace),
-              let uri = Self.tokenURI(tokenURI)
-        else { throw SourceError.invalidKey }
-        _ = try GooglePlayKey.pkcs1(fromPEM: privateKeyPEM)
-        self.clientEmail = email
-        self.privateKeyPEM = privateKeyPEM
-        self.tokenURI = uri
-        self.packageNames = try Self.checked(packageNames)
+        try self.init(
+            account: GoogleServiceAccount(clientEmail: clientEmail, privateKeyPEM: privateKeyPEM, tokenURI: tokenURI),
+            packageNames: packageNames
+        )
     }
 
     /// Reads a service-account key file (`type`, `client_email`, `private_key`, `token_uri`) and the
     /// package names as typed: separated by commas, spaces or new lines.
     public init(keyFile: String, packageNames: String) throws {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let file = try? decoder.decode(KeyFile.self, from: Data(keyFile.utf8)),
-              file.type == nil || file.type == "service_account",
-              let email = file.clientEmail, let key = file.privateKey
-        else { throw SourceError.invalidKey }
-        try self.init(
-            clientEmail: email, privateKeyPEM: key, tokenURI: file.tokenUri,
-            packageNames: Self.split(packageNames)
-        )
+        try self.init(account: GoogleServiceAccount(keyFile: keyFile), packageNames: Self.split(packageNames))
+    }
+
+    private init(account: GoogleServiceAccount, packageNames: [String]) throws {
+        clientEmail = account.clientEmail
+        privateKeyPEM = account.privateKeyPEM
+        tokenURI = account.tokenURI
+        self.packageNames = try Self.checked(packageNames)
     }
 
     /// Decoding goes through the validating initialiser, so a stored item that no longer passes throws.
@@ -57,9 +49,9 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
         )
     }
 
-    /// The PKCS#1 bytes of the key.
-    func pkcs1() throws -> Data {
-        try GooglePlayKey.pkcs1(fromPEM: privateKeyPEM)
+    /// The service account, for signing in. The values were checked when this was made.
+    var serviceAccount: GoogleServiceAccount {
+        GoogleServiceAccount(checkedEmail: clientEmail, key: privateKeyPEM, tokenURI: tokenURI)
     }
 
     // MARK: - Checks
@@ -100,25 +92,6 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
 
     private static func isLetter(_ byte: UInt8) -> Bool {
         (0x41 ... 0x5A).contains(byte) || (0x61 ... 0x7A).contains(byte)
-    }
-
-    /// The key file's `token_uri` when it is https on googleapis.com or a subdomain of it; the documented
-    /// endpoint when the file has none. Any other place is refused, so the signed assertion goes nowhere else.
-    static func tokenURI(_ text: String?) -> URL? {
-        let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? defaultTokenURI
-        guard let url = URL(string: text), url.scheme?.lowercased() == "https", url.user == nil,
-              url.password == nil, url.port == nil, url.query == nil, url.fragment == nil,
-              let host = url.host?.lowercased(), host == "googleapis.com" || host.hasSuffix(".googleapis.com")
-        else { return nil }
-        return url
-    }
-
-    /// `type`, `client_email`, `private_key` and `token_uri`, read with snake-case conversion.
-    private struct KeyFile: Decodable {
-        let type: String?
-        let clientEmail: String?
-        let privateKey: String?
-        let tokenUri: String?
     }
 }
 

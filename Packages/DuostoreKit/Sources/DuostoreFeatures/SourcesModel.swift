@@ -201,9 +201,25 @@ public final class SourcesModel {
         Self.chips(appNames(source))
     }
 
-    /// False for the sources that are not in the first release.
+    /// False for the sources that are not in the first release, and, with the person's own data, for one this
+    /// version has no connect form for (AdMob).
     public func isAvailable(_ kind: SourceKind) -> Bool {
-        kind.isInFirstRelease
+        guard kind.isInFirstRelease else { return false }
+        guard app.isShowingOwnData, let connections = app.connections else { return true }
+        return connections.descriptor(for: kind) != nil
+    }
+
+    /// The empty screen's line for a source: what connecting finds, or why it cannot be connected here.
+    public func setupText(_ kind: SourceKind) -> String {
+        isAvailable(kind) ? Self.setupSummary(kind) : kind.unavailableReason ?? Self.setupSummary(kind)
+    }
+
+    /// The line under a row's name: what the source gives, or why it cannot be connected in this version.
+    public func summary(_ source: SourceStatus) -> String {
+        if !isAvailable(source.kind), source.state == .notConnected, let reason = source.kind.unavailableReason {
+            return reason
+        }
+        return Self.whatItGives(source.kind)
     }
 
     /// "Synced 2 min ago", "Cached · 1 h old", "Needs action", "Not connected", "Not in this version yet".
@@ -257,8 +273,8 @@ public final class SourcesModel {
         case .adMob: "Ad earnings, impressions, RPM"
         case .appleSearchAds: "Ad spend and installs"
         case .googleAds: "Ad spend and conversions"
-        case .firebaseAnalytics: "Active users, retention, first user source"
-        case .crashlytics: "Crash-free users, crash reports by version"
+        case .firebaseAnalytics: "Active users, new users, sessions, version adoption"
+        case .crashlytics: kind.unavailableReason ?? ""
         }
     }
 
@@ -269,8 +285,9 @@ public final class SourcesModel {
         case .googlePlay: "Reviews of the Android apps you name, and replies to them."
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Ad earnings, impressions, RPM."
-        case .firebaseAnalytics: "Active users, retention, where users came from."
-        case .appleSearchAds, .googleAds, .crashlytics: whatItGives(kind) + "."
+        case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
+        case .crashlytics: whatItGives(kind)
+        case .appleSearchAds, .googleAds: whatItGives(kind) + "."
         }
     }
 

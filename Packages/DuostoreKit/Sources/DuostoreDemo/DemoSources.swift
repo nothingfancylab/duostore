@@ -151,8 +151,7 @@ enum DemoSources {
         let detail = switch kind {
         case .appleSearchAds: "Ad spend for App Store campaigns is missing, so profit is incomplete."
         case .googleAds: "Ad spend for Google Play campaigns is missing, so profit is incomplete."
-        case .crashlytics: "Crash-free users and crash reports are missing."
-        default: "Not connected."
+        default: kind.unavailableReason ?? "Not connected."
         }
         return SourceStatus(kind: kind, state: .notConnected, account: nil, lastSync: nil, detail: detail, apps: [])
     }

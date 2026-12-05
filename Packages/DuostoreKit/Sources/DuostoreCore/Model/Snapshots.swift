@@ -90,6 +90,8 @@ public struct OverviewSnapshot: Equatable, Sendable {
     public let firstSync: FirstSyncProgress?
     /// The subscription source's figures, for MCP; nil while none has synced (and for sample data).
     public let subscriptions: SubscriptionOverview?
+    /// The analytics source's users per data stream over the range, for MCP; nil while none has synced.
+    public let usage: UsageOverview?
 
     public init(
         kpis: [KPI],
@@ -97,8 +99,10 @@ public struct OverviewSnapshot: Equatable, Sendable {
         pulse: [PulseRow],
         waitingReviews: [Review],
         firstSync: FirstSyncProgress?,
-        subscriptions: SubscriptionOverview? = nil
+        subscriptions: SubscriptionOverview? = nil,
+        usage: UsageOverview? = nil
     ) {
+        self.usage = usage
         self.kpis = kpis
         self.attention = attention
         self.pulse = pulse
@@ -220,6 +224,8 @@ public struct ProductSnapshot: Equatable, Sendable {
     /// Times the app was shown on the App Store in the days of the range the analytics reports cover;
     /// nil when none were read.
     public let impressions: Double?
+    /// The users of the analytics stream matched to this app over the range; nil when there is none.
+    public let usage: StreamUsage?
 
     public init(
         app: AppSummary,
@@ -230,8 +236,10 @@ public struct ProductSnapshot: Equatable, Sendable {
         reviewsWaiting: Int,
         provenance: [String: Provenance],
         analytics: AnalyticsState? = nil,
-        impressions: Double? = nil
+        impressions: Double? = nil,
+        usage: StreamUsage? = nil
     ) {
+        self.usage = usage
         self.impressions = impressions
         self.app = app
         self.funnel = funnel

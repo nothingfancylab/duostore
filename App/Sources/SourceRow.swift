@@ -92,7 +92,7 @@ struct SourceRow: View {
                 .foregroundStyle(Theme.Color.textPrimary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            Text(SourcesModel.whatItGives(source.kind))
+            Text(sources.summary(source))
                 .font(Theme.Font.sub)
                 .foregroundStyle(Theme.Color.textMuted)
                 .fixedSize(horizontal: false, vertical: true)

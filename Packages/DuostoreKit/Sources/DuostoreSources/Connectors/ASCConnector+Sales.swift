@@ -1,26 +1,26 @@
 import DuostoreCore
 import Foundation
 
-/// The daily sales reports a connection has read. A day is final once it returned a report, or once it
-/// is older than `ASCConnector.lateReportDays` and still has none (nothing was sold); a newer day
-/// without one (404) is asked for again on the next sync.
-actor SalesDayCache {
-    private var reports: [Date: [ASCSalesRow]] = [:]
+/// The report days a connection has read, per UTC day. For sales, a day is final once it returned a report,
+/// or once it is older than `ASCConnector.lateReportDays` and still has none (nothing was sold); a newer
+/// day without one (404) is asked for again on the next sync. Firebase Analytics keeps its days here too.
+actor DayCache<Row: Sendable> {
+    private var reports: [Date: [Row]] = [:]
 
-    func rows(for day: Date) -> [ASCSalesRow]? {
+    func rows(for day: Date) -> [Row]? {
         reports[day]
     }
 
-    func store(_ rows: [ASCSalesRow], for day: Date) {
+    func store(_ rows: [Row], for day: Date) {
         reports[day] = rows
     }
 
-    func all() -> [Date: [ASCSalesRow]] {
+    func all() -> [Date: [Row]] {
         reports
     }
 
     /// Adds days read at an earlier launch; a day read by this connection stays as it is.
-    func seed(_ days: [Date: [ASCSalesRow]]) {
+    func seed(_ days: [Date: [Row]]) {
         reports.merge(days) { current, _ in current }
     }
 
@@ -28,6 +28,8 @@ actor SalesDayCache {
         reports = reports.filter { $0.key >= day }
     }
 }
+
+typealias SalesDayCache = DayCache<ASCSalesRow>
 
 /// The sales a fetch brings, and why they may be missing.
 struct ASCSales {

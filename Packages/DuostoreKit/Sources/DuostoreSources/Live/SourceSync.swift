@@ -8,7 +8,7 @@ public actor SourceSync {
     public static let interval: Duration = .seconds(15 * 60)
     /// The sources this version can connect.
     public static var defaultConnectors: [any SourceConnector.Type] {
-        [ASCConnector.self, GooglePlayConnector.self, RevenueCatConnector.self]
+        [ASCConnector.self, GooglePlayConnector.self, RevenueCatConnector.self, FirebaseAnalyticsConnector.self]
     }
 
     static let keychainDelete = "Duostore could not remove the key from the Keychain."

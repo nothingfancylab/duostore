@@ -28,7 +28,7 @@ extension SourceSync: SourcesRepository {
         }
         guard let connection = connections[kind] else {
             return SourceStatus(kind: kind, state: .notConnected, account: nil, lastSync: nil,
-                                detail: "Not connected.", apps: [])
+                                detail: kind.unavailableReason ?? "Not connected.", apps: [])
         }
         let state: SyncState
         let detail: String

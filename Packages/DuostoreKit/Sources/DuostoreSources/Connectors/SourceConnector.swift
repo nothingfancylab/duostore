@@ -98,12 +98,20 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     /// RevenueCat's overview metrics for its project; nil for any other source. Optional, so a file stored
     /// before it existed still reads.
     public var subscriptions: RevenueCatMetrics?
+    /// Firebase Analytics' users per stream; nil for any other source. Optional, so older files still read.
+    public var firebase: FirebaseAnalyticsData?
+    /// App Store bundle IDs by app, so an analytics stream can be matched to an app. Optional, so older files
+    /// still read; nil for a source whose app ids are the bundle or package names already.
+    public var bundleIDs: [AppID: String]?
 
     public init(
         apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
         sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:],
-        subscriptions: RevenueCatMetrics? = nil
+        subscriptions: RevenueCatMetrics? = nil, firebase: FirebaseAnalyticsData? = nil,
+        bundleIDs: [AppID: String]? = nil
     ) {
+        self.firebase = firebase
+        self.bundleIDs = bundleIDs
         self.apps = apps
         self.previousVersions = previousVersions
         self.reviews = reviews

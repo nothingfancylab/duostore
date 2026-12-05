@@ -2,6 +2,7 @@ import Foundation
 
 /// Exchanges an RS256-signed assertion for a Google access token (the service-account JWT bearer flow)
 /// and reuses the token until 60 s before it expires. Neither the assertion nor the token is logged.
+/// Google Play and Firebase Analytics use it, each with its own read scope.
 public actor GooglePlayTokenSource: CustomReflectable {
     static let scope = "https://www.googleapis.com/auth/androidpublisher"
     static let grantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
@@ -9,13 +10,22 @@ public actor GooglePlayTokenSource: CustomReflectable {
     private static let lifetime: TimeInterval = 3600
     private static let refreshMargin: TimeInterval = 60
 
-    private let credentials: GooglePlayCredentials
+    private let credentials: GoogleServiceAccount
+    private let scope: String
     private let transport: any HTTPTransport
     private let now: @Sendable () -> Date
     private var cached: (token: String, expiry: Date)?
 
     public init(credentials: GooglePlayCredentials, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) {
-        self.credentials = credentials
+        self.init(account: credentials.serviceAccount, scope: Self.scope, transport: transport, now: now)
+    }
+
+    public init(
+        account: GoogleServiceAccount, scope: String, transport: any HTTPTransport,
+        now: @escaping @Sendable () -> Date
+    ) {
+        credentials = account
+        self.scope = scope
         self.transport = transport
         self.now = now
     }
@@ -63,7 +73,7 @@ public actor GooglePlayTokenSource: CustomReflectable {
         let issued = Int(issuedAt.timeIntervalSince1970)
         let header = try Self.encode(Header(alg: "RS256", typ: "JWT"))
         let claims = try Self.encode(Claims(
-            iss: credentials.clientEmail, scope: Self.scope, aud: credentials.tokenURI.absoluteString,
+            iss: credentials.clientEmail, scope: scope, aud: credentials.tokenURI.absoluteString,
             iat: issued, exp: issued + Int(Self.lifetime)
         ))
         let signingInput = "\(header).\(claims)"

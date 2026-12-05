@@ -49,16 +49,18 @@ struct EmptySources: View {
                         Pill("Start here", style: .accent)
                     }
                 }
-                Text(SourcesModel.setupSummary(kind))
+                Text(sources.setupText(kind))
                     .font(Theme.Font.sub)
                     .foregroundStyle(Theme.Color.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Connect") { sources.openConnect(kind) }
-                .buttonStyle(.duostore(.secondary))
-                .accessibilityLabel("Connect \(kind.displayName)")
-                .accessibilityIdentifier("sources.row.\(kind.rawValue).action")
+            if sources.isAvailable(kind) {
+                Button("Connect") { sources.openConnect(kind) }
+                    .buttonStyle(.duostore(.secondary))
+                    .accessibilityLabel("Connect \(kind.displayName)")
+                    .accessibilityIdentifier("sources.row.\(kind.rawValue).action")
+            }
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
         .padding(.vertical, Theme.Space.rowVerticalLoose)

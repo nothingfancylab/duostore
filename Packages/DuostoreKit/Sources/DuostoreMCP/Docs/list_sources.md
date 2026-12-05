@@ -17,6 +17,13 @@ The detail of a synced Google Play source says that Google Play gives only revie
 Duostore keeps the ones it has read since the first sync.
 The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
 or store; its apps list is empty, and the figures themselves are in get_overview's data.subscriptions.
+The detail of a synced Firebase Analytics source says that Google Analytics can still change the last 3 days and
+that Duostore reads them again at every sync; when the property's data streams could not be read it also says that
+the numbers stay for the whole property and how to fix it. Its apps list is empty; the figures are in
+get_overview's data.usage and get_app_metrics' data.usage.
+Firebase Crashlytics cannot be connected: its detail says that crash data has no public API and is not available in
+this version. AdMob cannot be connected in this version either: its detail says that its API needs a Google sign-in
+in the browser, which this version does not have.
 The detail of a synced App Store Connect source also says what is missing and what the person does in the app:
 without a vendor number, "Add your vendor number in Sources › App Store Connect › Edit…"; with a key whose role
 cannot read sales reports, which roles can and that another key means disconnecting and connecting again.

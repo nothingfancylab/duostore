@@ -51,6 +51,16 @@ public enum SourceKind: String, CaseIterable, Hashable, Codable, Sendable {
         default: true
         }
     }
+
+    /// Why a source can never be connected in this version, when the reason is not just time; nil otherwise.
+    public var unavailableReason: String? {
+        switch self {
+        case .crashlytics: "Crash data has no public API. It is not available in this version."
+        case .adMob: "AdMob lets an app read reports only after you sign in with Google in the browser, which "
+            + "this version cannot do yet. It is not available in this version."
+        default: nil
+        }
+    }
 }
 
 public enum SyncState: Hashable, Sendable {

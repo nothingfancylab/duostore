@@ -15,6 +15,7 @@ public extension SourceError {
             switch kind {
             case .googlePlay: return googlePlayKeySentence
             case .revenueCat: return revenueCatKeySentence
+            case .firebaseAnalytics: return firebaseKeySentence
             default: return appStoreKeySentence
             }
         case let .rateLimited(retryAfter):
@@ -48,6 +49,19 @@ public extension SourceError {
         case .forbidden:
             "This service account cannot read these apps' reviews. Enable the Google Play Android Developer API, "
                 + "and invite the account in Play Console › Users and permissions."
+        default:
+            "This is not a Google service account key. Choose the JSON key file you downloaded from Google Cloud."
+        }
+    }
+
+    private var firebaseKeySentence: String {
+        switch self {
+        case .unauthorized:
+            "Google did not accept this service account key. Check that the key still exists in Google Cloud, "
+                + "or create a new one."
+        case .forbidden:
+            "This service account cannot read this Google Analytics property. Enable the Google Analytics Data "
+                + "API, and add the account’s email as a Viewer in Admin › Access Management under Property."
         default:
             "This is not a Google service account key. Choose the JSON key file you downloaded from Google Cloud."
         }

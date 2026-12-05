@@ -156,7 +156,7 @@ struct ConnectSheet: View {
         case .googlePlay: "Reviews of the Android apps you name, and replies to them."
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Ad earnings, impressions, RPM."
-        case .firebaseAnalytics: "Active users, retention, where users came from."
+        case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
         case .appleSearchAds, .googleAds, .crashlytics: ""
         }
     }

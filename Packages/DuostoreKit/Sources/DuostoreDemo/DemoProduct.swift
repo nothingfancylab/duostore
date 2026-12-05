@@ -215,7 +215,7 @@ extension DemoWorld {
             "health": Provenance(rows: [
                 row("Versions", "\(stores) version and release status"),
                 row("Rating", "\(stores) ratings by version"),
-                row("Crashes", "Firebase Crashlytics, not connected"),
+                row("Crashes", "Firebase Crashlytics has no public API; not available in this version"),
                 row("Stores", query.store.topBarLabel),
                 row("Last sync", storeSync)
             ]),

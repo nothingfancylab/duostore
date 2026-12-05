@@ -116,6 +116,26 @@ struct SourcesModelTests {
         #expect(sources.isAvailable(.firebaseAnalytics))
     }
 
+    @Test func withOwnDataASourceWithoutAFormSaysWhy() async {
+        let app = AppModel(ownData: Demo.repositories(.empty, now: fixedNow), clock: { fixedNow })
+        app.connections = FakeConnections()
+        await app.reload()
+        let sources = SourcesModel(app: app)
+        await sources.load()
+        let admob = SourceStatus(kind: .adMob, state: .notConnected, account: nil, lastSync: nil, detail: nil, apps: [])
+        #expect(sources.isAvailable(.adMob) == false)
+        #expect(sources.action(admob) == nil)
+        #expect(sources.syncText(admob) == "Not in this version yet")
+        #expect(sources.summary(admob).hasPrefix("AdMob lets an app read reports only after you sign in with Google"))
+        let crash = SourceStatus(kind: .crashlytics, state: .notConnected, account: nil, lastSync: nil, detail: nil,
+                                 apps: [])
+        #expect(sources.summary(crash) == "Crash data has no public API. It is not available in this version.")
+        #expect(sources.setupText(.adMob) == SourceKind.adMob.unavailableReason)
+        #expect(sources.setupText(.appStoreConnect) == SourcesModel.setupSummary(.appStoreConnect))
+        // The form this fake offers.
+        #expect(sources.isAvailable(.appStoreConnect))
+    }
+
     @Test func emptyScenarioIsEmpty() async {
         let (_, sources) = await loadedSources(.empty)
         #expect(sources.isEmpty)

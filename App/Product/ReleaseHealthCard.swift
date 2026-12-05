@@ -3,7 +3,7 @@ import DuostoreFeatures
 import SwiftUI
 
 /// "Release health · 2.4 vs 2.3": each metric for the current and the previous version.
-/// Rows whose source is not connected say so, with a link to connect Firebase.
+/// Rows whose source is not connected say so; crash rows say why they are not available.
 struct ReleaseHealthCard: View {
     let product: ProductModel
 
@@ -29,7 +29,7 @@ struct ReleaseHealthCard: View {
                     healthRow(row, health: health)
                 }
                 if health.rows.contains(where: Self.needsCrashlytics) {
-                    connectFirebase
+                    crashNote
                 }
             }
             .padding(.horizontal, Theme.Space.cardHorizontal)
@@ -79,20 +79,16 @@ struct ReleaseHealthCard: View {
         }
     }
 
-    private var connectFirebase: some View {
+    /// Crash numbers would come from Firebase Crashlytics, which has no public API to read them with.
+    private var crashNote: some View {
         HStack(spacing: 8) {
-            Text("Crash numbers come from Firebase Crashlytics.")
+            Text("Crash numbers come from Firebase Crashlytics. \(SourceKind.crashlytics.unavailableReason ?? "")")
                 .font(Theme.Font.sub)
                 .foregroundStyle(Theme.Color.textMuted)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button("Connect Firebase") {
-                product.app.isConnectSheetPresented = true
-            }
-            .buttonStyle(LinkButtonStyle())
-            .fixedSize()
-            .accessibilityIdentifier("product.health.connect")
+                .accessibilityIdentifier("product.health.crashNote")
+            Spacer(minLength: 0)
         }
         .padding(.top, 12)
         .rowDivider()

@@ -19,7 +19,7 @@ extension LiveStore: MetricsRepository {
             return OverviewSnapshot(
                 kpis: Self.notConnectedKPIs.map { $0.title == Self.subscribersTitle ? subscribersKPI() : $0 },
                 attention: [], pulse: [], waitingReviews: [], firstSync: firstSync,
-                subscriptions: subscriptionOverview()
+                subscriptions: subscriptionOverview(), usage: usageOverview(query)
             )
         }
         // The store source a missing number is "not available from": the first one the store filter shows.
@@ -53,7 +53,8 @@ extension LiveStore: MetricsRepository {
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
             firstSync: firstSync,
-            subscriptions: subscriptionOverview()
+            subscriptions: subscriptionOverview(),
+            usage: usageOverview(query)
         )
     }
 
@@ -82,6 +83,9 @@ extension LiveStore: MetricsRepository {
         if let countryCard {
             provenance["countries"] = countryCard.provenance
         }
+        if let health = provenance["health"] {
+            provenance["health"] = Provenance(rows: health.rows + usageProvenance(id, query))
+        }
         if snapshots[.revenueCat]?.subscriptions != nil, let funnel = provenance["funnel"] {
             provenance["funnel"] = Provenance(rows: funnel.rows + [Self.subscriptionFunnelRow])
         }
@@ -90,20 +94,21 @@ extension LiveStore: MetricsRepository {
             : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
                 FunnelStep(title: $0, value: absent, ofPrevious: nil)
             }
+        let (current, previous) = (app.listings.first?.version, snapshot.previousVersions[id])
         return ProductSnapshot(
             app: app,
             funnel: subscriptionFunnel(funnel),
             health: ReleaseHealth(
-                current: app.listings.first?.version,
-                previous: snapshot.previousVersions[id],
-                rows: healthRows(kind, id)
+                current: current, previous: previous,
+                rows: healthRows(kind, id, current: current, previous: previous)
             ),
             traffic: Self.trafficRows(figures),
             countries: countryCard?.rows ?? [],
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
             provenance: provenance,
             analytics: analyticsState,
-            impressions: figures?.impressions
+            impressions: figures?.impressions,
+            usage: usage(of: id, query)
         )
     }
 
@@ -147,7 +152,11 @@ extension LiveStore: MetricsRepository {
         let rows = SourceKind.allCases.compactMap { kind -> FirstSyncRow? in
             guard let fraction = firstSyncFractions[kind] else { return nil }
             let percent = Int((fraction * 100).rounded())
-            let what = kind == .revenueCat ? "Subscription figures" : "Apps and reviews"
+            let what = switch kind {
+            case .revenueCat: "Subscription figures"
+            case .firebaseAnalytics: "Active users"
+            default: "Apps and reviews"
+            }
             return FirstSyncRow(source: kind, fraction: fraction, note: "\(what) · \(percent)%")
         }
         guard !rows.isEmpty else { return nil }
@@ -199,15 +208,15 @@ extension LiveStore: MetricsRepository {
 
     // MARK: - Product parts
 
-    /// The average rating comes from the App Store's public lookup; the rest no store source gives.
-    private func healthRows(_ kind: SourceKind, _ id: AppID) -> [HealthRow] {
+    /// The average rating comes from the App Store's public lookup and adoption from Firebase Analytics; crash
+    /// numbers no connected source gives.
+    private func healthRows(_ kind: SourceKind, _ id: AppID, current: String?, previous: String?) -> [HealthRow] {
         let text = Availability<String>.notAvailable(from: kind)
         let rating = kind == .appStoreConnect
             ? ratingHealthRow(id)
             : HealthRow(title: "Average rating", current: text, previous: text)
-        return [rating] + ["Adoption", "Crash-free users", "Crash reports"].map {
-            HealthRow(title: $0, current: text, previous: text)
-        }
+        return [rating, adoptionRow(id, current: current, previous: previous)]
+            + ["Crash-free users", "Crash reports"].map { HealthRow(title: $0, current: text, previous: text) }
     }
 
     private static func productProvenance(_ kind: SourceKind) -> [String: Provenance] {
@@ -224,7 +233,7 @@ extension LiveStore: MetricsRepository {
             "funnel": absent,
             "health": Provenance(rows: [
                 row("Versions", versions),
-                row("Rating, adoption, crashes", "Not available from \(name)")
+                row("Rating, crashes", "Not available from \(name)")
             ]),
             "traffic": absent,
             "countries": absent,

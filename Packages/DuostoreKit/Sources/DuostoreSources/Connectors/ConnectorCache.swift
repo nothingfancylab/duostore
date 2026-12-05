@@ -13,14 +13,17 @@ public struct ConnectorCache: Equatable, Codable, Sendable {
     public var analyticsFiles: [String: [Date: [ASCAnalyticsRow]]]
     /// The UTC day an analytics request was made from this Mac, per app id.
     public var analyticsRequested: [String: Date]
+    /// Firebase Analytics users per final reporting day. Optional, so a file stored before it existed still reads.
+    public var usersDays: [Date: [AnalyticsUsersRow]]?
 
     public init(
         salesDays: [Date: [ASCSalesRow]] = [:], analyticsFiles: [String: [Date: [ASCAnalyticsRow]]] = [:],
-        analyticsRequested: [String: Date] = [:]
+        analyticsRequested: [String: Date] = [:], usersDays: [Date: [AnalyticsUsersRow]]? = nil
     ) {
         self.salesDays = salesDays
         self.analyticsFiles = analyticsFiles
         self.analyticsRequested = analyticsRequested
+        self.usersDays = usersDays
     }
 
     /// The first UTC day kept when today is the day of `now`.

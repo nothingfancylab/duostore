@@ -125,6 +125,8 @@ public struct ASCConnector: SourceConnector {
         }
         if apps.isEmpty {
             progress(share)
+        } else {
+            snapshot.bundleIDs = Dictionary(apps.map { (AppID(rawValue: $0.id), $0.bundleID) }) { first, _ in first }
         }
         if let vendorNumber {
             let sales = try await sales(vendorNumber: vendorNumber, apps: apps) { progress(share + share * $0) }

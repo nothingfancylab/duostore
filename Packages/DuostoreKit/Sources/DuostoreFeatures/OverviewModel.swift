@@ -28,6 +28,8 @@ public final class OverviewModel {
     public private(set) var pulse: Loadable<[PulseRow]> = .loading
     public private(set) var waiting: Loadable<[Review]> = .loading
     public private(set) var firstSync: FirstSyncProgress?
+    /// The ad source's estimate over the pulse card's range and store filter; nil until it has synced.
+    public private(set) var ads: AdRevenueOverview?
     /// False until the first load has applied; the screen shows no mode before that.
     public private(set) var hasLoaded = false
     private var isConnected = true
@@ -100,6 +102,7 @@ public final class OverviewModel {
         }
         attention = Self.loadable(snapshot(for: .attention)) { $0.attention }
         pulse = Self.loadable(snapshot(for: .pulse)) { $0.pulse }
+        ads = try? snapshot(for: .pulse).get().ads
         waiting = Self.loadable(snapshot(for: .waitingReviews)) { $0.waitingReviews }
         let loaded = Self.cards.compactMap { try? snapshot(for: $0).get() }
         if let any = loaded.first {
@@ -111,6 +114,12 @@ public final class OverviewModel {
             isConnected = !any.pulse.isEmpty
         }
         hasLoaded = true
+    }
+
+    /// The pulse card's "Ad revenue" line for its "Data source" popover; nil unless the estimate is a value.
+    public func adRevenueRow(range: String) -> ProvenanceRow? {
+        guard let total = ads?.total, case .value = total.earnings else { return nil }
+        return ProvenanceRow(label: "Ad revenue", text: total.estimateText(range: range))
     }
 
     /// Opens the place an attention item points to, and the source's edit form when it names one.

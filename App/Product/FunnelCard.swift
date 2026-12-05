@@ -24,7 +24,7 @@ struct FunnelCard: View {
                 // Page views wait on Apple's analytics reports; the Traffic card below has the button.
                 if let state = ProductModel.analyticsNotice(snapshot) {
                     AnalyticsNotice(app: product.app, state: state, identifier: "product.funnel.analytics",
-                                    showsButton: true)
+                                    showsButton: false)
                 }
             }
             .padding(.horizontal, Theme.Space.cardHorizontal)

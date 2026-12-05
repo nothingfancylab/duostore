@@ -146,13 +146,13 @@ enum OverviewProvenance {
         ProvenanceRow(label: "Sync issues", text: "From the Sources screen")
     ])
 
-    static func pulse(_ filter: StoreFilter, range: DateRangePreset) -> Provenance {
+    static func pulse(_ filter: StoreFilter, range: DateRangePreset, ads: ProvenanceRow? = nil) -> Provenance {
         Provenance(rows: [
             ProvenanceRow(label: "Source", text: "App Store Connect and Google Play Console reports, RevenueCat"),
             ProvenanceRow(label: "Stores", text: filter.topBarLabel),
             ProvenanceRow(label: "Range", text: range.longLabel),
             ProvenanceRow(label: "Trend", text: "Net revenue per day")
-        ])
+        ] + (ads.map { [$0] } ?? []))
     }
 
     static let reviews = Provenance(rows: [

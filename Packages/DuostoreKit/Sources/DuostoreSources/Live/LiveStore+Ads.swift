@@ -51,7 +51,7 @@ extension LiveStore {
     func addingAds(to kpi: KPI, _ query: MetricQuery) -> KPI {
         guard kpi.title == Self.netRevenueTitle, let overview = adsOverview(query) else { return kpi }
         let range = query.range.title(lastDay: UTCDays.start(of: query.now))
-        var rows = [ProvenanceRow(label: "Ad revenue", text: Self.estimateText(overview.total, range: range))]
+        var rows = [ProvenanceRow(label: "Ad revenue", text: overview.total.estimateText(range: range))]
         if overview.unmatchedCount > 0 {
             let count = overview.unmatchedCount
             rows.append(ProvenanceRow(
@@ -73,7 +73,7 @@ extension LiveStore {
                     + "or package name")]
         }
         let range = query.range.title(lastDay: UTCDays.start(of: query.now))
-        return [ProvenanceRow(label: "Ad revenue", text: Self.estimateText(revenue, range: range))]
+        return [ProvenanceRow(label: "Ad revenue", text: revenue.estimateText(range: range))]
     }
 
     // MARK: - Parts
@@ -102,19 +102,6 @@ extension LiveStore {
     private static func amountText(_ revenue: AdRevenue) -> String? {
         guard case let .value(money) = revenue.earnings else { return nil }
         return Format.money(money)
-    }
-
-    /// "+ $1,234 estimated by AdMob, 56,789 impressions (Last 7 days); beside net revenue, not in it".
-    private static func estimateText(_ revenue: AdRevenue, range: String) -> String {
-        let impressions = "\(Format.count(revenue.impressions)) impressions (\(range))"
-        switch revenue.earnings {
-        case let .value(money):
-            return "+ \(Format.money(money)) estimated by AdMob, \(impressions); beside net revenue, not in it"
-        case let .waiting(note):
-            return "\(note); \(impressions)"
-        default:
-            return "AdMob’s currency is not in the exchange rates; \(impressions)"
-        }
     }
 
     private static func shows(_ platform: String, _ filter: StoreFilter) -> Bool {

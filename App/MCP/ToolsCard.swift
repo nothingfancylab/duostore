@@ -52,9 +52,8 @@ struct ToolsCard: View {
                 )
             }
             Text(
-                "reply_to_review and request_analytics_reports are off until you turn them on here. With a store "
-                    + "connected, reply_to_review posts the reply publicly on that store in your name, and "
-                    + "request_analytics_reports creates analytics report requests in App Store Connect."
+                "The tools that send to the store are off until you turn them on here. Each one says what it "
+                    + "sends before it is turned on."
             )
             .font(Theme.Font.sub)
             .foregroundStyle(Theme.Color.textMuted)

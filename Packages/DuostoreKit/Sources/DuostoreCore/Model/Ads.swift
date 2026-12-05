@@ -11,6 +11,19 @@ public struct AdRevenue: Equatable, Sendable {
         self.earnings = earnings
         self.impressions = impressions
     }
+
+    /// "+ $1,234 estimated by AdMob, 56,789 impressions (Last 7 days); beside net revenue, not in it".
+    public func estimateText(range: String) -> String {
+        let impressions = "\(Format.count(impressions)) impressions (\(range))"
+        switch earnings {
+        case let .value(money):
+            return "+ \(Format.money(money)) estimated by AdMob, \(impressions); beside net revenue, not in it"
+        case let .waiting(note):
+            return "\(note); \(impressions)"
+        default:
+            return "AdMob’s currency is not in the exchange rates; \(impressions)"
+        }
+    }
 }
 
 /// One app of the ad account and what it earned.

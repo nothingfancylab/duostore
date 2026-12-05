@@ -26,6 +26,12 @@ struct ProductHeader: View {
         .accessibilityIdentifier("product.header")
     }
 
+    /// Stores the app is on that have no listing pill of their own.
+    private static func unlisted(_ summary: AppSummary) -> [Store] {
+        let listed = summary.listings.map(\.store)
+        return summary.unlistedStores.filter { !listed.contains($0) }
+    }
+
     private var identity: some View {
         HStack(alignment: .center, spacing: 16) {
             if let summary = product.summary {
@@ -43,6 +49,10 @@ struct ProductHeader: View {
                     FlowLayout(spacing: 6) {
                         ForEach(Array(summary.listings.enumerated()), id: \.offset) { _, listing in
                             ListingPill(listing: listing)
+                        }
+                        // A store whose version status is not read (Google Play) has no listing; it still gets a pill.
+                        ForEach(Self.unlisted(summary), id: \.self) { store in
+                            ListingPill(store: store)
                         }
                     }
                 }
@@ -74,14 +84,28 @@ private struct ProductIcon: View {
 
 /// One store listing: status mark, store, version and status, in a rounded pill.
 private struct ListingPill: View {
-    let listing: StoreListing
+    let store: Store
+    let text: String
+    let level: StatusLevel
+    let statusLabel: String
 
-    private var text: String {
-        "\(listing.store.displayName) \(listing.version) \(listing.status.label)"
+    init(listing: StoreListing) {
+        store = listing.store
+        text = "\(listing.store.displayName) \(listing.version) \(listing.status.label)"
+        level = listing.status.level
+        statusLabel = listing.status.label
+    }
+
+    /// A store the app is on without a listing: its release status is not read.
+    init(store: Store) {
+        self.store = store
+        text = "\(store.displayName) release status not read"
+        level = .inactive
+        statusLabel = "Not read"
     }
 
     private var source: String {
-        switch listing.store {
+        switch store {
         case .appStore: "Source: App Store Connect version status"
         case .googlePlay: "Source: Google Play production track"
         }
@@ -89,7 +113,7 @@ private struct ListingPill: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            StatusDot(level: listing.status.level, label: listing.status.label)
+            StatusDot(level: level, label: statusLabel)
                 .accessibilityHidden(true)
             Text(text)
                 .font(Theme.Font.sub)

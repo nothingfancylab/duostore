@@ -83,7 +83,7 @@ struct MCPScreen: View {
             Text(
                 !mcp.app.isMCPPreview
                     ? "Connect an MCP client on this Mac to your apps. A client can read your numbers and reviews "
-                    + "and, if you allow it, reply to reviews. It is never given your store keys."
+                    + "and, if you allow it, reply to reviews and turn on analytics reports. It is never given your store keys."
                     : "Connect an MCP client on this Mac to your apps. When the server ships, a client can read your "
                     + "numbers and reviews and, if you allow it, reply to reviews. It is never given your store keys."
             )

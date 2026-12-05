@@ -38,7 +38,9 @@ struct PulseTable: View {
             if style == .full {
                 CardHeader(title: "Product pulse", overrideText: app.overridePill(for: .pulse)) {
                     CardStorePicker(app: app, card: .pulse)
-                    DataSourceButton(OverviewProvenance.pulse(filter, range: app.range))
+                    DataSourceButton(OverviewProvenance.pulse(
+                        filter, range: app.range, ads: overview.adRevenueRow(range: app.range.longLabel)
+                    ))
                 }
             } else {
                 CardHeader(title: "Product pulse", overrideText: nil) { EmptyView() }

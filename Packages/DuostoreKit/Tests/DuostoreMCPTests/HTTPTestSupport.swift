@@ -69,8 +69,20 @@ struct Fixture {
     }
 }
 
-/// One raw HTTP/1.1 exchange, for headers URLSession will not let a test set.
-func raw(port: Int, lines: [String], body: String = "", contentLength: Bool = true) throws -> RawReply {
+/// One raw HTTP/1.1 exchange, for headers URLSession will not let a test set. The socket blocks, so it runs on
+/// a dispatch queue: a test waiting in `recv` on a concurrency thread would keep the server from answering on
+/// a machine with few cores.
+func raw(port: Int, lines: [String], body: String = "", contentLength: Bool = true) async throws -> RawReply {
+    try await withCheckedThrowingContinuation { continuation in
+        DispatchQueue.global().async {
+            continuation.resume(with: Result {
+                try rawBlocking(port: port, lines: lines, body: body, contentLength: contentLength)
+            })
+        }
+    }
+}
+
+private func rawBlocking(port: Int, lines: [String], body: String, contentLength: Bool) throws -> RawReply {
     let descriptor = socket(AF_INET, SOCK_STREAM, 0)
     defer { close(descriptor) }
     var address = sockaddr_in()
@@ -111,8 +123,8 @@ func raw(port: Int, lines: [String], body: String = "", contentLength: Bool = tr
 
 func rawPost(
     _ fixture: Fixture, extra: [String], host: String? = nil, body: String = "{}"
-) throws -> RawReply {
-    try raw(
+) async throws -> RawReply {
+    try await raw(
         port: fixture.port,
         lines: ["POST /mcp HTTP/1.1", "Host: \(host ?? "127.0.0.1:\(fixture.port)")",
                 "Content-Type: application/json", "Accept: application/json"] + extra,

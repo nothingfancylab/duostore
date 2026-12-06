@@ -38,26 +38,26 @@ struct SignInFixture {
         "\(origin)/mcp"
     }
 
-    func get(_ target: String, host: String? = nil) throws -> RawReply {
-        try raw(port: port, lines: ["GET \(target) HTTP/1.1", "Host: \(host ?? "127.0.0.1:\(port)")"])
+    func get(_ target: String, host: String? = nil) async throws -> RawReply {
+        try await raw(port: port, lines: ["GET \(target) HTTP/1.1", "Host: \(host ?? "127.0.0.1:\(port)")"])
     }
 
-    func post(_ path: String, body: String, type: String, extra: [String] = []) throws -> RawReply {
-        try raw(
+    func post(_ path: String, body: String, type: String, extra: [String] = []) async throws -> RawReply {
+        try await raw(
             port: port,
             lines: ["POST \(path) HTTP/1.1", "Host: 127.0.0.1:\(port)", "Content-Type: \(type)"] + extra,
             body: body
         )
     }
 
-    func form(_ fields: [(String, String)], extra: [String] = []) throws -> RawReply {
+    func form(_ fields: [(String, String)], extra: [String] = []) async throws -> RawReply {
         let body = fields.map { "\($0.0)=\(Self.encode($0.1))" }.joined(separator: "&")
-        return try post("/token", body: body, type: "application/x-www-form-urlencoded", extra: extra)
+        return try await post("/token", body: body, type: "application/x-www-form-urlencoded", extra: extra)
     }
 
     /// Registers a client and returns its id.
-    func register(_ redirect: String = SignInFixture.redirect, name: String = "Claude Code") throws -> String {
-        let reply = try post(
+    func register(_ redirect: String = SignInFixture.redirect, name: String = "Claude Code") async throws -> String {
+        let reply = try await post(
             "/register",
             body: #"{"client_name":"\#(name)","redirect_uris":["\#(redirect)"],"token_endpoint_auth_method":"none"}"#,
             type: "application/json"
@@ -69,7 +69,7 @@ struct SignInFixture {
     /// `/authorize` with the usual parameters, `overrides` replacing or (with nil) removing some.
     func authorize(
         _ clientID: String, verifier: String, state: String = "s-1", overrides: [String: String?] = [:]
-    ) throws -> RawReply {
+    ) async throws -> RawReply {
         var fields: [String: String?] = [
             "response_type": "code", "client_id": clientID, "redirect_uri": Self.redirect,
             "code_challenge": Self.challenge(verifier), "code_challenge_method": "S256", "state": state,
@@ -78,35 +78,35 @@ struct SignInFixture {
         fields.merge(overrides) { $1 }
         let query = fields.compactMap { key, value in value.map { "\(key)=\(Self.encode($0))" } }
             .sorted().joined(separator: "&")
-        return try get("/authorize?\(query)")
+        return try await get("/authorize?\(query)")
     }
 
     /// Registers, authorizes, allows through the package API and returns the code from the redirect.
     func signInCode(verifier: String, state: String = "s-1") async throws -> (clientID: String, code: String) {
-        let clientID = try register()
-        let page = try authorize(clientID, verifier: verifier, state: state)
+        let clientID = try await register()
+        let page = try await authorize(clientID, verifier: verifier, state: state)
         try #require(page.status == 200)
         let id = try #require(await broker.pendingRequest()?.id)
         await broker.decide(id, allow: true)
-        let location = try #require(try get("\(OAuthPages.waitPath)?request=\(id)").header("Location"))
+        let location = try #require(try await get("\(OAuthPages.waitPath)?request=\(id)").header("Location"))
         let code = try #require(Self.query(location)["code"])
         return (clientID, code)
     }
 
-    func exchange(_ code: String, clientID: String, verifier: String) throws -> RawReply {
-        try form([
+    func exchange(_ code: String, clientID: String, verifier: String) async throws -> RawReply {
+        try await form([
             ("grant_type", "authorization_code"), ("code", code), ("redirect_uri", Self.redirect),
             ("client_id", clientID), ("code_verifier", verifier), ("resource", resource)
         ])
     }
 
-    func refresh(_ token: String, clientID: String) throws -> RawReply {
-        try form([("grant_type", "refresh_token"), ("refresh_token", token), ("client_id", clientID)])
+    func refresh(_ token: String, clientID: String) async throws -> RawReply {
+        try await form([("grant_type", "refresh_token"), ("refresh_token", token), ("client_id", clientID)])
     }
 
     /// `tools/list` on `/mcp` with `token`.
-    func listTools(_ token: String) throws -> RawReply {
-        try raw(
+    func listTools(_ token: String) async throws -> RawReply {
+        try await raw(
             port: port,
             lines: ["POST /mcp HTTP/1.1", "Host: 127.0.0.1:\(port)", "Content-Type: application/json",
                     "Accept: application/json, text/event-stream", "Authorization: Bearer \(token)"],

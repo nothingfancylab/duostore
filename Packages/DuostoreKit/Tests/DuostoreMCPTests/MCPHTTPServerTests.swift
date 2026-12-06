@@ -32,14 +32,17 @@ private final class Occupier {
 @Suite(.serialized) struct MCPHTTPServerTests {
     @Test func missingAndUnknownTokensAre401() async throws {
         let fixture = try await Fixture.start(18800 ... 18802)
-        let none = try rawPost(fixture, extra: [])
+        let none = try await rawPost(fixture, extra: [])
         #expect(none.status == 401)
         #expect(none.headers.contains("WWW-Authenticate: Bearer"))
-        let wrong = try rawPost(fixture, extra: ["Authorization: Bearer dsk_\(String(repeating: "a", count: 43))"])
+        let wrong = try await rawPost(
+            fixture,
+            extra: ["Authorization: Bearer dsk_\(String(repeating: "a", count: 43))"]
+        )
         #expect(wrong.status == 401)
-        let malformed = try rawPost(fixture, extra: ["Authorization: Basic abc"])
+        let malformed = try await rawPost(fixture, extra: ["Authorization: Basic abc"])
         #expect(malformed.status == 401)
-        let long = try rawPost(fixture, extra: ["Authorization: Bearer \(String(repeating: "a", count: 300))"])
+        let long = try await rawPost(fixture, extra: ["Authorization: Bearer \(String(repeating: "a", count: 300))"])
         #expect(long.status == 401)
         #expect(!none.body.contains(fixture.token) && !wrong.headers.contains("dsk_"))
         await fixture.server.stop()
@@ -101,13 +104,17 @@ private final class Occupier {
 
     @Test func aWrongHostIs421AndBracketedIPv6IsRefused() async throws {
         let fixture = try await Fixture.start(18850 ... 18852)
-        #expect(try rawPost(fixture, extra: ["Authorization: Bearer \(fixture.token)"], host: "evil.example")
+        #expect(try await rawPost(fixture, extra: ["Authorization: Bearer \(fixture.token)"], host: "evil.example")
             .status == 421)
-        #expect(try rawPost(fixture, extra: ["Authorization: Bearer \(fixture.token)"], host: "127.0.0.1:1")
+        #expect(try await rawPost(fixture, extra: ["Authorization: Bearer \(fixture.token)"], host: "127.0.0.1:1")
             .status == 421)
-        #expect(try rawPost(fixture, extra: ["Authorization: Bearer \(fixture.token)"], host: "[::1]:\(fixture.port)")
-            .status == 421)
-        #expect(try rawPost(
+        #expect(try await rawPost(
+            fixture,
+            extra: ["Authorization: Bearer \(fixture.token)"],
+            host: "[::1]:\(fixture.port)"
+        )
+        .status == 421)
+        #expect(try await rawPost(
             fixture,
             extra: ["Authorization: Bearer \(fixture.token)"],
             host: "localhost:\(fixture.port)"
@@ -118,17 +125,17 @@ private final class Occupier {
     @Test func aForeignOriginIs403() async throws {
         let fixture = try await Fixture.start(18855 ... 18857)
         let auth = "Authorization: Bearer \(fixture.token)"
-        #expect(try rawPost(fixture, extra: [auth, "Origin: https://evil.example"]).status == 403)
-        #expect(try rawPost(fixture, extra: [auth, "Origin: null"]).status == 403)
-        #expect(try rawPost(fixture, extra: [auth, "Origin: http://127.0.0.1:\(fixture.port)"]).status != 403)
+        #expect(try await rawPost(fixture, extra: [auth, "Origin: https://evil.example"]).status == 403)
+        #expect(try await rawPost(fixture, extra: [auth, "Origin: null"]).status == 403)
+        #expect(try await rawPost(fixture, extra: [auth, "Origin: http://127.0.0.1:\(fixture.port)"]).status != 403)
         await fixture.server.stop()
     }
 
     @Test func otherMethodsAndPaths() async throws {
         let fixture = try await Fixture.start(18860 ... 18862)
-        let get = try raw(port: fixture.port, lines: ["GET /mcp HTTP/1.1", "Host: 127.0.0.1:\(fixture.port)"])
+        let get = try await raw(port: fixture.port, lines: ["GET /mcp HTTP/1.1", "Host: 127.0.0.1:\(fixture.port)"])
         #expect(get.status == 405)
-        let path = try raw(port: fixture.port, lines: ["POST /other HTTP/1.1", "Host: 127.0.0.1:\(fixture.port)"])
+        let path = try await raw(port: fixture.port, lines: ["POST /other HTTP/1.1", "Host: 127.0.0.1:\(fixture.port)"])
         #expect(path.status == 404)
         await fixture.server.stop()
     }
@@ -146,7 +153,7 @@ private final class Occupier {
         let fixture = try await Fixture.start(18868 ... 18869)
         let chunk = String(repeating: " ", count: 100_000)
         let body = (0 ..< 11).map { _ in "186a0\r\n\(chunk)\r\n" }.joined() + "0\r\n\r\n"
-        let reply = try raw(
+        let reply = try await raw(
             port: fixture.port,
             lines: ["POST /mcp HTTP/1.1", "Host: 127.0.0.1:\(fixture.port)", "Content-Type: application/json",
                     "Accept: application/json", "Authorization: Bearer \(fixture.token)",

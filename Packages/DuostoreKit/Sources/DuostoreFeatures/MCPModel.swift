@@ -257,33 +257,6 @@ public final class MCPModel {
         await load()
     }
 
-    public enum SetupClient: Sendable, CaseIterable {
-        case claudeCode
-        case cursor
-
-        public var title: String {
-            self == .claudeCode ? "Claude Code" : "Cursor"
-        }
-    }
-
-    /// The text that connects `client` to this server. It holds the address and the placeholder
-    /// `<token>`, never a token: the sheet puts the real one in when it copies.
-    public func setupLine(for client: SetupClient) -> String {
-        switch client {
-        case .claudeCode:
-            "claude mcp add --transport http duostore \(address) --header \"Authorization: Bearer <token>\""
-        case .cursor:
-            "{\"mcpServers\": {\"duostore\": {\"url\": \"\(address)\", "
-                + "\"headers\": {\"Authorization\": \"Bearer <token>\"}}}}"
-        }
-    }
-
-    /// The command that adds this server to Claude Code by its address alone: the client then signs in
-    /// by itself, after the person allows it in the app.
-    public var addByAddressLine: String {
-        "claude mcp add --transport http duostore \(address)"
-    }
-
     // MARK: Text
 
     /// "08:12" for a time on the same day as `now`, otherwise "Nov 26".

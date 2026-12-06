@@ -141,5 +141,21 @@ struct MCPModelLiveTests {
         #expect(mcp.setupLine(for: .claudeCode)
             == "claude mcp add --transport http duostore http://127.0.0.1:8765/mcp "
             + "--header \"Authorization: Bearer <token>\"")
+        #expect(mcp.setupLine(for: .vsCode).hasPrefix("{\"servers\": {\"duostore\": {\"type\": \"http\""))
+        #expect(mcp.setupLine(for: .codex).hasSuffix("--bearer-token-env-var DUOSTORE_TOKEN"))
+    }
+
+    @Test func addByAddressLinesHoldTheAddressAndNoTokenAndSkipClientsThatCannotSignIn() async {
+        let (_, mcp) = await liveModel()
+        #expect(MCPModel.SetupClient.signingIn == [.claudeCode, .codex, .claudeDesktop, .other])
+        for client in MCPModel.SetupClient.signingIn {
+            let line = try? #require(mcp.addByAddressLine(for: client))
+            #expect(line?.contains(mcp.address) == true)
+            #expect(line?.contains("token") == false && line?.contains("Bearer") == false)
+        }
+        #expect(mcp.addByAddressLine(for: .vsCode) == nil && mcp.addByAddressLine(for: .cursor) == nil)
+        #expect(mcp.addByAddressLine(for: .codex)
+            == "codex mcp add duostore --url http://127.0.0.1:8765/mcp\ncodex mcp login duostore")
+        #expect(mcp.addByAddressLine(for: .other) == "http://127.0.0.1:8765/mcp")
     }
 }

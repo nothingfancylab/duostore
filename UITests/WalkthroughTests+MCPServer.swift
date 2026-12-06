@@ -178,6 +178,10 @@ extension WalkthroughTests {
                     return true
                 }
             }
+            // Contrast is read from the screen: an element scrolled below the window's edge has none to read.
+            if issue.auditType == .contrast, let element = issue.element, !frame.contains(element.frame) {
+                return true
+            }
             var line = "type \(issue.auditType.rawValue): \(issue.compactDescription) (\(issue.detailedDescription))"
             if let element = issue.element {
                 let frame = element.frame

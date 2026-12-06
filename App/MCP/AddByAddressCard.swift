@@ -2,11 +2,13 @@ import AppKit
 import DuostoreFeatures
 import SwiftUI
 
-/// "Add by address": the command that adds the server to Claude Code with its address only. The client
-/// then signs in by itself and the app asks the person to allow it.
+/// "Add by address": what adds the server to the chosen client with its address only. The client then signs
+/// in by itself and the app asks the person to allow it. Clients that cannot sign in this way are named, with
+/// the token as their way in.
 struct AddByAddressCard: View {
     let mcp: MCPModel
 
+    @State private var client = MCPModel.SetupClient.claudeCode
     @State private var copied = false
     @State private var copyReset: Task<Void, Never>?
 
@@ -23,19 +25,24 @@ struct AddByAddressCard: View {
                 .buttonStyle(.duostore(.secondary))
                 .disabled(!mcp.app.isMCPServerAvailable)
                 .help(laterNote)
-                .accessibilityLabel(copied ? "Command copied" : "Copy the command for Claude Code")
+                .accessibilityLabel(copied ? "Copied" : "Copy the set-up text for \(client.title)")
                 .accessibilityHint(laterNote)
                 .accessibilityIdentifier("mcp.addByAddress.copy")
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(mcp.addByAddressLine)
+                ClientChoice(
+                    clients: MCPModel.SetupClient.signingIn, selection: $client,
+                    identifier: "mcp.addByAddress.client", perRow: 4
+                )
+                Text(line)
                     .font(Theme.Font.mono)
                     .foregroundStyle(Theme.Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("mcp.addByAddress.command")
-                line("Your client opens the browser, and Duostore asks you to allow it. The server must be on.")
-                line("A client that cannot sign in can still use a token.")
+                note(client.placement)
+                    .accessibilityIdentifier("mcp.addByAddress.placement")
+                note("Your client opens the browser, and Duostore asks you to allow it. " + MCPModel.tokenOnlyNote)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.Space.cardHorizontal)
@@ -47,7 +54,11 @@ struct AddByAddressCard: View {
         .onDisappear { copyReset?.cancel() }
     }
 
-    private func line(_ text: String) -> some View {
+    private var line: String {
+        mcp.addByAddressLine(for: client) ?? ""
+    }
+
+    private func note(_ text: String) -> some View {
         Text(text)
             .font(Theme.Font.body)
             .foregroundStyle(Theme.Color.textSecondary)
@@ -62,9 +73,9 @@ struct AddByAddressCard: View {
     private func copy() {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(mcp.addByAddressLine, forType: .string)
+        pasteboard.setString(line, forType: .string)
         copied = true
-        AccessibilityNotification.Announcement("Command copied").post()
+        AccessibilityNotification.Announcement("Copied").post()
         copyReset?.cancel()
         copyReset = Task {
             try? await Task.sleep(for: .seconds(1.5))

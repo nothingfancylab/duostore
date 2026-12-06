@@ -85,19 +85,16 @@ struct NewTokenSheet: View {
             .foregroundStyle(Theme.Color.textMuted)
             .fixedSize(horizontal: false, vertical: true)
             secret(token, label: "Access token. Hidden from assistive technology; use Copy.", id: "mcp.newToken.value")
-            // Two plain buttons rather than a segmented control, whose segments the audit reports as undescribed.
-            HStack(spacing: 8) {
-                ForEach(MCPModel.SetupClient.allCases, id: \.self) { client in
-                    Button(client.title) { setup = client }
-                        .buttonStyle(.duostore(setup == client ? .primary : .secondary, size: .regular))
-                        .accessibilityLabel("Set-up line for \(client.title)")
-                        .accessibilityAddTraits(setup == client ? .isSelected : [])
-                        .accessibilityIdentifier("mcp.newToken.client.\(client.title)")
-                }
-                Spacer(minLength: 0)
-            }
+            ClientChoice(
+                clients: MCPModel.SetupClient.allCases, selection: $setup, identifier: "mcp.newToken.client"
+            )
             secret(line, label: "Set-up line with the token. Hidden from assistive technology; use Copy.",
                    id: "mcp.newToken.line")
+            Text(setup.placement)
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Color.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("mcp.newToken.placement")
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button(copied ? "Copied" : "Copy") { copy(line) }

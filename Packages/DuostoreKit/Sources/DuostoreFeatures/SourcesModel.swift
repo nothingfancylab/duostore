@@ -38,14 +38,19 @@ public enum SourceAction: String, CaseIterable, Hashable, Sendable {
 /// A source row's app chips: the first few names, then a "+N more" chip.
 public struct AppChipList: Equatable, Sendable {
     public let shown: [String]
-    public let hiddenCount: Int
-    /// Every name, for the tooltip and the accessibility label.
+    /// The names after the shown ones, for the "+N more" chip's accessibility label.
+    public let hidden: [String]
+    /// Every name, for the tooltip.
     public let allNames: String
 
-    public init(shown: [String], hiddenCount: Int, allNames: String) {
+    public init(shown: [String], hidden: [String], allNames: String) {
         self.shown = shown
-        self.hiddenCount = hiddenCount
+        self.hidden = hidden
         self.allNames = allNames
+    }
+
+    public var hiddenCount: Int {
+        hidden.count
     }
 
     /// "+26 more", or nil when every name is shown.
@@ -191,7 +196,7 @@ public final class SourcesModel {
     public static func chips(_ names: [String]) -> AppChipList {
         AppChipList(
             shown: Array(names.prefix(chipLimit)),
-            hiddenCount: max(names.count - chipLimit, 0),
+            hidden: Array(names.dropFirst(chipLimit)),
             allNames: names.joined(separator: ", ")
         )
     }

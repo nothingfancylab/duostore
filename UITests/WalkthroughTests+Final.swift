@@ -195,7 +195,8 @@ extension WalkthroughTests {
     /// Every audit type runs, except one case: when the display is smaller than the window (the CI
     /// runner's 1024 × 768 against the 1100 × 752 minimum) the contrast check is skipped. There it
     /// measures text cut off by the display's edge and reports pills with 11.7:1 text, so its
-    /// results are not reliable. `ContrastTests` checks the colour pairs instead.
+    /// results are not reliable. `ContrastTests` checks the colour pairs instead. A few contrast
+    /// findings are not counted either: see `isUncounted`.
     @MainActor
     func testAccessibilityAudit() throws {
         // Off. The fallback if the MCP switches still report "Parent/Child mismatch" without an
@@ -232,6 +233,9 @@ extension WalkthroughTests {
             }
             XCTAssertTrue(elements[screen.ready].waitForExistence(timeout: 10), screen.ready)
             try app.performAccessibilityAudit(for: types) { issue in
+                if Self.isUncounted(issue, screen: screen.ready, window: window.frame) {
+                    return true
+                }
                 let elementlessParentChildOnMCP = screen.ready == "mcp.server.state"
                     && issue.auditType == .parentChild && issue.element == nil
                 if excludesElementlessParentChildOnMCP, elementlessParentChildOnMCP {

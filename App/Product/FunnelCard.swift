@@ -63,13 +63,21 @@ private struct FunnelStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(step.title)
-                .font(Theme.Font.sub)
-                .foregroundStyle(Theme.Color.textMuted)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            value
-                .frame(height: 28, alignment: .leading)
+            // The element that reads the step is the title and value only: one spanning the bar too is
+            // measured by the contrast audit against the bar's fill.
+            VStack(alignment: .leading, spacing: 8) {
+                Text(step.title)
+                    .font(Theme.Font.sub)
+                    .foregroundStyle(Theme.Color.textMuted)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                value
+                    .frame(height: 28, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(ProductModel.funnelLabel(step, isFirst: isFirst))
             RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .fill(Theme.Color.sidebar)
                 .frame(height: 96)
@@ -82,16 +90,16 @@ private struct FunnelStepView: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
+                .accessibilityHidden(true)
+            // Read with the step above ("9.3% of previous" is in its label).
             Text(ProductModel.ofPreviousText(step, isFirst: isFirst) ?? " ")
                 .font(Theme.Font.sub)
                 .foregroundStyle(Theme.Color.textMuted)
                 .monospacedDigit()
                 .lineLimit(1)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel(ProductModel.funnelLabel(step, isFirst: isFirst))
     }
 
     @ViewBuilder private var value: some View {

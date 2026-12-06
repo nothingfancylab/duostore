@@ -178,7 +178,7 @@ struct SourceRow: View {
 }
 
 /// The apps that use a source as small chips: at most four, then "+N more" (split by
-/// `SourcesModel.chips`). The tooltip and the "+N more" chip's accessibility label list every name.
+/// `SourcesModel.chips`). The tooltip lists every name; the "+N more" chip's accessibility label the rest.
 struct AppChips: View {
     let chips: AppChipList
     /// The "+N more" chip's identifier.
@@ -202,14 +202,14 @@ struct AppChips: View {
         FlowLayout(spacing: 4) {
             ForEach(Array(chips.shown.enumerated()), id: \.offset) { _, name in
                 chip(name)
-                    // With an overflow, the "+N more" chip reads the whole list instead.
-                    .accessibilityHidden(chips.hiddenCount > 0)
             }
             if let more = chips.moreTitle {
+                // Reads the names it stands for. The shown chips stay readable: hiding them gives this
+                // chip the frame of the whole list, which the contrast audit then measures.
                 chip(more)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isStaticText)
-                    .accessibilityLabel("\(more). All apps: \(chips.allNames)")
+                    .accessibilityLabel("\(more): \(chips.hidden.joined(separator: ", "))")
                     .accessibilityIdentifier(identifier)
             }
         }

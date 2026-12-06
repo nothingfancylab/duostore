@@ -227,19 +227,30 @@ final class WalkthroughTests: XCTestCase {
         }
     }
 
-    /// Scrolls the screen until `element` can be clicked (macOS does not scroll for a click).
+    /// Scrolls the screen until `element`, top to bottom, is inside the visible part of its scroll view
+    /// (macOS does not scroll for a click). `isHittable` alone is not enough: it is already true
+    /// while the element straddles the window's bottom edge, and the click at its centre then lands
+    /// outside the window.
     @MainActor
     func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         let scrollView = app.scrollViews.containing(.any, identifier: element.identifier).firstMatch
+        func isRevealed() -> Bool {
+            guard element.isHittable else { return false }
+            let frame = element.frame
+            let visible = scrollView.frame
+            return frame.minY >= visible.minY - 0.5 && frame.maxY <= visible.maxY + 0.5
+        }
         var tries = 0
-        while !element.isHittable, tries < 30 {
-            scrollView.scroll(byDeltaX: 0, deltaY: -200)
+        while !isRevealed(), tries < 30 {
+            // Up when the element is above the visible part, otherwise down (also while it does not exist yet).
+            let isAbove = element.exists && element.frame.minY < scrollView.frame.minY
+            scrollView.scroll(byDeltaX: 0, deltaY: isAbove ? 200 : -200)
             tries += 1
         }
-        if !element.isHittable {
+        if !isRevealed() {
             // Too far: come back up.
             tries = 0
-            while !element.isHittable, tries < 30 {
+            while !isRevealed(), tries < 30 {
                 scrollView.scroll(byDeltaX: 0, deltaY: 200)
                 tries += 1
             }

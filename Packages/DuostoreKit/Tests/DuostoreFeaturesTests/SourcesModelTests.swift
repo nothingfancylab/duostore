@@ -90,6 +90,7 @@ struct SourcesModelTests {
         #expect(four.shown == names(4) && four.hiddenCount == 0)
         let five = SourcesModel.chips(names(5))
         #expect(five.shown == names(4) && five.hiddenCount == 1 && five.moreTitle == "+1 more")
+        #expect(five.hidden == ["App 4"])
         let thirty = SourcesModel.chips(names(30))
         #expect(thirty.shown.count == 4 && thirty.hiddenCount == 26 && thirty.moreTitle == "+26 more")
         #expect(thirty.allNames == names(30).joined(separator: ", "))

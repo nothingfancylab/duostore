@@ -1,0 +1,176 @@
+name: Release
+
+# A tag "v<version>" on main builds the app, signs it with a Developer ID certificate, has Apple notarize it
+# and attaches the disk image to a draft release. The owner reads the draft and publishes it.
+#
+# Secrets, set by the repository owner (Settings › Secrets and variables › Actions):
+#   DEVELOPER_ID_P12           the Developer ID Application certificate and key, as base64 of the .p12 file
+#   DEVELOPER_ID_P12_PASSWORD  the password of that .p12 file
+#   APPLE_TEAM_ID              the team the certificate belongs to
+#   NOTARY_KEY_P8              an App Store Connect API key for notarization, as base64 of the .p8 file
+#   NOTARY_KEY_ID              that key's Key ID
+#   NOTARY_ISSUER_ID           that key's Issuer ID
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Same image as ci.yml.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (v4)
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the secrets are set
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          missing=0
+          for name in DEVELOPER_ID_P12 DEVELOPER_ID_P12_PASSWORD APPLE_TEAM_ID NOTARY_KEY_P8 NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is not set. See the top of .github/workflows/release.yml."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check the tag
+        run: |
+          version=$(sed -n 's/^MARKETING_VERSION = //p' Config/Base.xcconfig)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag is $TAG but Config/Base.xcconfig says version $version (expected v$version)."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tagged commit is not on main."
+            exit 1
+          fi
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - name: Install tools
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      # A keychain of this job only, deleted in the last step.
+      - name: Import the signing certificate
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password=$(uuidgen)
+          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$DEVELOPER_ID_P12_PASSWORD" \
+            -k "$keychain" -T /usr/bin/codesign > /dev/null
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+
+      - name: Archive (Developer ID signed)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: >
+          xcodebuild -project Duostore.xcodeproj -scheme Duostore -configuration Release
+          -destination 'generic/platform=macOS' -archivePath "$RUNNER_TEMP/Duostore.xcarchive"
+          CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application"
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" OTHER_CODE_SIGN_FLAGS=--timestamp
+          archive
+
+      # The signature names the certificate's holder: the checks print pass or fail, not the signature.
+      - name: Check the signature
+        run: |
+          app="$RUNNER_TEMP/Duostore.xcarchive/Products/Applications/Duostore.app"
+          codesign --verify --deep --strict "$app"
+          entitlements=$(codesign -d --entitlements - --xml "$app" 2> /dev/null)
+          for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.network.server; do
+            if ! printf '%s' "$entitlements" | grep -q "$key"; then
+              echo "::error::The signed app lacks the entitlement $key."
+              exit 1
+            fi
+          done
+          if ! codesign -d --verbose=2 "$app" 2>&1 | grep -q "flags=.*runtime"; then
+            echo "::error::The signed app does not use the hardened runtime."
+            exit 1
+          fi
+
+      - name: Notarize the app
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          app="$RUNNER_TEMP/Duostore.xcarchive/Products/Applications/Duostore.app"
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Duostore.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/Duostore.zip" --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --output-format json \
+            > "$RUNNER_TEMP/notary-app.json"
+          status=$(plutil -extract status raw "$RUNNER_TEMP/notary-app.json")
+          echo "Notarization of the app: $status"
+          [ "$status" = "Accepted" ]
+          xcrun stapler staple "$app" > /dev/null
+          xcrun stapler validate "$app" > /dev/null
+
+      - name: Make and notarize the disk image
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          app="$RUNNER_TEMP/Duostore.xcarchive/Products/Applications/Duostore.app"
+          image="$RUNNER_TEMP/Duostore-${TAG#v}.dmg"
+          folder="$RUNNER_TEMP/image"
+          mkdir "$folder"
+          ditto "$app" "$folder/Duostore.app"
+          ln -s /Applications "$folder/Applications"
+          hdiutil create -volname Duostore -srcfolder "$folder" -fs HFS+ -format UDZO "$image" > /dev/null
+          codesign --sign "Developer ID Application" --timestamp "$image"
+          xcrun notarytool submit "$image" --key "$RUNNER_TEMP/notary.p8" \
+            --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --output-format json \
+            > "$RUNNER_TEMP/notary-image.json"
+          status=$(plutil -extract status raw "$RUNNER_TEMP/notary-image.json")
+          echo "Notarization of the disk image: $status"
+          [ "$status" = "Accepted" ]
+          xcrun stapler staple "$image" > /dev/null
+          xcrun stapler validate "$image" > /dev/null
+          spctl --assess --type open --context context:primary-signature "$image" > /dev/null 2>&1
+          spctl --assess --type execute "$folder/Duostore.app" > /dev/null 2>&1
+          shasum -a 256 "$image" | sed "s|$RUNNER_TEMP/||" > "$image.sha256"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$TAG" "$IMAGE" "$IMAGE.sha256" --draft --verify-tag --generate-notes
+          --title "Duostore ${TAG#v}"
+
+      - name: Remove the keychain and the keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"

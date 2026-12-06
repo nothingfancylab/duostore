@@ -13,6 +13,9 @@ import Testing
         #expect(page.status == 200)
         #expect(page.body.contains("Approve this in Duostore"))
         #expect(!page.body.contains("<script"))
+        // The mark is drawn in the page: nothing is loaded from anywhere.
+        #expect(page.body.contains("<svg") && !page.body.contains("<img") && !page.body.contains("src="))
+        #expect(!page.body.contains("https://") && !page.body.contains("url(http"))
         let request = try #require(await fixture.broker.pendingRequest())
         #expect(request.clientName == "Claude Code")
         #expect(request.redirectHost == "localhost")

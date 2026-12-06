@@ -2,7 +2,7 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// Product detail for one app: header, funnel and release health, traffic, countries and reviews.
+/// Product detail for one app: header, funnel, release health and ad revenue, traffic, countries and reviews.
 /// `RouteHost` gives it `.id(appID)`, so another app gets a new screen and model, never the
 /// previous app's numbers.
 struct ProductScreen: View {
@@ -34,7 +34,10 @@ struct ProductScreen: View {
                 ProductHeader(product: product)
                 FlexRow(minimumWidths: [560, 360], weights: [3, 2]) {
                     FunnelCard(product: product)
-                    ReleaseHealthCard(product: product)
+                    VStack(alignment: .leading, spacing: Theme.Space.section) {
+                        ReleaseHealthCard(product: product)
+                        AdsCard(product: product)
+                    }
                 }
                 TrafficTable(product: product)
                 // As in the mock-up: side by side (flex 2 : 3) when wide, stacked when narrow.

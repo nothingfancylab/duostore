@@ -88,6 +88,7 @@ private struct ListingPill: View {
     let text: String
     let level: StatusLevel
     let statusLabel: String
+    var readsStatus = true
 
     init(listing: StoreListing) {
         store = listing.store
@@ -99,15 +100,19 @@ private struct ListingPill: View {
     /// A store the app is on without a listing: its release status is not read.
     init(store: Store) {
         self.store = store
-        text = "\(store.displayName) release status not read"
+        text = "\(store.displayName) · reviews only"
         level = .inactive
         statusLabel = "Not read"
+        readsStatus = false
     }
 
     private var source: String {
+        guard readsStatus else {
+            return "Duostore reads reviews from \(store.displayName). The version and release status are not read."
+        }
         switch store {
-        case .appStore: "Source: App Store Connect version status"
-        case .googlePlay: "Source: Google Play production track"
+        case .appStore: return "Source: App Store Connect version status"
+        case .googlePlay: return "Source: Google Play production track"
         }
     }
 

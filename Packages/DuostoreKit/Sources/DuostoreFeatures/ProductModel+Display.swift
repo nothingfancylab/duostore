@@ -11,6 +11,10 @@ public extension ProductModel {
 
     private nonisolated static let locale = Locale(identifier: "en_US")
 
+    /// Under the Ad revenue card's figures.
+    nonisolated static let adsNote = "Estimated by AdMob; it can still change them for a few days. "
+        + "They show beside net revenue, never added to it."
+
     // MARK: Funnel
 
     /// "31% of previous" (one decimal when it is not zero, as in "7.5%"); "—" when a later step has

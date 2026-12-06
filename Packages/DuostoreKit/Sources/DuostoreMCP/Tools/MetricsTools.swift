@@ -48,6 +48,7 @@ extension ToolRouter {
             "reviewsWaiting": .int(snapshot.reviewsWaiting),
             "analytics": Self.analytics(snapshot),
             "usage": snapshot.usage.map(Encode.stream) ?? .null,
+            "usageStreams": .array(snapshot.usageStreams.map(Encode.stream)),
             "ads": snapshot.ads.map(Encode.adRevenue) ?? .null
         ]
         return ToolResult(

@@ -37,6 +37,7 @@ struct ProductScreen: View {
                     VStack(alignment: .leading, spacing: Theme.Space.section) {
                         ReleaseHealthCard(product: product)
                         AdsCard(product: product)
+                        UsageCard(product: product)
                     }
                 }
                 TrafficTable(product: product)

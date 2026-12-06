@@ -12,6 +12,9 @@ public extension ProductModel {
     private nonisolated static let locale = Locale(identifier: "en_US")
 
     /// Under the Ad revenue card's figures.
+    nonisolated static let usageNote = "Active a day is the average of each day’s distinct active users. "
+        + "Streams are not added up: a person can use both. Google Analytics can still change the last 3 days."
+
     nonisolated static let adsNote = "Estimated by AdMob; it can still change them for a few days. "
         + "They show beside net revenue, never added to it."
 

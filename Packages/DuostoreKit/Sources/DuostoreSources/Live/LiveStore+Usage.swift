@@ -54,6 +54,17 @@ extension LiveStore {
         return usage(stream, data, days: DayRanges(query.range, now: query.now).current)
     }
 
+    /// The users of every stream matched to `app` that the store filter shows, iOS first: an app on both stores
+    /// has two. Empty when there is none or the streams could not be read.
+    func usageStreams(of app: AppID, _ query: MetricQuery) -> [StreamUsage] {
+        guard let data = firebase, let streams = data.streams else { return [] }
+        let days = DayRanges(query.range, now: query.now).current
+        return streams
+            .filter { matchedApp($0) == app && Self.shows($0.platform, query.store) }
+            .sorted { ($0.platform == "iOS" ? 0 : 1, $0.id) < ($1.platform == "iOS" ? 0 : 1, $1.id) }
+            .map { usage($0, data, days: days) }
+    }
+
     private func usage(_ stream: AnalyticsStream, _ data: FirebaseAnalyticsData, days: [Date]) -> StreamUsage {
         let shown = Set(days)
         let rows = data.days.filter { $0.streamID == stream.id && shown.contains($0.day) }

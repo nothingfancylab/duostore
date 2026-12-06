@@ -106,6 +106,31 @@ struct FirebaseAnalyticsSyncTests {
             .contains { $0.text.contains("Google Play gives no current") } == true)
     }
 
+    @Test func anAppOnBothStoresHasBothStreamsAndTheStoreFilterPicks() async throws {
+        let transport = ScriptedTransport()
+        try secrets.save(Support.secret(), account: Support.account)
+        try secrets.save(GooglePlayFixtures.secret(packages: "example.app1"), account: SourceKind.googlePlay.rawValue)
+        try secrets.save(Fixtures.secret(), account: SourceKind.firebaseAnalytics.rawValue)
+        Support.scriptSync(transport, Support.apps(1))
+        GooglePlayFixtures.scriptSync(transport, ["example.app1": [GooglePlayFixtures.review("r1")]])
+        Fixtures.scriptSync(transport, streams: Fixtures.streams(package: "example.app1"))
+        let sync = SourceSync(secrets: secrets, transport: transport, now: { [clock] in clock.now })
+        await sync.start()
+        await sync.stop()
+        let app = try #require(try await sync.store.apps().first)
+        #expect(app.stores == [.appStore, .googlePlay])
+
+        let all = try await sync.store.product(app.id, query)
+        #expect(all.usageStreams.map(\.streamID) == [Fixtures.iosStream, Fixtures.androidStream])
+        #expect(all.usageStreams.map(\.newUsers) == [70, 70])
+        // Adoption stays on the iOS stream, whose versions are the App Store's.
+        #expect(all.usage?.streamID == Fixtures.iosStream)
+        let appStore = MetricQuery(store: .only(.appStore), range: .last7Days, now: clock.now)
+        #expect(try await sync.store.product(app.id, appStore).usageStreams.map(\.platform) == ["iOS"])
+        let googlePlay = MetricQuery(store: .only(.googlePlay), range: .last7Days, now: clock.now)
+        #expect(try await sync.store.product(app.id, googlePlay).usageStreams.map(\.platform) == ["Android"])
+    }
+
     @Test func withoutFirebaseAdoptionAsksForIt() async throws {
         let transport = ScriptedTransport()
         try secrets.save(Support.secret(), account: Support.account)
@@ -118,6 +143,7 @@ struct FirebaseAnalyticsSyncTests {
         let adoption = try #require(product.health.rows.first { $0.title == "Adoption" })
         #expect(adoption.current == .notConnected(.firebaseAnalytics))
         #expect(product.usage == nil)
+        #expect(product.usageStreams.isEmpty)
         #expect(try await sync.store.overview(query).usage == nil)
     }
 
@@ -173,6 +199,9 @@ struct FirebaseAnalyticsSyncTests {
         #expect(!app.isError, "\(app.text)")
         let appBody = try JSONDecoder().decode(JSONValue.self, from: Data(app.text.utf8))
         #expect(appBody["data"]?["usage"]?["streamId"] == .string(Fixtures.iosStream))
+        let streams = try #require(appBody["data"]?["usageStreams"]?.arrayValue)
+        #expect(streams.map { $0["streamId"] } == [.string(Fixtures.iosStream)])
+        #expect(streams.first?["activeUsersAverage"] == 100)
         #expect(!app.text.contains(Fixtures.property))
     }
 

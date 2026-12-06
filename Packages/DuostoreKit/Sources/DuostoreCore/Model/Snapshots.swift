@@ -230,6 +230,9 @@ public struct ProductSnapshot: Equatable, Sendable {
     public let impressions: Double?
     /// The users of the analytics stream matched to this app over the range; nil when there is none.
     public let usage: StreamUsage?
+    /// Every analytics stream matched to this app that the store filter shows, over the range: an app on both
+    /// stores has its iOS and its Android stream. Empty when there is none.
+    public let usageStreams: [StreamUsage]
     /// The ad source's estimated earnings of the ad app matched to this app over the range; nil for none.
     public let ads: AdRevenue?
 
@@ -244,10 +247,12 @@ public struct ProductSnapshot: Equatable, Sendable {
         analytics: AnalyticsState? = nil,
         impressions: Double? = nil,
         usage: StreamUsage? = nil,
+        usageStreams: [StreamUsage] = [],
         ads: AdRevenue? = nil
     ) {
         self.ads = ads
         self.usage = usage
+        self.usageStreams = usageStreams
         self.impressions = impressions
         self.app = app
         self.funnel = funnel

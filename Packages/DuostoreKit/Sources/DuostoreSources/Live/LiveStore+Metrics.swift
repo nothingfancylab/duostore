@@ -111,7 +111,8 @@ extension LiveStore: MetricsRepository {
             reviewsWaiting: allReviews.needsReplyCount(query.store, app: id),
             provenance: provenance,
             analytics: analyticsState,
-            impressions: figures?.impressions, usage: usage(of: id, query), ads: ads(of: id, query)
+            impressions: figures?.impressions, usage: usage(of: id, query),
+            usageStreams: usageStreams(of: id, query), ads: ads(of: id, query)
         )
     }
 

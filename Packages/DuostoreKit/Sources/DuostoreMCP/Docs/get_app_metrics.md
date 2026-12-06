@@ -13,11 +13,12 @@ One app's funnel, release health, traffic sources and countries.
 
 data.range and data.store (the values used), data.app (as in list_apps), data.funnel (title, value, ofPrevious), data.health (current and previous version,
 rows with current and previous values), data.traffic (source, downloads, pageViews, netRevenue, adSpend, roas, share),
-data.countries (country, downloads, netRevenue, toPaid), data.reviewsWaiting (reviews waiting for a reply), data.analytics, data.usage and data.ads.
+data.countries (country, downloads, netRevenue, toPaid), data.reviewsWaiting (reviews waiting for a reply), data.analytics, data.usage, data.usageStreams and data.ads.
 
 ## Users (Firebase Analytics)
 
-data.usage is null unless Firebase Analytics is connected and one of the property's data streams measures this app (an App Store app by its bundle ID, a Google Play app by its package name). Otherwise it is one stream as in get_overview's data.usage.streams: daily active users over the range (never added up across days), their average, and new users and sessions summed over the range.
+data.usage is null unless Firebase Analytics is connected and one of the property's data streams measures this app (an App Store app by its bundle ID, a Google Play app by its package name). Otherwise it is one stream as in get_overview's data.usage.streams: daily active users over the range (never added up across days), their average, and new users and sessions summed over the range. For an app on both stores it is the iOS stream, whatever the store parameter.
+data.usageStreams is every stream that measures this app and that the store parameter shows, each in that same shape, iOS first: an app on both stores has its iOS and its Android stream with "all", one of them with "appStore" or "googlePlay". It is empty when there is none. Active users are never added up across streams: the same person can use both.
 The release health "Adoption" row is the share of the last 7 days' active users of that stream on the current and on the previous version, as display text such as "75%"; someone who updated in those days counts on both versions. It is {"value": null, "reason": "not_connected", "source": "firebaseAnalytics"} without Firebase Analytics, and not_available_from_source when no stream matches the app, the stream had no users, or the version is not known (Google Play apps have no version in this version).
 
 ## Ad earnings (AdMob)

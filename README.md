@@ -8,7 +8,7 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 
 **Privacy promise:** no backend, no telemetry, no analytics. The app talks only to the services you connect. See [PRIVACY.md](PRIVACY.md).
 
-**Status:** early preview. App Store Connect can be connected: your apps, their version status and their reviews, with replies to reviews. Everything else runs on sample data for now, and the other sources are not built yet.
+**Status:** early preview. You can connect your own accounts: App Store Connect, Google Play, RevenueCat, Firebase Analytics and AdMob. There is no download yet; you build it from source (see [Install](#install)). What works and what is still missing is in the [Roadmap](#roadmap).
 
 ## What it looks like
 
@@ -21,6 +21,16 @@ Duostore is a native macOS app that gives you one local dashboard for your App S
 ![The MCP screen on sample data: server state, the tools an assistant can use with their switches, connected clients and recent activity](docs/screenshots/mcp.png)
 
 More screenshots: [Sources](docs/screenshots/sources.png) and [the command palette](docs/screenshots/palette.png). Every image shows invented apps and numbers from the sample data.
+
+## Install
+
+There is no ready-made download yet. For now:
+
+1. Install Xcode 26 or later on macOS 26.
+2. Follow [Build from source](#build-from-source) below.
+3. Open the built app, or run it from Xcode.
+
+A signed and notarized download on the Releases page is on the [Roadmap](#roadmap).
 
 ## Try it without connecting anything
 
@@ -150,6 +160,26 @@ Documentation gate: an assistant must call `read_doc` for a tool and pass the `d
 | `esc` | Close the palette, a sheet or a popover |
 
 Single-letter keys do nothing while you are typing in a text field.
+
+## Roadmap
+
+Works today:
+
+- **App Store Connect:** apps, version status, reviews and replies, downloads and net revenue from sales reports, ratings from Apple's public lookup, and page views and traffic sources from Apple's analytics reports.
+- **Google Play:** reviews and replies.
+- **RevenueCat:** active subscriptions, trials, MRR and revenue for the project.
+- **Firebase Analytics:** active users, new users and sessions per data stream, and version adoption.
+- **AdMob:** estimated ad earnings and impressions, shown beside net revenue.
+- **The app:** one display currency for every amount, an app that is on both stores shown once, sample data to try every screen, and everything kept on this Mac between launches.
+- **MCP:** a local server with the same data as the screens, clients added by address with a sign-in you allow in the app, static tokens, a switch per tool, and replies to reviews (off by default).
+
+Not built yet:
+
+- **A download:** a signed and notarized build on the Releases page, and updates from inside the app.
+- **Google Play:** version status, downloads, revenue and ratings.
+- **Apple Search Ads and Google Ads:** ad spend, installs and conversions.
+- **Crashes:** Firebase Crashlytics has no public API, so crash data waits for another source.
+- **Running in the background:** the MCP server and sync work only while the app is open.
 
 ## Build from source
 

@@ -1,3 +1,4 @@
+import AppKit
 import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
@@ -23,31 +24,13 @@ struct ConnectForm: View {
                 .foregroundStyle(Theme.Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
 
-            if !model.descriptor.note.isEmpty, !model.isEditing {
-                help(model.descriptor.note)
-                    .accessibilityIdentifier("connect.note")
+            // The steps and fields scroll when the form is taller than the display; the error and the
+            // buttons below stay in view.
+            ScrollView {
+                fields
+                    .padding(.horizontal, Self.focusRingInset)
             }
-
-            if !model.descriptor.steps.isEmpty, !model.isEditing {
-                steps
-            }
-
-            ForEach(model.readOnlyFields, id: \.id) { field in
-                readOnlyField(field)
-            }
-
-            if model.keepsKey {
-                help(ConnectModel.keyStays)
-                    .accessibilityIdentifier("connect.keyStays")
-            }
-
-            ForEach(model.inputFields, id: \.id) { field in
-                switch field.kind {
-                case .text: textField(field)
-                case let .keyFile(extensions): keyField(field, extensions: extensions)
-                case .secret: secretField(field)
-                }
-            }
+            .padding(.horizontal, -Self.focusRingInset)
 
             if let error = model.error {
                 InlineProblem(message: error, identifier: "connect.error")
@@ -80,9 +63,56 @@ struct ConnectForm: View {
                     .accessibilityIdentifier("connect.submit")
             }
         }
+        .frame(maxHeight: Self.maxHeight)
         .interactiveDismissDisabled(model.isConnecting)
         .task { await model.loadCurrentValues() }
         .onDisappear { model.cancel() }
+    }
+
+    /// Room for a text field's focus ring, which the scroll view would cut off at its edge.
+    private static let focusRingInset: CGFloat = 4
+
+    /// The tallest the form may be so that the sheet, which hangs from the main window's title bar, ends above
+    /// the bottom of the display (and the Dock).
+    private static var maxHeight: CGFloat {
+        let window = NSApp.mainWindow
+        guard let screen = window?.screen ?? NSScreen.main else { return 640 }
+        let visible = screen.visibleFrame
+        let top = min(window?.frame.maxY ?? visible.maxY, visible.maxY)
+        // The title bar above the sheet, the sheet's own padding and a margin at the bottom.
+        let around = 56 + 2 * Theme.Space.page + 16
+        return max(320, top - visible.minY - around)
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.section) {
+            if !model.descriptor.note.isEmpty, !model.isEditing {
+                help(model.descriptor.note)
+                    .accessibilityIdentifier("connect.note")
+            }
+
+            if !model.descriptor.steps.isEmpty, !model.isEditing {
+                steps
+            }
+
+            ForEach(model.readOnlyFields, id: \.id) { field in
+                readOnlyField(field)
+            }
+
+            if model.keepsKey {
+                help(ConnectModel.keyStays)
+                    .accessibilityIdentifier("connect.keyStays")
+            }
+
+            ForEach(model.inputFields, id: \.id) { field in
+                switch field.kind {
+                case .text: textField(field)
+                case let .keyFile(extensions): keyField(field, extensions: extensions)
+                case .secret: secretField(field)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A stored value the edit form shows but does not change, such as the Key ID.

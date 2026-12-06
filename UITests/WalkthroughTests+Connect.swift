@@ -34,9 +34,9 @@ extension WalkthroughTests {
         submit.click()
         expect(error, says: "Enter the Issuer ID.")
 
-        type("00000000-0000-0000-0000-000000000000", into: elements["connect.field.issuerID"])
-        type("DEMOKEY01", into: elements["connect.field.keyID"])
-        type("80000001", into: elements["connect.field.vendorNumber"])
+        type("00000000-0000-0000-0000-000000000000", into: elements["connect.field.issuerID"], app: app)
+        type("DEMOKEY01", into: elements["connect.field.keyID"], app: app)
+        type("80000001", into: elements["connect.field.vendorNumber"], app: app)
         submit.click()
         expect(error, says: "Choose the private key file.")
 
@@ -71,8 +71,10 @@ extension WalkthroughTests {
         XCTAssertFalse(elements["sources.row.appStoreConnect.disconnect"].exists)
     }
 
-    private func type(_ text: String, into field: XCUIElement) {
+    /// The form scrolls when it is taller than the display, so the field is brought into view first.
+    private func type(_ text: String, into field: XCUIElement, app: XCUIApplication) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        reveal(field, in: app)
         field.click()
         field.typeText(text)
     }
@@ -85,6 +87,7 @@ extension WalkthroughTests {
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: button)
         wait(for: [enabled], timeout: 5)
+        reveal(button, in: app)
         button.click()
     }
 

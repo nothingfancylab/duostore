@@ -28,8 +28,6 @@ apps list is empty; the figures are in get_overview's data.ads and get_app_metri
 accepts the sign-in (revoked, or 7 days passed with the consent screen in Testing), it is "needsAction" with the
 detail "Google signed Duostore out of AdMob. Connect it again." AdMob is connected only in the app, with a Google
 sign-in in the browser; no tool signs in or touches its credentials.
-Firebase Crashlytics cannot be connected: its detail says that crash data has no public API and is not available in
-this version.
 The detail of a synced App Store Connect source also says what is missing and what the person does in the app:
 without a vendor number, "Add your vendor number in Sources › App Store Connect › Edit…"; with a key whose role
 cannot read sales reports, which roles can and that another key means disconnecting and connecting again.

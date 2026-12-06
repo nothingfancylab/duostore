@@ -80,6 +80,7 @@ final class WalkthroughTests: XCTestCase {
 
         let reply = elements["overview.waiting.reply.0"]
         XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        reveal(reply, in: app)
         reply.click()
         let field = elements["reply.text"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -87,6 +88,7 @@ final class WalkthroughTests: XCTestCase {
         field.typeText("Thanks for the report.")
         let send = elements["reply.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 5))
+        reveal(send, in: app)
         send.click()
         let composer = elements["reply.composer"]
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: composer)
@@ -333,10 +335,10 @@ extension WalkthroughTests {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         XCTAssertFalse(toggle.isEnabled, "Turn on is disabled in the preview")
         XCTAssertFalse(elements["mcp.server.copy"].isEnabled, "Copy address is disabled in the preview")
-        let later = "The MCP server arrives in a later version."
-        let laterNote = elements["mcp.server.laterNote"]
-        XCTAssertTrue(laterNote.waitForExistence(timeout: 5), "Turn on explains why it is off")
-        XCTAssertTrue(laterNote.label == later || (laterNote.value as? String) == later)
+        let reason = "The MCP server does not run in this preview, so it cannot be turned on."
+        let previewNote = elements["mcp.server.previewNote"]
+        XCTAssertTrue(previewNote.waitForExistence(timeout: 5), "Turn on explains why it is off")
+        XCTAssertTrue(previewNote.label == reason || (previewNote.value as? String) == reason)
         let reachability = elements.matching(NSPredicate(
             format: textIs, "Will be reachable from this Mac only, while the app is open.",
             "Will be reachable from this Mac only, while the app is open."

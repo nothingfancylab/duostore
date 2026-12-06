@@ -57,8 +57,7 @@ extension LiveStore {
         } ?? Self.waitingForRatings
         return Provenance(rows: [
             ProvenanceRow(label: "Versions", text: "App Store Connect version and release status"),
-            ProvenanceRow(label: "Rating", text: rating),
-            ProvenanceRow(label: "Crashes", text: "Not available from App Store Connect")
+            ProvenanceRow(label: "Rating", text: rating)
         ])
     }
 

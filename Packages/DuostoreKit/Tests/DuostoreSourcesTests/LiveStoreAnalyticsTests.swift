@@ -95,7 +95,7 @@ struct LiveStoreAnalyticsTests {
         #expect(product.traffic.map(\.source) == ["App Store search", "Web referrer"])
         #expect(product.traffic.map(\.pageViews) == [70, 30])
         #expect(product.traffic.map(\.share) == [0.7, 0.3])
-        #expect(product.traffic.allSatisfy { $0.roas == .notAvailable(from: .appStoreConnect) })
+        #expect(product.traffic.allSatisfy { $0.netRevenue == .notAvailable(from: .appStoreConnect) })
     }
 
     @Test func withoutAnalyticsTheCardsExplainTheState() async throws {

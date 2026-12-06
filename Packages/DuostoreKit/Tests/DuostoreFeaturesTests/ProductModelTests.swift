@@ -128,38 +128,6 @@ struct ProductModelTests {
         #expect(ProductModel.ofPreviousText(snapshot.funnel[1], isFirst: false) == "—")
     }
 
-    @Test func adRowsAreNotConnectedAndSearchRowsAreOrganic() async throws {
-        let (_, product) = await loadedProduct(plumeroot)
-        let traffic = try #require(loaded(product.cards[.traffic])).traffic
-        for name in ["Apple Search Ads", "Google Ads"] {
-            let row = try #require(traffic.first { $0.source == name })
-            guard case .notConnected = row.adSpend else {
-                Issue.record("\(name) ad spend should be not connected")
-                continue
-            }
-            guard case .notConnected? = row.roas else {
-                Issue.record("\(name) ROAS should be not connected")
-                continue
-            }
-        }
-        for name in ["App Store search", "Google Play search"] {
-            let row = try #require(traffic.first { $0.source == name })
-            #expect(row.roas == nil)
-            #expect(ProductModel.roasText(row.roas) == "organic")
-        }
-    }
-
-    @Test func crashRowsAreNotConnected() async throws {
-        let (_, product) = await loadedProduct(plumeroot)
-        let health = try #require(loaded(product.cards[.health])).health
-        let crashes = health.rows.filter { $0.title.hasPrefix("Crash") }
-        #expect(crashes.count == 2)
-        for row in crashes {
-            #expect(row.current == .notConnected(.crashlytics))
-            #expect(row.previous == .notConnected(.crashlytics))
-        }
-    }
-
     @Test func playOnlyAppHasNoAppStoreTraffic() async throws {
         let (_, product) = await loadedProduct(mapwren)
         let traffic = try #require(loaded(product.cards[.traffic])).traffic
@@ -219,7 +187,7 @@ struct ProductModelTests {
         app.setOverride(.only(.googlePlay), for: .traffic)
         await product.load()
         let traffic = try #require(loaded(product.cards[.traffic])).traffic
-        #expect(traffic.map(\.source) == ["Google Play search", "Google Ads"])
+        #expect(traffic.map(\.source) == ["Google Play search", "Google Play explore"])
         let countries = try #require(loaded(product.cards[.countries]))
         #expect(countries.traffic.count == 4)
     }
@@ -318,7 +286,7 @@ extension ProductModelTests {
         gate.open()
         await old.value
         let traffic = try #require(loaded(product.cards[.traffic])).traffic
-        #expect(traffic.map(\.source) == ["Google Play search", "Google Ads"])
+        #expect(traffic.map(\.source) == ["Google Play search", "Google Play explore"])
     }
 
     @Test func cancelledLoadKeepsPreviousState() async {

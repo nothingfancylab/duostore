@@ -7,7 +7,7 @@ import SwiftUI
 struct ClientsCard: View {
     let mcp: MCPModel
 
-    static let laterNote = "Tokens arrive with the server in a later version."
+    static let previewNote = "Tokens need the MCP server, which does not run in this preview."
     /// Clients shown before "Show all".
     static let limit = 5
 
@@ -21,8 +21,8 @@ struct ClientsCard: View {
                 Button("+ New token") { showsNewToken = true }
                     .buttonStyle(.duostore(.primary))
                     .disabled(!available)
-                    .help(laterNote)
-                    .accessibilityHint(laterNote)
+                    .help(previewNote)
+                    .accessibilityHint(previewNote)
                     .accessibilityIdentifier("mcp.newToken")
             }
             if mcp.clients.isEmpty {
@@ -82,8 +82,8 @@ struct ClientsCard: View {
     }
 
     /// The preview's reason the buttons are off; empty once the server runs.
-    private var laterNote: String {
-        mcp.app.isMCPPreview ? Self.laterNote : ""
+    private var previewNote: String {
+        mcp.app.isMCPPreview ? Self.previewNote : ""
     }
 
     private func row(_ client: MCPClient) -> some View {
@@ -106,9 +106,9 @@ struct ClientsCard: View {
             Button("Revoke") { revoking = client }
                 .buttonStyle(.duostore(.destructive))
                 .disabled(!available)
-                .help(laterNote)
+                .help(previewNote)
                 .accessibilityLabel("Revoke \(client.name)")
-                .accessibilityHint(laterNote)
+                .accessibilityHint(previewNote)
                 .accessibilityIdentifier("mcp.client.revoke")
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)

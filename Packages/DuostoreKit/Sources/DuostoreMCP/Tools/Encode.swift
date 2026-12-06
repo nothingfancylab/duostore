@@ -54,9 +54,6 @@ enum Encode {
         }
     }
 
-    /// A value that does not apply (as opposed to one the source did not give).
-    static let notApplicable: JSONValue = ["value": .null, "reason": "not_applicable"]
-
     static func number(_ value: Double) -> JSONValue {
         .number(finite: value)
     }

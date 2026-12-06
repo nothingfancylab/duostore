@@ -2,7 +2,7 @@ import DuostoreCore
 import Foundation
 
 /// Text and scale for the Product detail cards. Pure functions, so the rules that sample data
-/// never reaches (a ROAS value, more than eight rows, a region code) are still tested.
+/// never reaches (more than eight rows, a region code) are still tested.
 public extension ProductModel {
     /// Rows a table shows before "Show all N".
     nonisolated static let rowLimit = 8
@@ -56,27 +56,6 @@ public extension ProductModel {
 
     // MARK: Traffic
 
-    /// "2.31×", "Not connected", or "organic" when the source has no ad spend.
-    nonisolated static func roasText(_ roas: Availability<Double>?) -> String {
-        guard let roas else { return "organic" }
-        switch roas {
-        case let .value(value): return value.formatted(.number.precision(.fractionLength(2)).locale(locale)) + "×"
-        case .notConnected: return "Not connected"
-        case let .notAvailable(source): return "Not available from \(source.displayName)"
-        case let .waiting(note): return note
-        }
-    }
-
-    /// True at a return of 1 or more.
-    nonisolated static func isAboveBreakEven(_ roas: Double) -> Bool {
-        roas >= 1
-    }
-
-    /// "above 1" or "below 1".
-    nonisolated static func roasAccessibilityValue(_ roas: Double) -> String {
-        isAboveBreakEven(roas) ? "above 1" : "below 1"
-    }
-
     /// "28%".
     nonisolated static func shareText(_ share: Double) -> String {
         guard share.isFinite else { return "—" }
@@ -99,21 +78,15 @@ public extension ProductModel {
     }
 
     /// One sentence for a traffic row's accessibility value:
-    /// "2,131 downloads, net revenue $1,056, ad spend $528, ROAS 2.00×, above 1, 20% of downloads".
+    /// "2,131 downloads, net revenue $1,056, 20% of downloads".
     nonisolated static func trafficSentence(_ row: TrafficRow) -> String {
         if let pageViews = row.pageViews {
             // A row from Apple's analytics reports: page views only, no money.
             return "\(wholeNumber(pageViews)) page views, \(shareText(row.share)) of page views"
         }
-        var roas = "ROAS \(roasText(row.roas).lowercased())"
-        if case let .value(value)? = row.roas {
-            roas = "ROAS \(roasText(row.roas)), \(roasAccessibilityValue(value))"
-        }
         return [
             "\(wholeNumber(row.downloads)) downloads",
             "net revenue \(spokenMoney(row.netRevenue))",
-            "ad spend \(spokenMoney(row.adSpend))",
-            roas,
             "\(shareText(row.share)) of downloads"
         ].joined(separator: ", ")
     }

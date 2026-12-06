@@ -3,13 +3,13 @@ import Foundation
 public enum SourceGroup: String, CaseIterable, Hashable, Sendable {
     case stores
     case revenueAndAds
-    case analyticsAndCrashes
+    case analytics
 
     public var title: String {
         switch self {
         case .stores: "Stores"
         case .revenueAndAds: "Revenue and ads"
-        case .analyticsAndCrashes: "Analytics and crashes"
+        case .analytics: "Analytics"
         }
     }
 }
@@ -20,9 +20,6 @@ public enum SourceKind: String, CaseIterable, Hashable, Codable, Sendable {
     case revenueCat
     case adMob
     case firebaseAnalytics
-    case appleSearchAds
-    case googleAds
-    case crashlytics
 
     public var displayName: String {
         switch self {
@@ -31,32 +28,14 @@ public enum SourceKind: String, CaseIterable, Hashable, Codable, Sendable {
         case .revenueCat: "RevenueCat"
         case .adMob: "AdMob"
         case .firebaseAnalytics: "Firebase Analytics"
-        case .appleSearchAds: "Apple Search Ads"
-        case .googleAds: "Google Ads"
-        case .crashlytics: "Firebase Crashlytics"
         }
     }
 
     public var group: SourceGroup {
         switch self {
         case .appStoreConnect, .googlePlay: .stores
-        case .revenueCat, .adMob, .appleSearchAds, .googleAds: .revenueAndAds
-        case .firebaseAnalytics, .crashlytics: .analyticsAndCrashes
-        }
-    }
-
-    public var isInFirstRelease: Bool {
-        switch self {
-        case .appleSearchAds, .googleAds, .crashlytics: false
-        default: true
-        }
-    }
-
-    /// Why a source can never be connected in this version, when the reason is not just time; nil otherwise.
-    public var unavailableReason: String? {
-        switch self {
-        case .crashlytics: "Crash data has no public API. It is not available in this version."
-        default: nil
+        case .revenueCat, .adMob: .revenueAndAds
+        case .firebaseAnalytics: .analytics
         }
     }
 }

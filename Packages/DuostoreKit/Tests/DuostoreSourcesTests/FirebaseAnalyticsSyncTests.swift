@@ -254,11 +254,8 @@ struct FirebaseAnalyticsSyncTests {
         #expect(try await sync.store.overview(query).usage == nil)
     }
 
-    @Test func crashlyticsSaysWhyItIsNotAvailable() async throws {
+    @Test func anUnconnectedSourceSaysSo() async throws {
         let sync = SourceSync(secrets: secrets, transport: ScriptedTransport(), now: { [clock] in clock.now })
-        let row = try #require(try await sync.sources().first { $0.kind == .crashlytics })
-        #expect(row.detail == "Crash data has no public API. It is not available in this version.")
-        #expect(sync.descriptor(for: .crashlytics) == nil)
         let admob = try #require(try await sync.sources().first { $0.kind == .adMob })
         #expect(admob.detail == "Not connected.")
         #expect(sync.descriptor(for: .adMob) == AdMobConnector.descriptor)

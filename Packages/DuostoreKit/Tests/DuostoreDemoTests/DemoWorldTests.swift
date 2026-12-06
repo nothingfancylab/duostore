@@ -98,7 +98,7 @@ struct SampleScenarioTests {
     @Test func kpisHaveDesignTitlesAndSubLines() async throws {
         let overview = try await repos(.sample).metrics.overview(query())
         #expect(overview.kpis.map(\.title) == ["Net revenue", "Active subscribers", "Downloads", "Average rating"])
-        #expect(overview.kpis[0].sub == "After store fees · Ad spend Not connected · Profit Not connected")
+        #expect(overview.kpis[0].sub == "After store fees")
         #expect(overview.kpis[1].sub.hasPrefix("Trial to paid "))
         #expect(overview.kpis[1].sub.hasSuffix("%"))
         #expect(overview.kpis[2].sub == "First-time installs")
@@ -107,33 +107,15 @@ struct SampleScenarioTests {
         #expect(overview.pulse.count == 7)
     }
 
-    @Test func noTrafficRowHasAdSpendValue() async throws {
-        let metrics = try await repos(.sample).metrics
-        for name in inventedNames {
-            let id = AppID(rawValue: name.lowercased().replacingOccurrences(of: " ", with: "-"))
-            let product = try await metrics.product(id, query())
-            for row in product.traffic {
-                if case .value = row.adSpend {
-                    Issue.record("\(name) \(row.source) has an ad spend value")
-                }
-            }
-        }
-    }
-
     @Test func productShapes() async throws {
         let product = try await repos(.sample).metrics.product(AppID(rawValue: "plumeroot"), query())
         #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
         #expect(product.funnel[0].ofPrevious == nil)
         #expect(product.funnel.dropFirst().allSatisfy { ($0.ofPrevious ?? -1) >= 0 && ($0.ofPrevious ?? 2) <= 1 })
         #expect(Set(product.provenance.keys) == ["funnel", "health", "traffic", "countries", "productReviews"])
-        let crash = product.health.rows.filter { $0.title.hasPrefix("Crash") }
-        #expect(crash.count == 2)
-        #expect(crash.allSatisfy { $0.current == .notConnected(.crashlytics) })
-        let ads = product.traffic.filter { $0.source == "Apple Search Ads" || $0.source == "Google Ads" }
-        #expect(ads.count == 2)
-        #expect(ads.allSatisfy { $0.roas != nil })
-        let organic = product.traffic.filter { $0.source.hasSuffix("search") }
-        #expect(organic.count == 2 && organic.allSatisfy { $0.roas == nil })
+        #expect(product.health.rows.map(\.title) == ["Average rating", "Adoption"])
+        #expect(product.traffic.map(\.source)
+            == ["App Store search", "App Store browse", "Google Play search", "Google Play explore"])
     }
 
     @Test func playOnlyProductHasNoAppStoreRows() async throws {
@@ -157,9 +139,7 @@ struct SampleScenarioTests {
         let list = try await sources.sources()
         #expect(list.map(\.kind) == SourceKind.allCases)
         #expect(list.first { $0.kind == .adMob }?.state == .cached)
-        for kind in [SourceKind.appleSearchAds, .googleAds, .crashlytics] {
-            #expect(list.first { $0.kind == kind }?.state == .notConnected)
-        }
+        #expect(list.allSatisfy { $0.state != .notConnected })
         let summary = try await sources.summary(now: fixedNow)
         #expect(summary.anyConnected && summary.anyCached)
         #expect(summary.oldestSync != nil)

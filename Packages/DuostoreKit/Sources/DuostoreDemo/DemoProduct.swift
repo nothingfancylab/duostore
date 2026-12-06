@@ -32,18 +32,14 @@ struct TrafficMix {
     let store: Store?
     let source: String
     let share: Double
-    let ads: SourceKind
-    let paid: Bool
-    /// A known return on ad spend (stress only); nil leaves a paid source's spend not connected.
-    var roas: Double?
 }
 
-/// Traffic rows per store: organic search and the paid ad source, with their share of downloads.
+/// Traffic rows per store: search and browsing, with their share of downloads.
 private let baseTrafficMix = [
-    TrafficMix(store: .appStore, source: "App Store search", share: 0.72, ads: .appleSearchAds, paid: false),
-    TrafficMix(store: .appStore, source: "Apple Search Ads", share: 0.28, ads: .appleSearchAds, paid: true),
-    TrafficMix(store: .googlePlay, source: "Google Play search", share: 0.7, ads: .googleAds, paid: false),
-    TrafficMix(store: .googlePlay, source: "Google Ads", share: 0.3, ads: .googleAds, paid: true)
+    TrafficMix(store: .appStore, source: "App Store search", share: 0.72),
+    TrafficMix(store: .appStore, source: "App Store browse", share: 0.28),
+    TrafficMix(store: .googlePlay, source: "Google Play search", share: 0.7),
+    TrafficMix(store: .googlePlay, source: "Google Play explore", share: 0.3)
 ]
 
 private struct FunnelSource {
@@ -109,11 +105,7 @@ extension DemoWorld {
                       previous: show(mean(series.map(\.previousVersionRatingHundredths)), rating)),
             HealthRow(title: "Adoption",
                       current: show(mean(series.map(\.adoption)), percent),
-                      previous: show(mean(series.map(\.previousAdoption)), percent)),
-            HealthRow(title: "Crash-free users", current: .notConnected(.crashlytics),
-                      previous: .notConnected(.crashlytics)),
-            HealthRow(title: "Crash reports", current: .notConnected(.crashlytics),
-                      previous: .notConnected(.crashlytics))
+                      previous: show(mean(series.map(\.previousAdoption)), percent))
         ]
         return ReleaseHealth(current: app.liveVersion, previous: app.previousVersion, rows: rows)
     }
@@ -137,8 +129,6 @@ extension DemoWorld {
                 source: mix.source,
                 downloads: downloads,
                 netRevenue: storeDataWaiting ? .waiting(Self.waitingNote) : .value(money(cents: cents)),
-                adSpend: adSpend(mix, revenueCents: cents),
-                roas: roas(mix, revenueCents: cents),
                 share: 0
             )
             return (row, downloads)
@@ -146,32 +136,13 @@ extension DemoWorld {
         let sum = parts.reduce(0) { $0 + $1.1 }
         return parts.map { row, downloads in
             TrafficRow(id: row.id, source: row.source, downloads: row.downloads, netRevenue: row.netRevenue,
-                       adSpend: row.adSpend, roas: row.roas, share: sum > 0 ? downloads / sum : 0)
+                       share: sum > 0 ? downloads / sum : 0)
         }
     }
 
     /// The stress scenario's first pinned app gets the long tables.
     private func isStressShowcase(_ app: DemoApp) -> Bool {
         scenario == .stress && app.summary.id == DemoProductStress.appID
-    }
-
-    /// Spend for a known ROAS: revenue divided by it, at least one cent.
-    private func spendCents(_ roas: Double, revenueCents: Int) -> Int {
-        max(1, Int((Double(revenueCents) / roas).rounded()))
-    }
-
-    private func adSpend(_ mix: TrafficMix, revenueCents: Int) -> Availability<Money> {
-        guard let roas = mix.roas, !storeDataWaiting else { return .notConnected(mix.ads) }
-        return .value(money(cents: spendCents(roas, revenueCents: revenueCents)))
-    }
-
-    private func roas(_ mix: TrafficMix, revenueCents: Int) -> Availability<Double>? {
-        guard mix.paid else { return nil }
-        guard let roas = mix.roas else { return .notConnected(mix.ads) }
-        if storeDataWaiting {
-            return .waiting(Self.waitingNote)
-        }
-        return .value(Double(revenueCents) / Double(spendCents(roas, revenueCents: revenueCents)))
     }
 
     private func countries(_ app: DemoApp, _ filter: StoreFilter, _ range: Range<Int>) -> [CountryRow] {
@@ -215,13 +186,11 @@ extension DemoWorld {
             "health": Provenance(rows: [
                 row("Versions", "\(stores) version and release status"),
                 row("Rating", "\(stores) ratings by version"),
-                row("Crashes", "Firebase Crashlytics has no public API; not available in this version"),
                 row("Stores", query.store.topBarLabel),
                 row("Last sync", storeSync)
             ]),
             "traffic": Provenance(rows: [
-                row("Store search", "\(stores) acquisition reports"),
-                row("Ads", "Apple Search Ads, Google Ads: not connected"),
+                row("Sources", "\(stores) acquisition reports"),
                 row("Revenue", "RevenueCat, after store fees"),
                 row("Range", range)
             ]),

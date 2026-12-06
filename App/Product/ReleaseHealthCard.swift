@@ -3,7 +3,7 @@ import DuostoreFeatures
 import SwiftUI
 
 /// "Release health · 2.4 vs 2.3": each metric for the current and the previous version.
-/// Rows whose source is not connected say so; crash rows say why they are not available.
+/// Rows whose source is not connected say so.
 struct ReleaseHealthCard: View {
     let product: ProductModel
 
@@ -15,7 +15,7 @@ struct ReleaseHealthCard: View {
     }
 
     var body: some View {
-        ProductCard(product: product, card: .health, title: title, skeletonRows: 4) { snapshot in
+        ProductCard(product: product, card: .health, title: title, skeletonRows: 2) { snapshot in
             let health = snapshot.health
             VStack(spacing: 0) {
                 TableColumns(columns: Self.columns) {
@@ -27,9 +27,6 @@ struct ReleaseHealthCard: View {
                 .accessibilityHidden(true)
                 ForEach(Array(health.rows.enumerated()), id: \.offset) { _, row in
                     healthRow(row, health: health)
-                }
-                if health.rows.contains(where: Self.needsCrashlytics) {
-                    crashNote
                 }
             }
             .padding(.horizontal, Theme.Space.cardHorizontal)
@@ -79,21 +76,6 @@ struct ReleaseHealthCard: View {
         }
     }
 
-    /// Crash numbers would come from Firebase Crashlytics, which has no public API to read them with.
-    private var crashNote: some View {
-        HStack(spacing: 8) {
-            Text("Crash numbers come from Firebase Crashlytics. \(SourceKind.crashlytics.unavailableReason ?? "")")
-                .font(Theme.Font.sub)
-                .foregroundStyle(Theme.Color.textMuted)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("product.health.crashNote")
-            Spacer(minLength: 0)
-        }
-        .padding(.top, 12)
-        .rowDivider()
-    }
-
     /// "Release health · 2.4 vs 2.3"; a version the source does not give is left out.
     static func title(_ health: ReleaseHealth) -> String {
         guard let current = health.current else { return "Release health" }
@@ -104,10 +86,6 @@ struct ReleaseHealthCard: View {
     /// "Current · 2.4", or "Current" without a version.
     static func column(_ name: String, _ version: String?) -> String {
         version.map { "\(name) · \($0)" } ?? name
-    }
-
-    private static func needsCrashlytics(_ row: HealthRow) -> Bool {
-        row.current == .notConnected(.crashlytics) || row.previous == .notConnected(.crashlytics)
     }
 
     private static func spoken(_ value: Availability<String>) -> String {

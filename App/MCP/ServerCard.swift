@@ -74,11 +74,11 @@ struct ServerCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             if mcp.app.isMCPPreview {
                 // The disabled buttons' hint, also as visible text (a tooltip is easy to miss).
-                Text(MCPModel.serverLaterNote)
+                Text(MCPModel.serverPreviewNote)
                     .font(Theme.Font.sub)
                     .foregroundStyle(Theme.Color.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("mcp.server.laterNote")
+                    .accessibilityIdentifier("mcp.server.previewNote")
             }
             if let error = mcp.serverError {
                 HStack(spacing: 6) {
@@ -107,26 +107,26 @@ struct ServerCard: View {
             .buttonStyle(.duostore(.secondary, size: .regular))
             // Nothing listens at the address in the preview, so there is nothing to copy yet.
             .disabled(!mcp.app.isMCPServerAvailable)
-            .help(laterNote)
+            .help(previewNote)
             .accessibilityLabel(copied ? "Address copied" : "Copy address")
-            .accessibilityHint(laterNote)
+            .accessibilityHint(previewNote)
             .accessibilityIdentifier("mcp.server.copy")
             Button(mcp.isServerOn ? "Turn off" : "Turn on") {
                 Task { await mcp.toggleServer() }
             }
             .disabled(!mcp.canToggleServer)
             .buttonStyle(.duostore(.outline, size: .regular))
-            .help(laterNote)
+            .help(previewNote)
             .accessibilityLabel(mcp.isServerOn ? "Turn off the MCP server" : "Turn on the MCP server")
-            .accessibilityHint(laterNote)
+            .accessibilityHint(previewNote)
             .accessibilityIdentifier("mcp.server.toggle")
         }
         .fixedSize()
     }
 
-    /// The preview's reason the buttons are off; empty once the server ships.
-    private var laterNote: String {
-        mcp.app.isMCPPreview ? MCPModel.serverLaterNote : ""
+    /// The preview's reason the buttons are off; empty once the server runs.
+    private var previewNote: String {
+        mcp.app.isMCPPreview ? MCPModel.serverPreviewNote : ""
     }
 
     private func copy() {

@@ -38,18 +38,6 @@ struct ProductDisplayTests {
         #expect(ProductModel.barFraction(500, first: 100) == 1)
     }
 
-    @Test func roasDisplay() {
-        #expect(ProductModel.roasText(.value(2.314)) == "2.31×")
-        #expect(ProductModel.roasText(.value(0.5)) == "0.50×")
-        #expect(ProductModel.roasText(.notConnected(.googleAds)) == "Not connected")
-        #expect(ProductModel.roasText(.notAvailable(from: .appStoreConnect)) == "Not available from App Store Connect")
-        #expect(ProductModel.roasText(nil) == "organic")
-        #expect(ProductModel.isAboveBreakEven(1) == true)
-        #expect(ProductModel.isAboveBreakEven(0.99) == false)
-        #expect(ProductModel.roasAccessibilityValue(1.2) == "above 1")
-        #expect(ProductModel.roasAccessibilityValue(0.8) == "below 1")
-    }
-
     @Test func topRowsByDownloads() {
         let rows = (1 ... 12).map { index in
             CountryRow(
@@ -79,19 +67,17 @@ struct ProductDisplayTests {
         #expect(ProductModel.isLowPaid(0.049) == true)
         #expect(ProductModel.isLowPaid(0.05) == false)
         let usd = { (amount: Decimal) in Money(amount: amount, currencyCode: "USD") }
-        let paid = TrafficRow(id: "ads", source: "Apple Search Ads", downloads: 2131, netRevenue: .value(usd(1056)),
-                              adSpend: .value(usd(528)), roas: .value(2), share: 0.2)
-        #expect(ProductModel.trafficSentence(paid)
-            == "2,131 downloads, net revenue $1,056, ad spend $528, ROAS 2.00×, above 1, 20% of downloads")
-        let organic = TrafficRow(id: "s", source: "App Store search", downloads: 10, netRevenue: .value(usd(5)),
-                                 adSpend: .notConnected(.appleSearchAds), roas: nil, share: 0.5)
-        #expect(ProductModel.trafficSentence(organic)
-            == "10 downloads, net revenue $5, ad spend not connected, ROAS organic, 50% of downloads")
-        let absent = TrafficRow(id: "n", source: "Search", downloads: 10, netRevenue: .value(usd(5)),
-                                adSpend: .notAvailable(from: .appStoreConnect), roas: nil, share: 0.5)
+        let search = TrafficRow(id: "s", source: "App Store search", downloads: 2131, netRevenue: .value(usd(1056)),
+                                share: 0.2)
+        #expect(ProductModel.trafficSentence(search) == "2,131 downloads, net revenue $1,056, 20% of downloads")
+        let unconnected = TrafficRow(id: "b", source: "App Store browse", downloads: 10,
+                                     netRevenue: .notConnected(.revenueCat), share: 0.5)
+        #expect(ProductModel
+            .trafficSentence(unconnected) == "10 downloads, net revenue not connected, 50% of downloads")
+        let absent = TrafficRow(id: "n", source: "Search", downloads: 10,
+                                netRevenue: .notAvailable(from: .appStoreConnect), share: 0.5)
         #expect(ProductModel.trafficSentence(absent)
-            ==
-            "10 downloads, net revenue $5, ad spend not available from App Store Connect, ROAS organic, 50% of downloads")
+            == "10 downloads, net revenue not available from App Store Connect, 50% of downloads")
         // Shown as "5.0%", so not amber; "4.9%" is.
         #expect(ProductModel.toPaidText(0.0496) == "5.0%")
         #expect(ProductModel.isLowPaid(0.0496) == false)

@@ -99,13 +99,10 @@ struct LiveStoreTests {
         #expect(product.funnel.allSatisfy { $0.value == .notAvailable(from: .appStoreConnect) && $0.ofPrevious == nil })
         #expect(product.health.current == "2.1")
         #expect(product.health.previous == "2.0")
-        #expect(product.health.rows.count == 4)
+        #expect(product.health.rows.count == 2)
         #expect(product.health.rows.first?.current == .waiting("Waiting for ratings"))
         // Adoption comes from Firebase Analytics, which is not connected here.
         #expect(product.health.rows[1].current == .notConnected(.firebaseAnalytics))
-        #expect(product.health.rows.dropFirst(2).allSatisfy {
-            $0.current == .notAvailable(from: .appStoreConnect) && $0.previous == .notAvailable(from: .appStoreConnect)
-        })
         #expect(product.traffic.isEmpty)
         #expect(product.countries.isEmpty)
         #expect(product.reviewsWaiting == 2)

@@ -16,9 +16,7 @@ struct AnalyticsDisplayTests {
 
     @Test func aPageViewRowIsReadAsPageViewsOnly() {
         let row = TrafficRow(id: "s", source: "App Store search", downloads: 0,
-                             netRevenue: .notAvailable(from: .appStoreConnect),
-                             adSpend: .notAvailable(from: .appStoreConnect),
-                             roas: .notAvailable(from: .appStoreConnect), share: 0.7, pageViews: 1234)
+                             netRevenue: .notAvailable(from: .appStoreConnect), share: 0.7, pageViews: 1234)
         #expect(ProductModel.trafficSentence(row) == "1,234 page views, 70% of page views")
         #expect(row.measure == 1234)
         #expect(ProductModel.trafficCountsPageViews([row]))

@@ -54,8 +54,8 @@ struct SourcesModelTests {
             Issue.record("groups are not loaded")
             return
         }
-        #expect(groups.map(\.title) == ["Stores", "Revenue and ads", "Analytics and crashes"])
-        #expect(groups.map(\.rows.count) == [2, 4, 2])
+        #expect(groups.map(\.title) == ["Stores", "Revenue and ads", "Analytics"])
+        #expect(groups.map(\.rows.count) == [2, 2, 1])
         #expect(groups[0].rows.map(\.kind) == [.appStoreConnect, .googlePlay])
         #expect(!sources.isEmpty)
         #expect(sources.hasLoaded)
@@ -67,8 +67,6 @@ struct SourcesModelTests {
         #expect(sources.rowAction(status(.googlePlay, .needsAction)) == "Fix")
         #expect(sources.rowAction(status(.adMob, .cached)) == "Retry")
         #expect(sources.rowAction(status(.appStoreConnect, .synced)) == nil)
-        // A source outside the first release offers nothing.
-        #expect(sources.rowAction(status(.googleAds, .notConnected)) == nil)
     }
 
     @Test func actionsAreTyped() async {
@@ -110,11 +108,8 @@ struct SourcesModelTests {
 
     @Test func availability() async {
         let (_, sources) = await loadedSources(.sample)
-        #expect(sources.isAvailable(.googleAds) == false)
-        #expect(sources.isAvailable(.appleSearchAds) == false)
-        #expect(sources.isAvailable(.crashlytics) == false)
-        #expect(sources.isAvailable(.appStoreConnect))
-        #expect(sources.isAvailable(.firebaseAnalytics))
+        // Demo data offers every source.
+        #expect(SourceKind.allCases.allSatisfy(sources.isAvailable))
     }
 
     @Test func withOwnDataASourceWithoutAFormSaysWhy() async {
@@ -127,12 +122,6 @@ struct SourcesModelTests {
         #expect(sources.isAvailable(.adMob) == false)
         #expect(sources.action(admob) == nil)
         #expect(sources.syncText(admob) == "Not in this version yet")
-        #expect(sources.summary(admob) == SourcesModel.whatItGives(.adMob))
-        let crash = SourceStatus(kind: .crashlytics, state: .notConnected, account: nil, lastSync: nil, detail: nil,
-                                 apps: [])
-        #expect(sources.summary(crash) == "Crash data has no public API. It is not available in this version.")
-        #expect(sources.setupText(.adMob) == SourcesModel.setupSummary(.adMob))
-        #expect(sources.setupText(.appStoreConnect) == SourcesModel.setupSummary(.appStoreConnect))
         // The form this fake offers.
         #expect(sources.isAvailable(.appStoreConnect))
     }
@@ -159,7 +148,6 @@ struct SourcesModelTests {
         #expect(sources.syncText(status(.adMob, .cached, lastSync: oneHour)) == "Cached · 1 h old")
         #expect(sources.syncText(status(.googlePlay, .needsAction)) == "Needs action")
         #expect(sources.syncText(status(.revenueCat, .notConnected)) == "Not connected")
-        #expect(sources.syncText(status(.googleAds, .notConnected)) == "Not in this version yet")
         let firstSync = SourceStatus(kind: .googlePlay, state: .synced, account: nil, lastSync: nil,
                                      detail: "First sync in progress · 35%", apps: [])
         #expect(sources.syncText(firstSync) == "First sync in progress · 35%")

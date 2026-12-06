@@ -24,9 +24,9 @@ struct AddByAddressCard: View {
                 }
                 .buttonStyle(.duostore(.secondary))
                 .disabled(!mcp.app.isMCPServerAvailable)
-                .help(laterNote)
+                .help(previewNote)
                 .accessibilityLabel(copied ? "Copied" : "Copy the set-up text for \(client.title)")
-                .accessibilityHint(laterNote)
+                .accessibilityHint(previewNote)
                 .accessibilityIdentifier("mcp.addByAddress.copy")
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -66,8 +66,8 @@ struct AddByAddressCard: View {
     }
 
     /// The preview's reason the button is off; empty once the server runs.
-    private var laterNote: String {
-        mcp.app.isMCPPreview ? MCPModel.serverLaterNote : ""
+    private var previewNote: String {
+        mcp.app.isMCPPreview ? MCPModel.serverPreviewNote : ""
     }
 
     private func copy() {

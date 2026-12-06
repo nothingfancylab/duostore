@@ -30,3 +30,7 @@ All notable changes to this project are documented here. The format is based on 
 - A Google Play app whose package name is the bundle ID of an App Store Connect app is shown as that one app on both stores, with the App Store app's name, and its Google Play reviews under it, also over MCP (`list_apps`). Any other Google Play app is named after the title on its public store page (`play.google.com`, only the package name is sent) instead of its package name, once that title has been read.
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.
+
+### Removed
+
+- Apple Search Ads, Google Ads and Firebase Crashlytics, which were listed but never built: their rows on Sources and in the connect sheet, the traffic table's Ad spend and ROAS columns, the crash rows in release health and the "later version" notes. They are on the roadmap in the README. Over MCP, traffic rows no longer have `adSpend` or `roas`, and the analytics group in `list_sources` is now `"analytics"`.

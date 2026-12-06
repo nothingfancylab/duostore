@@ -56,13 +56,10 @@ struct ModelTests {
     }
 
     @Test func sourceKindFlags() {
-        #expect(SourceKind.googleAds.isInFirstRelease == false)
-        #expect(SourceKind.appleSearchAds.isInFirstRelease == false)
-        #expect(SourceKind.crashlytics.isInFirstRelease == false)
-        #expect(SourceKind.revenueCat.isInFirstRelease == true)
         #expect(SourceKind.adMob.group == .revenueAndAds)
         #expect(SourceKind.googlePlay.group == .stores)
-        #expect(SourceKind.crashlytics.group.title == "Analytics and crashes")
+        #expect(SourceKind.firebaseAnalytics.group == .analytics)
+        #expect(SourceKind.firebaseAnalytics.group.title == "Analytics")
     }
 
     @Test func labels() {

@@ -9,8 +9,7 @@ struct TrafficTable: View {
     @Bindable var product: ProductModel
 
     static let columns: [TableColumns.Column] = [
-        .flex(2, minimum: 140), .flex(1, minimum: 76), .flex(1, minimum: 88), .flex(1, minimum: 92),
-        .flex(1, minimum: 96), .flex(1.2, minimum: 120)
+        .flex(2, minimum: 140), .flex(1, minimum: 76), .flex(1, minimum: 88), .flex(1.2, minimum: 120)
     ]
 
     var body: some View {
@@ -54,8 +53,6 @@ struct TrafficTable: View {
             ColumnTitle("Source")
             ColumnTitle("Downloads", trailing: true)
             ColumnTitle("Net revenue", trailing: true)
-            ColumnTitle("Ad spend", trailing: true)
-            ColumnTitle("ROAS", trailing: true)
             ColumnTitle("Share of downloads")
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
@@ -65,8 +62,8 @@ struct TrafficTable: View {
     }
 }
 
-/// Rows from Apple's analytics reports: page views per source type and their share. Revenue and ad spend
-/// are not in those reports, so their columns are left out instead of showing "Not available" on every row.
+/// Rows from Apple's analytics reports: page views per source type and their share. Revenue is not in
+/// those reports, so its column is left out instead of showing "Not available" on every row.
 private struct PageViewRows: View {
     @Bindable var product: ProductModel
     let rows: [TrafficRow]
@@ -129,8 +126,6 @@ private struct TrafficRowView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             NumberCell(text: ProductModel.wholeNumber(row.downloads))
             MoneyCell(value: row.netRevenue)
-            MoneyCell(value: row.adSpend)
-            roasCell
             shareCell
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
@@ -141,33 +136,6 @@ private struct TrafficRowView: View {
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(row.source)
         .accessibilityValue(ProductModel.trafficSentence(row))
-    }
-
-    @ViewBuilder private var roasCell: some View {
-        if case let .value(roas)? = row.roas {
-            let above = ProductModel.isAboveBreakEven(roas)
-            HStack(spacing: 3) {
-                // The arrow tells above from below without colour.
-                Image(systemName: above ? "arrow.up" : "arrow.down")
-                    .font(.system(size: 10, weight: .bold))
-                Text(ProductModel.roasText(row.roas))
-                    .font(Theme.Font.bodyEmphasis)
-                    .monospacedDigit()
-                    .lineLimit(1)
-            }
-            .foregroundStyle(above ? Theme.Color.green : Theme.Color.red)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        } else if case .waiting? = row.roas {
-            SkeletonBar(width: 40, height: 10)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        } else {
-            // "organic" (no ad spend) or "Not connected".
-            Text(ProductModel.roasText(row.roas))
-                .font(Theme.Font.sub)
-                .foregroundStyle(Theme.Color.textMuted)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
     }
 
     private var shareCell: some View {

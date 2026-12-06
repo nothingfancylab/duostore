@@ -214,15 +214,13 @@ extension LiveStore: MetricsRepository {
 
     // MARK: - Product parts
 
-    /// The average rating comes from the App Store's public lookup and adoption from Firebase Analytics; crash
-    /// numbers no connected source gives.
+    /// The average rating comes from the App Store's public lookup and adoption from Firebase Analytics.
     private func healthRows(_ kind: SourceKind, _ id: AppID, current: String?, previous: String?) -> [HealthRow] {
         let text = Availability<String>.notAvailable(from: kind)
         let rating = kind == .appStoreConnect
             ? ratingHealthRow(id)
             : HealthRow(title: "Average rating", current: text, previous: text)
         return [rating, adoptionRow(id, current: current, previous: previous)]
-            + ["Crash-free users", "Crash reports"].map { HealthRow(title: $0, current: text, previous: text) }
     }
 
     /// A joined app's reviews card names both stores.
@@ -240,7 +238,7 @@ extension LiveStore: MetricsRepository {
             "funnel": absent,
             "health": Provenance(rows: [
                 row("Versions", versions),
-                row("Rating, crashes", "Not available from \(name)")
+                row("Rating", "Not available from \(name)")
             ]),
             "traffic": absent,
             "countries": absent,

@@ -161,9 +161,6 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
     public let source: String
     public let downloads: Double
     public let netRevenue: Availability<Money>
-    public let adSpend: Availability<Money>
-    /// nil means organic.
-    public let roas: Availability<Double>?
     /// Share of the shown rows' downloads, 0...1; of their page views when `pageViews` is set.
     public let share: Double
     /// Store page views from this source. When set, the row counts page views instead of downloads
@@ -175,8 +172,6 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
         source: String,
         downloads: Double,
         netRevenue: Availability<Money>,
-        adSpend: Availability<Money>,
-        roas: Availability<Double>?,
         share: Double,
         pageViews: Double? = nil
     ) {
@@ -184,8 +179,6 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
         self.source = source
         self.downloads = downloads
         self.netRevenue = netRevenue
-        self.adSpend = adSpend
-        self.roas = roas
         self.share = share
         self.pageViews = pageViews
     }

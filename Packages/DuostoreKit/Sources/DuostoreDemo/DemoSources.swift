@@ -113,8 +113,6 @@ enum DemoSources {
                     synced(kind, account: scenario == .stress
                         ? "Service account · analytics-reader-for-every-demo-app-in-this-workspace · Viewer"
                         : "Service account · Viewer", at: ago(14), apps: all)
-                case .appleSearchAds, .googleAds, .crashlytics:
-                    notConnected(kind)
                 }
             }
         }
@@ -148,11 +146,6 @@ enum DemoSources {
     }
 
     private static func notConnected(_ kind: SourceKind) -> SourceStatus {
-        let detail = switch kind {
-        case .appleSearchAds: "Ad spend for App Store campaigns is missing, so profit is incomplete."
-        case .googleAds: "Ad spend for Google Play campaigns is missing, so profit is incomplete."
-        default: kind.unavailableReason ?? "Not connected."
-        }
-        return SourceStatus(kind: kind, state: .notConnected, account: nil, lastSync: nil, detail: detail, apps: [])
+        SourceStatus(kind: kind, state: .notConnected, account: nil, lastSync: nil, detail: "Not connected.", apps: [])
     }
 }

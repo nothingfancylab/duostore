@@ -3,8 +3,8 @@ import DuostoreCore
 import Foundation
 import Testing
 
-/// The `stress` scenario's first pinned app has long product tables and real ad spend, so the
-/// "Show all" toggles, ROAS colours and region-code country names can be seen.
+/// The `stress` scenario's first pinned app has long product tables, so the "Show all" toggles,
+/// many traffic sources and region-code country names can be seen.
 struct StressProductTests {
     private let fixedNow = Date(timeIntervalSince1970: 1_780_000_000)
     private let plumeroot = AppID(rawValue: "plumeroot")
@@ -33,28 +33,6 @@ struct StressProductTests {
         #expect(abs(shares - 1) < 0.0001)
     }
 
-    @Test func stressHasRoasAboveBelowAndAtOne() async throws {
-        let snapshot = try await product(.stress)
-        let values = snapshot.traffic.compactMap { row -> Double? in
-            if case let .value(roas)? = row.roas {
-                return roas
-            }
-            return nil
-        }
-        #expect(values.contains { $0 > 1 })
-        #expect(values.contains { $0 < 1 })
-        #expect(values.contains(1.0))
-        for row in snapshot.traffic {
-            if case .value? = row.roas {
-                guard case let .value(spend) = row.adSpend else {
-                    Issue.record("\(row.source) has a ROAS but no ad spend")
-                    continue
-                }
-                #expect(spend.amount > 0)
-            }
-        }
-    }
-
     @Test func stressTablesFollowTheStoreFilter() async throws {
         let repos = Demo.repositories(.stress, now: fixedNow)
         let play = try await repos.metrics.product(
@@ -68,12 +46,6 @@ struct StressProductTests {
         let sample = try await product(.sample)
         #expect(sample.countries.count == 7)
         #expect(sample.traffic.count == 4)
-        #expect(sample.traffic.allSatisfy { row in
-            if case .value? = row.roas {
-                return false
-            }
-            return true
-        })
         let otherStressApp = try await product(.stress, AppID(rawValue: "nimblefig"))
         #expect(otherStressApp.countries.count == 7)
         #expect(otherStressApp.traffic.count == 4)

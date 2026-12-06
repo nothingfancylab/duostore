@@ -85,7 +85,7 @@ struct MCPScreen: View {
                 !mcp.app.isMCPPreview
                     ? "Connect an MCP client on this Mac to your apps. A client can read your numbers and reviews "
                     + "and, if you allow it, reply to reviews and turn on analytics reports. It is never given your store keys."
-                    : "Connect an MCP client on this Mac to your apps. When the server ships, a client can read your "
+                    : "Connect an MCP client on this Mac to your apps. When the server runs, a client can read your "
                     + "numbers and reviews and, if you allow it, reply to reviews. It is never given your store keys."
             )
             .font(Theme.Font.body)
@@ -97,9 +97,9 @@ struct MCPScreen: View {
     }
 }
 
-/// "Interface preview. The server arrives in a later version." as an amber notice.
+/// "Interface preview. The MCP server does not run here." as an amber notice.
 private struct PreviewBanner: View {
-    static let text = "Interface preview. The server arrives in a later version."
+    static let text = "Interface preview. The MCP server does not run here."
 
     var body: some View {
         HStack(spacing: 10) {

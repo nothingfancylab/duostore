@@ -50,16 +50,13 @@ struct SourceSyncTests {
         #expect(try secrets.read(account: Support.account) == nil)
     }
 
-    @Test func onlyKnownSourcesCanBeConnected() async {
+    @Test func everySourceHasAConnectForm() {
         let sync = make(ScriptedTransport())
         #expect(sync.descriptor(for: asc)?.fields.count == 4)
         #expect(sync.descriptor(for: .googlePlay)?.fields.count == 2)
         #expect(sync.descriptor(for: .revenueCat)?.fields.count == 2)
         #expect(sync.descriptor(for: .adMob)?.fields.count == 3)
-        #expect(sync.descriptor(for: .appleSearchAds) == nil)
-        await #expect(throws: SourceFailure("Apple Search Ads cannot be connected in this version.")) {
-            try await sync.connect(.appleSearchAds, fields: [:])
-        }
+        #expect(SourceKind.allCases.allSatisfy { sync.descriptor(for: $0) != nil })
     }
 
     @Test func connectSavesTheKeyAndSyncs() async throws {

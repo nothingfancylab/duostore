@@ -222,7 +222,7 @@
 
         static let revenue = kpi(
             "Net revenue", .value("$7,868"), Delta(current: 118.4, previous: 100),
-            "After store fees · Ad spend $2,111", [8, 9, 9, 11, 10, 12, 13, 15]
+            "After store fees", [8, 9, 9, 11, 10, 12, 13, 15]
         )
         static let subscribers = kpi(
             "Active subscribers", .value("1,127"), Delta(current: 0, previous: 0),

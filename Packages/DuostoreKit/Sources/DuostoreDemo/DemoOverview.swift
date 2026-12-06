@@ -31,7 +31,6 @@ extension DemoWorld {
     private func revenueProvenance(_ query: MetricQuery) -> Provenance {
         Provenance(rows: [
             ProvenanceRow(label: "Source", text: "\(storesText(query.store)) sales and earnings reports, RevenueCat"),
-            ProvenanceRow(label: "Ad spend", text: "Not connected"),
             ProvenanceRow(label: "Range", text: rangeLabel(query)),
             ProvenanceRow(label: "Time zone", text: "App Store: Pacific Time · Google Play: report day"),
             ProvenanceRow(label: "Last sync",
@@ -92,7 +91,7 @@ extension DemoWorld {
             title: "Net revenue",
             value: .value(Format.money(money(cents: current))),
             delta: Delta(current: Double(current), previous: Double(previous)),
-            sub: "After store fees · Ad spend Not connected · Profit Not connected",
+            sub: "After store fees",
             spark: spark(daily, window.current, scale: 100),
             provenance: revenueProvenance(query)
         )

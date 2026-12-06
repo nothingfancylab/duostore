@@ -174,9 +174,6 @@ extension ToolRouter {
             "downloads": row.pageViews == nil ? Encode.number(row.downloads) : .null,
             "pageViews": row.pageViews.map { Encode.number($0) } ?? .null,
             "netRevenue": Encode.availability(row.netRevenue, Encode.money),
-            "adSpend": Encode.availability(row.adSpend, Encode.money),
-            // nil means organic: there is no ad spend to return against, which is not the same as missing.
-            "roas": row.roas.map { Encode.availability($0, Encode.number) } ?? Encode.notApplicable,
             "share": Encode.number(row.share)
         ]
     }

@@ -28,8 +28,9 @@ public final class AppModel {
     /// True when the app runs the MCP server (it was given an `mcp` repository); false in the interface
     /// preview, where the scenario's sample repository stands in and nothing can be turned on.
     public internal(set) var isMCPServerAvailable = false
-    /// True until the app has an MCP repository of its own (the interface preview shows a banner and
-    /// "later version" notes). False when a repository was given, even one that cannot change anything.
+    /// True until the app has an MCP repository of its own (the interface preview, a scripted run without
+    /// an MCP state folder, shows a banner and notes that the server does not run). False when a repository was given,
+    /// even one that cannot change anything.
     public internal(set) var isMCPPreview = true
     public private(set) var filtersEnabled = false
     /// True while a first sync is running (the overview snapshot carries its progress).

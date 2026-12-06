@@ -20,11 +20,19 @@ extension WalkthroughTests {
             reason = "below the window's bottom edge, frame \(element.frame)"
         } else if screen == "overview.normal", issue.detailedDescription.contains(overviewArtefact) {
             reason = "known artefact"
+        } else if screen == "product.funnel", isTrafficRow(issue) {
+            // The share bar's empty track (hover on card) is decoration: the audit reads it as text when a
+            // row's fill is short. The row's text colours pass, see ContrastTests.
+            reason = "share bar track"
         } else {
             return false
         }
         print("Not counted (\(reason)): \(issue.detailedDescription)")
         return true
+    }
+
+    private static func isTrafficRow(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        issue.element?.identifier.hasPrefix("product.traffic.row.") == true
     }
 
     private static let overviewArtefact = "App Store · read the message from App Review"

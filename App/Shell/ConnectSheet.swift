@@ -2,17 +2,15 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// "Connect a source": the first-release sources, grouped as on the Sources screen. A source that
-/// can be connected in this version has a "Connect" button that opens its form; the others say
-/// "In a later version". While nothing is connected the sheet also offers the sample data.
+/// "Connect a source": the sources that have a connect form, grouped as on the Sources screen, each
+/// with a "Connect" button that opens its form. While nothing is connected the sheet also offers the
+/// sample data.
 struct ConnectSheet: View {
     let scenarios: ScenarioController
 
     @Environment(\.dismiss) private var dismiss
     /// The form that is open, for the source chosen here or handed over by a Sources row.
     @State private var form: ConnectModel?
-
-    private static let kinds = SourceKind.allCases.filter(\.isInFirstRelease)
 
     private var model: AppModel {
         scenarios.model
@@ -62,19 +60,21 @@ struct ConnectSheet: View {
                 .accessibilityAddTraits(.isHeader)
 
             ForEach(SourceGroup.allCases, id: \.self) { group in
-                let kinds = Self.kinds.filter { $0.group == group }
+                let kinds = SourceKind.allCases.filter {
+                    $0.group == group && model.connections?.descriptor(for: $0) != nil
+                }
                 if !kinds.isEmpty {
                     groupCard(group, kinds: kinds)
                 }
             }
 
-            Text(hasConnection
-                ? "The other sources arrive in a later version."
-                : "The other sources arrive in a later version. Explore with sample data in the meantime.")
-                .font(Theme.Font.body)
-                .lineSpacing(Theme.Font.bodyLineSpacing)
-                .foregroundStyle(Theme.Color.textMuted)
-                .fixedSize(horizontal: false, vertical: true)
+            if !hasConnection {
+                Text("No keys at hand yet? Explore Duostore with sample data first.")
+                    .font(Theme.Font.body)
+                    .lineSpacing(Theme.Font.bodyLineSpacing)
+                    .foregroundStyle(Theme.Color.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
@@ -116,7 +116,13 @@ struct ConnectSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    rowAction(kind)
+                    Button("Connect") {
+                        model.connectSheetEdits = false
+                        open(kind)
+                    }
+                    .buttonStyle(.duostore(.secondary))
+                    .accessibilityLabel("Connect \(kind.displayName)")
+                    .accessibilityIdentifier("sheet.connect.\(kind.rawValue)")
                 }
                 .padding(.horizontal, Theme.Space.rowHorizontal)
                 .padding(.vertical, Theme.Space.rowVerticalLoose)
@@ -132,23 +138,6 @@ struct ConnectSheet: View {
         .accessibilityLabel(group.title)
     }
 
-    /// "Connect" for a source that has a form in this version; a note for the others.
-    @ViewBuilder private func rowAction(_ kind: SourceKind) -> some View {
-        if model.connections?.descriptor(for: kind) != nil {
-            Button("Connect") {
-                model.connectSheetEdits = false
-                open(kind)
-            }
-            .buttonStyle(.duostore(.secondary))
-            .accessibilityLabel("Connect \(kind.displayName)")
-            .accessibilityIdentifier("sheet.connect.\(kind.rawValue)")
-        } else {
-            Text("In a later version")
-                .font(Theme.Font.sub)
-                .foregroundStyle(Theme.Color.textMuted)
-        }
-    }
-
     /// What each source brings, as in the empty Overview mock-up.
     private static func gets(_ kind: SourceKind) -> String {
         switch kind {
@@ -157,7 +146,6 @@ struct ConnectSheet: View {
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Estimated ad earnings and impressions per app."
         case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
-        case .appleSearchAds, .googleAds, .crashlytics: ""
         }
     }
 }

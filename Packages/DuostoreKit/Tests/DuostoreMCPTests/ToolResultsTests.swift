@@ -201,23 +201,4 @@ struct ToolResultsTests {
         #expect(body["data"]?["savedReplies"]?.arrayValue?.count == expected)
         #expect(expected > 0)
     }
-
-    @Test func notApplicableIsNotMissing() async throws {
-        let harness = Harness()
-        let apps = try await harness.repositories.apps.apps()
-        var reasons = Set<String>()
-        for app in apps {
-            let data = try await json(harness.call("get_app_metrics", ["appId": .string(app.id.rawValue)]))["data"]
-            for row in data?["traffic"]?.arrayValue ?? [] {
-                #expect(row["roas"]?["value"] != nil)
-                if let reason = row["roas"]?["reason"]?.stringValue {
-                    reasons.insert(reason)
-                }
-                if row["roas"]?["reason"]?.stringValue == "not_applicable" {
-                    #expect(row["roas"]?["value"] == .null)
-                }
-            }
-        }
-        #expect(reasons.contains("not_applicable"))
-    }
 }

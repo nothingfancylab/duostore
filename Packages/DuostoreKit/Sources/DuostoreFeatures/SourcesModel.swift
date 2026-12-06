@@ -60,7 +60,7 @@ public struct AppChipList: Equatable, Sendable {
 }
 
 /// The Sources screen: every account the numbers come from, grouped as "Stores",
-/// "Revenue and ads" and "Analytics and crashes".
+/// "Revenue and ads" and "Analytics".
 @MainActor
 @Observable
 public final class SourcesModel {
@@ -89,16 +89,6 @@ public final class SourcesModel {
     public var isEmpty: Bool {
         guard case let .loaded(groups) = groups else { return false }
         return groups.allSatisfy { group in group.rows.allSatisfy { $0.state == .notConnected } }
-    }
-
-    /// The first-release sources, for the empty state's "Not connected" list.
-    public var firstReleaseKinds: [SourceKind] {
-        SourceKind.allCases.filter(\.isInFirstRelease)
-    }
-
-    /// The sources outside the first release, for the empty state's note.
-    public var laterKinds: [SourceKind] {
-        SourceKind.allCases.filter { !$0.isInFirstRelease }
     }
 
     /// A newer load supersedes this one; a cancelled load leaves the previous state.
@@ -176,7 +166,7 @@ public final class SourcesModel {
     /// Chips shown before "+N more".
     public static let chipLimit = 4
 
-    /// The row's button, or nil when it needs none (synced, or outside the first release).
+    /// The row's button, or nil when it needs none (synced, or no connect form in this version).
     public func action(_ source: SourceStatus) -> SourceAction? {
         guard isAvailable(source.kind) else { return nil }
         switch source.state {
@@ -206,25 +196,10 @@ public final class SourcesModel {
         Self.chips(appNames(source))
     }
 
-    /// False for the sources that are not in the first release, and, with the person's own data, for one this
-    /// version has no connect form for.
+    /// With the person's own data, false for a source this version has no connect form for; true otherwise.
     public func isAvailable(_ kind: SourceKind) -> Bool {
-        guard kind.isInFirstRelease else { return false }
         guard app.isShowingOwnData, let connections = app.connections else { return true }
         return connections.descriptor(for: kind) != nil
-    }
-
-    /// The empty screen's line for a source: what connecting finds, or why it cannot be connected here.
-    public func setupText(_ kind: SourceKind) -> String {
-        isAvailable(kind) ? Self.setupSummary(kind) : kind.unavailableReason ?? Self.setupSummary(kind)
-    }
-
-    /// The line under a row's name: what the source gives, or why it cannot be connected in this version.
-    public func summary(_ source: SourceStatus) -> String {
-        if !isAvailable(source.kind), source.state == .notConnected, let reason = source.kind.unavailableReason {
-            return reason
-        }
-        return Self.whatItGives(source.kind)
     }
 
     /// "Synced 2 min ago", "Cached · 1 h old", "Needs action", "Not connected", "Not in this version yet".
@@ -276,10 +251,7 @@ public final class SourcesModel {
         case .googlePlay: "Reviews and replies"
         case .revenueCat: "Subscriptions, trials, MRR"
         case .adMob: "Estimated ad earnings and impressions"
-        case .appleSearchAds: "Ad spend and installs"
-        case .googleAds: "Ad spend and conversions"
         case .firebaseAnalytics: "Active users, new users, sessions, version adoption"
-        case .crashlytics: kind.unavailableReason ?? ""
         }
     }
 
@@ -291,8 +263,6 @@ public final class SourcesModel {
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Estimated ad earnings and impressions per app."
         case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
-        case .crashlytics: whatItGives(kind)
-        case .appleSearchAds, .googleAds: whatItGives(kind) + "."
         }
     }
 

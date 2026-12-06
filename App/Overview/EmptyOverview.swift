@@ -11,8 +11,6 @@ struct EmptyOverview: View {
         overview.app
     }
 
-    private static let kinds = SourceKind.allCases.filter(\.isInFirstRelease)
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.section) {
             hero
@@ -95,7 +93,7 @@ struct EmptyOverview: View {
     private var connectList: some View {
         Card(padded: false) {
             CardHeader(title: "Connect a source", overrideText: nil) { EmptyView() }
-            ForEach(Self.kinds, id: \.self) { kind in
+            ForEach(SourceKind.allCases, id: \.self) { kind in
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 8) {
@@ -157,7 +155,6 @@ struct EmptyOverview: View {
         case .revenueCat: "Subscribers, trials, subscription revenue."
         case .adMob: "Estimated ad earnings and impressions per app."
         case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
-        case .appleSearchAds, .googleAds, .crashlytics: ""
         }
     }
 }

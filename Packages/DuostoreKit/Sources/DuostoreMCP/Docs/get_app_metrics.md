@@ -12,7 +12,7 @@ One app's funnel, release health, traffic sources and countries.
 ## Returns
 
 data.range and data.store (the values used), data.app (as in list_apps), data.funnel (title, value, ofPrevious), data.health (current and previous version,
-rows with current and previous values), data.traffic (source, downloads, pageViews, netRevenue, adSpend, roas, share),
+rows with current and previous values), data.traffic (source, downloads, pageViews, netRevenue, share),
 data.countries (country, downloads, netRevenue, toPaid), data.reviewsWaiting (reviews waiting for a reply), data.analytics, data.usage, data.usageStreams and data.ads.
 
 ## Users (Firebase Analytics)
@@ -41,14 +41,14 @@ data.analytics is null for an app that is not on App Store Connect and for sampl
 With analytics loaded, the "Store page views" funnel step is the sum of page views, and the "Downloads" step's
 ofPrevious is first-time downloads divided by page views over the same covered days (at most 1).
 Traffic rows then come from the analytics reports: one per source type (such as "App Store search" or
-"Web referrer") with pageViews and share (of page views); their downloads is null, and netRevenue, adSpend and
-roas are not_available_from_source. Apple leaves out rows from fewer than 5 users and adds a little noise, so small
+"Web referrer") with pageViews and share (of page views); their downloads is null, and netRevenue is
+not_available_from_source. Apple leaves out rows from fewer than 5 users and adds a little noise, so small
 numbers are approximate.
 Release health values (current and previous) are display text in this version, not raw numbers; raw numbers follow in a later version.
 For an App Store app the "Average rating" row's current value is the rating of all versions from Apple's public lookup ("—" when it has none, {"value": null, "reason": "waiting"} until fetched); its previous value is not available.
-Values the source did not give are {"value": null, "reason": "not_connected"} or, when the connected source cannot give them, "not_available_from_source"; release health versions are null then; ad spend is usually not_connected.
+Values the source did not give are {"value": null, "reason": "not_connected"} or, when the connected source cannot give them, "not_available_from_source"; release health versions are null then.
 Money is in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates. A country's netRevenue is plain null when part of it is in a currency those rates do not list. toPaid is a fraction (0.05 is 5%), or plain null when the source does not say which downloads became paid.
-roas is {"value": null, "reason": "not_applicable"} for organic traffic, which has no ad spend. ofPrevious is plain null for the first step or when the step before is zero or missing.
+ofPrevious is plain null for the first step or when the step before is zero or missing.
 
 ## Freshness
 

@@ -93,12 +93,10 @@ extension LiveStore {
     /// Page views per source type, as traffic rows; empty without figures.
     static func trafficRows(_ figures: PageViewFigures?) -> [TrafficRow] {
         guard let figures else { return [] }
-        let absent = Availability<Money>.notAvailable(from: .appStoreConnect)
         return figures.sources.map { source in
             TrafficRow(
                 id: "analytics-" + source.name.lowercased().replacingOccurrences(of: " ", with: "-"),
-                source: source.name, downloads: 0, netRevenue: absent, adSpend: absent,
-                roas: .notAvailable(from: .appStoreConnect),
+                source: source.name, downloads: 0, netRevenue: .notAvailable(from: .appStoreConnect),
                 share: figures.pageViews > 0 ? source.views / figures.pageViews : 0,
                 pageViews: source.views
             )
@@ -130,7 +128,7 @@ extension LiveStore {
             ProvenanceRow(label: "Source", text: "\(analyticsSource), page views by source type"),
             ProvenanceRow(label: "Impressions", text: Format.count(figures.impressions) + " in the counted days"),
             ProvenanceRow(label: "Range", text: query.range.title(lastDay: UTCDays.start(of: query.now))),
-            ProvenanceRow(label: "Revenue, ad spend", text: "Not available from App Store Connect")
+            ProvenanceRow(label: "Revenue", text: "Not available from App Store Connect")
         ] + coverageRows(figures) + [ProvenanceRow(label: "Privacy", text: analyticsPrivacy)])
     }
 

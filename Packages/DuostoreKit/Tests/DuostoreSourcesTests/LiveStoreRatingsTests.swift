@@ -87,8 +87,7 @@ struct LiveStoreRatingsTests {
     @Test func theHealthRowHasTheCurrentRatingOnly() async throws {
         let store = await store(Self.ratings)
         let product = try await store.product(Self.second, query())
-        #expect(product.health.rows.map(\.title) == ["Average rating", "Adoption", "Crash-free users",
-                                                     "Crash reports"])
+        #expect(product.health.rows.map(\.title) == ["Average rating", "Adoption"])
         #expect(product.health.rows.first == HealthRow(
             title: "Average rating", current: .value("5.0"), previous: .notAvailable(from: .appStoreConnect)
         ))

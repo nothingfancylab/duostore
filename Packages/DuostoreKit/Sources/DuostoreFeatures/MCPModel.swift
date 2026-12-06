@@ -14,7 +14,7 @@ public final class MCPModel {
     public static let changeFailureMessage = "The change could not be saved. Try again."
     public static let nameMessage = "Enter a name for the client."
     /// Why "Turn on" and "Copy address" are off in the preview.
-    public static let serverLaterNote = "The MCP server arrives in a later version."
+    public static let serverPreviewNote = "The MCP server does not run in this preview, so it cannot be turned on."
 
     public let app: AppModel
     public private(set) var isServerOn = false

@@ -14,7 +14,8 @@ extension LiveStore {
     }
 
     /// The connected app a stream measures: an App Store app by its bundle ID, a Google Play app by its
-    /// package name (its id). Nil for a web stream, or when no connected app matches.
+    /// package name (its id), as it is shown (a joined Google Play app as its App Store app). Nil for a web
+    /// stream, or when no connected app matches.
     func matchedApp(_ stream: AnalyticsStream) -> AppID? {
         guard let appID = stream.appID, !appID.isEmpty else { return nil }
         switch stream.platform {
@@ -22,15 +23,17 @@ extension LiveStore {
             let ids = snapshots[.appStoreConnect]?.bundleIDs ?? [:]
             return ids.filter { $0.value == appID }.keys.min { $0.rawValue < $1.rawValue }
         case "Android":
-            return snapshots[.googlePlay]?.apps.first { $0.id.rawValue == appID }?.id
+            return snapshots[.googlePlay]?.apps.first { $0.id.rawValue == appID }.map { shownID($0.id) }
         default:
             return nil
         }
     }
 
-    /// The stream matched to `app`; nil when there is none or the streams could not be read.
+    /// The stream matched to `app`; nil when there is none or the streams could not be read. An app on both
+    /// stores takes its iOS stream, since its versions are the App Store's.
     private func stream(of app: AppID) -> AnalyticsStream? {
-        firebase?.streams?.first { matchedApp($0) == app }
+        let matched = firebase?.streams?.filter { matchedApp($0) == app } ?? []
+        return matched.first { $0.platform == "iOS" } ?? matched.first
     }
 
     /// Every stream's users over the range the store filter shows: iOS streams with the App Store, Android

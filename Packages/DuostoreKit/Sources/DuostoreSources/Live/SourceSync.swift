@@ -69,6 +69,8 @@ public actor SourceSync {
     let snapshotStore: any SnapshotStore
     /// Opens the browser for a source that signs in there; nil where nothing may open one (tests, scripted runs).
     private let browser: BrowserSignIn?
+    /// Nil in tests that do not name Google Play apps: no store page is asked for.
+    let playTitles: PlayStoreTitles?
 
     public init(
         secrets: any SecretStore,
@@ -80,9 +82,11 @@ public actor SourceSync {
         displayCurrencies: any DisplayCurrencyStore = InMemoryDisplayCurrencyStore("USD"),
         appRatings: AppRatings? = nil,
         snapshots: any SnapshotStore = InMemorySnapshotStore(),
-        browser: BrowserSignIn? = nil
+        browser: BrowserSignIn? = nil,
+        playTitles: PlayStoreTitles? = nil
     ) {
         self.browser = browser
+        self.playTitles = playTitles
         snapshotStore = snapshots
         self.exchangeRates = exchangeRates
         self.appRatings = appRatings
@@ -170,27 +174,6 @@ public actor SourceSync {
 
     // MARK: - Connections
 
-    func connectorType(_ kind: SourceKind) -> (any SourceConnector.Type)? {
-        connectorTypes[kind]
-    }
-
-    func makeConnector(_ type: any SourceConnector.Type, secret: Data) throws -> any SourceConnector {
-        try type.init(secret: secret, transport: transport, now: now)
-    }
-
-    /// The source's browser sign-in, when it has one; `secret` as it is otherwise.
-    func signIn(_ type: any SourceConnector.Type, secret: Data) async throws -> Data {
-        try await type.signIn(secret, browser: browser, transport: transport)
-    }
-
-    func saveSecret(_ secret: Data, _ kind: SourceKind) throws {
-        try secrets.save(secret, account: kind.rawValue)
-    }
-
-    func deleteSecret(_ kind: SourceKind) throws {
-        try secrets.delete(account: kind.rawValue)
-    }
-
     func install(_ kind: SourceKind, _ connector: any SourceConnector) {
         generation += 1
         broken[kind] = nil
@@ -245,6 +228,7 @@ public actor SourceSync {
         // After the sources, so a slow public host never holds up the store's own data.
         await refreshRates()
         await refreshRatings()
+        await refreshPlayTitles()
         return first
     }
 
@@ -314,6 +298,30 @@ public actor SourceSync {
             log.error("\(kind.rawValue, privacy: .public): \(Self.caseName(error), privacy: .public)")
             return failure.sentence
         }
+    }
+}
+
+/// The connectors and the Keychain items behind the connections.
+extension SourceSync {
+    func connectorType(_ kind: SourceKind) -> (any SourceConnector.Type)? {
+        connectorTypes[kind]
+    }
+
+    func makeConnector(_ type: any SourceConnector.Type, secret: Data) throws -> any SourceConnector {
+        try type.init(secret: secret, transport: transport, now: now)
+    }
+
+    /// The source's browser sign-in, when it has one; `secret` as it is otherwise.
+    func signIn(_ type: any SourceConnector.Type, secret: Data) async throws -> Data {
+        try await type.signIn(secret, browser: browser, transport: transport)
+    }
+
+    func saveSecret(_ secret: Data, _ kind: SourceKind) throws {
+        try secrets.save(secret, account: kind.rawValue)
+    }
+
+    func deleteSecret(_ kind: SourceKind) throws {
+        try secrets.delete(account: kind.rawValue)
     }
 }
 

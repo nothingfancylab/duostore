@@ -88,7 +88,8 @@ struct DuostoreApp: App {
             // AdMob's Google sign-in opens in the default browser; a scripted run has no browser.
             browser: BrowserSignIn { url in
                 await MainActor.run { _ = NSWorkspace.shared.open(url) }
-            }
+            },
+            playTitles: PlayStoreTitles(transport: transport)
         )
         let preview = Demo.repositories(.empty, now: options.clock()).mcp
         let model = AppModel(ownData: sync.repositories(mcp: preview), clock: options.clock)

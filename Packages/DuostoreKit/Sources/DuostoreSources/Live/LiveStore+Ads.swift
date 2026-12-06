@@ -12,7 +12,8 @@ extension LiveStore {
         snapshots[.adMob]?.adMob
     }
 
-    /// The connected app an AdMob app is linked to; nil for a manual app or when no connected app matches.
+    /// The connected app an AdMob app is linked to, as it is shown (a joined Google Play app as its App Store
+    /// app); nil for a manual app or when no connected app matches.
     func matchedApp(_ app: AdMobApp) -> AppID? {
         guard let storeID = app.storeID, !storeID.isEmpty else { return nil }
         let kind: SourceKind? = switch app.platform {
@@ -20,7 +21,7 @@ extension LiveStore {
         case "ANDROID": .googlePlay
         default: nil
         }
-        return kind.flatMap { snapshots[$0]?.apps.first { $0.id.rawValue == storeID }?.id }
+        return kind.flatMap { snapshots[$0]?.apps.first { $0.id.rawValue == storeID } }.map { shownID($0.id) }
     }
 
     /// Every AdMob app the store filter shows, over the range: iOS apps with the App Store, Android apps with

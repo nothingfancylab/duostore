@@ -54,8 +54,14 @@ public actor LiveStore {
                 next.reviews = Self.mergedReviews(snapshot, old.reviews, perApp: keepingReviews)
             }
             let pins = Dictionary(old.apps.map { ($0.id, $0.isPinned) }, uniquingKeysWith: { first, _ in first })
+            let names = Dictionary(old.apps.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
             for index in next.apps.indices {
-                next.apps[index].isPinned = pins[next.apps[index].id] ?? next.apps[index].isPinned
+                let id = next.apps[index].id
+                next.apps[index].isPinned = pins[id] ?? next.apps[index].isPinned
+                // A source that can name an app only by its id (Google Play) keeps the name found earlier.
+                if next.apps[index].name == id.rawValue, let name = names[id] {
+                    next.apps[index].name = name
+                }
             }
         }
         var sent = sentReplies[kind] ?? [:]
@@ -72,11 +78,11 @@ public actor LiveStore {
         snapshots[kind] = next
     }
 
-    /// The review and the source it came from.
+    /// The review as it is shown, and the source it came from.
     func located(_ id: ReviewID) -> (kind: SourceKind, review: Review)? {
         for kind in syncedKinds {
             if let review = snapshots[kind]?.reviews.first(where: { $0.id == id }) {
-                return (kind, review)
+                return (kind, shown(review))
             }
         }
         return nil
@@ -91,7 +97,7 @@ public actor LiveStore {
         snapshots[kind]?.reviews[index].reply = reply
         snapshots[kind]?.reviews[index].state = .replied
         sentReplies[kind, default: [:]][id] = reply
-        return snapshots[kind]?.reviews[index]
+        return (snapshots[kind]?.reviews[index]).map { shown($0) }
     }
 
     /// Removes the source's data and first-sync row. With `through`, later writes from that
@@ -132,14 +138,6 @@ public actor LiveStore {
     var syncedKinds: [SourceKind] {
         SourceKind.allCases.filter { snapshots[$0] != nil }
     }
-
-    var allApps: [AppSummary] {
-        syncedKinds.flatMap { snapshots[$0]?.apps ?? [] }
-    }
-
-    var allReviews: [Review] {
-        syncedKinds.flatMap { snapshots[$0]?.reviews ?? [] }
-    }
 }
 
 extension LiveStore: AppsRepository {
@@ -147,11 +145,13 @@ extension LiveStore: AppsRepository {
         allApps
     }
 
+    /// A joined Google Play app takes the pin of the app it is shown as, so it keeps it if App Store Connect goes.
     public func setPinned(_ ids: [AppID]) async throws {
+        let joined = joinedIDs
         for kind in syncedKinds {
             for index in snapshots[kind]?.apps.indices ?? 0 ..< 0 {
                 if let id = snapshots[kind]?.apps[index].id {
-                    snapshots[kind]?.apps[index].isPinned = ids.contains(id)
+                    snapshots[kind]?.apps[index].isPinned = ids.contains(joined[id] ?? id)
                 }
             }
         }

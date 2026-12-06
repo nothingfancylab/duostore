@@ -41,15 +41,17 @@ extension LiveStore: MetricsRepository {
                            sub: "Not available from \(source.displayName)", spark: [],
                            provenance: Self.notAvailable(from: source))
             }.map { addingAds(to: $0, query) },
-            attention: Self.releaseItems(apps) + salesItems(query.store) + analyticsItems(query.store)
+            attention: Self.releaseItems(apps, query.store) + salesItems(query.store) + analyticsItems(query.store)
                 + Self.replyItems(reviews, query.store),
             pulse: apps.map { app in
                 let revenue = pulseRevenue(of: app.id, query)
-                let own = sourceKind(of: app.id) ?? source
+                let own = pulseKind(of: app, query.store) ?? source
                 return PulseRow(
                     app: app, netRevenue: revenue?.value ?? .notAvailable(from: own),
                     downloads: downloads(of: app.id, query).map { .value($0) } ?? .notAvailable(from: own),
-                    rating: rating(of: app.id), toReply: reviews.needsReplyCount(query.store, app: app.id),
+                    // The App Store's rating, so not under a Google Play-only filter.
+                    rating: query.store.includes(.appStore) ? rating(of: app.id) : nil,
+                    toReply: reviews.needsReplyCount(query.store, app: app.id),
                     trend: revenue?.trend ?? []
                 )
             },
@@ -59,11 +61,12 @@ extension LiveStore: MetricsRepository {
         )
     }
 
-    public func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
-        guard let kind = syncedKinds.first(where: { snapshots[$0]?.apps.contains { $0.id == id } == true }),
-              let snapshot = snapshots[kind],
-              let app = snapshot.apps.first(where: { $0.id == id })
-        else { throw RepositoryError.unknownApp(id) }
+    /// A joined Google Play app's package name opens the app it is shown as.
+    public func product(_ asked: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
+        let id = shownID(asked)
+        guard let kind = sourceKind(of: id), let snapshot = snapshots[kind],
+              let app = allApps.first(where: { $0.id == id })
+        else { throw RepositoryError.unknownApp(asked) }
         let absent = Availability<Double>.notAvailable(from: kind)
         // The App Store has the app's sales whatever the store filter says.
         let appStore = MetricQuery(store: .only(.appStore), range: query.range, now: query.now)
@@ -71,7 +74,7 @@ extension LiveStore: MetricsRepository {
         let countryCard = kind == .appStoreConnect ? countries(of: id, query) : nil
         let figures = kind == .appStoreConnect ? pageViewFigures(of: id, query) : nil
         let analyticsState = kind == .appStoreConnect ? analytics(of: id)?.state : nil
-        var provenance = Self.productProvenance(kind)
+        var provenance = Self.productProvenance(kind, joined: isJoined(app))
         if kind == .appStoreConnect {
             let funnel = Self.funnelProvenance(snapshot.salesState, query)
             provenance["funnel"] = Provenance(
@@ -138,14 +141,13 @@ extension LiveStore: MetricsRepository {
         Provenance(rows: [ProvenanceRow(label: "Source", text: "Not available from \(kind.displayName)")])
     }
 
-    /// Apps of the sources whose store is in the filter. An app without a version is still shown.
+    /// Apps of the sources whose store is in the filter, and joined apps on Google Play under a Google Play
+    /// filter. An app without a version is still shown.
     private func shownApps(_ filter: StoreFilter) -> [AppSummary] {
-        syncedKinds.filter { kind in kind.store.map(filter.includes) ?? true }
-            .flatMap { snapshots[$0]?.apps ?? [] }
-    }
-
-    private func sourceKind(of app: AppID) -> SourceKind? {
-        syncedKinds.first { snapshots[$0]?.apps.contains { $0.id == app } == true }
+        allApps.filter { app in
+            guard let store = sourceKind(of: app.id)?.store else { return true }
+            return filter.includes(store) || app.unlistedStores.contains(where: filter.includes)
+        }
     }
 
     private var firstSync: FirstSyncProgress? {
@@ -167,11 +169,13 @@ extension LiveStore: MetricsRepository {
 
     /// Rejected first, then waiting, then in review; worded as the sample words the same kinds.
     /// The listing's position is in the id: two platforms can hold the same version and status.
-    private static func releaseItems(_ apps: [AppSummary]) -> [AttentionItem] {
+    private static func releaseItems(_ apps: [AppSummary], _ filter: StoreFilter) -> [AttentionItem] {
         let ordered: [ReleaseStatus] = [.rejected, .waitingForReview, .inReview]
         return ordered.flatMap { status in
             apps.flatMap { app in
-                app.listings.enumerated().filter { $0.element.status == status }.map { index, listing in
+                app.listings.enumerated().filter {
+                    $0.element.status == status && filter.includes($0.element.store)
+                }.map { index, listing in
                     let store = listing.store.displayName
                     let (title, detail, action) = switch status {
                     case .rejected:
@@ -220,7 +224,8 @@ extension LiveStore: MetricsRepository {
             + ["Crash-free users", "Crash reports"].map { HealthRow(title: $0, current: text, previous: text) }
     }
 
-    private static func productProvenance(_ kind: SourceKind) -> [String: Provenance] {
+    /// A joined app's reviews card names both stores.
+    private static func productProvenance(_ kind: SourceKind, joined: Bool) -> [String: Provenance] {
         let name = kind.displayName
         let row = ProvenanceRow.init(label:text:)
         let absent = notAvailable(from: kind)
@@ -238,7 +243,7 @@ extension LiveStore: MetricsRepository {
             ]),
             "traffic": absent,
             "countries": absent,
-            "productReviews": Provenance(rows: [
+            "productReviews": joined ? joinedReviewsProvenance : Provenance(rows: [
                 row("Source", "\(name) customer reviews"),
                 row("Note", note)
             ])

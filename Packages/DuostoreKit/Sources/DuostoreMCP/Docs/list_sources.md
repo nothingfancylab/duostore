@@ -9,7 +9,8 @@ Lists every data source Duostore knows, so you can tell "no data" from "not conn
 ## Returns
 
 data.sources, one entry per source: kind, name, group, state ("synced", "cached", "needsAction" or "notConnected"),
-stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of the apps it covers) and analytics.
+stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of the apps it covers, as list_apps gives them: a Google Play app that is also an App Store app has the
+App Store app's id) and analytics.
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
 apps, the state that needs the owner first, in the same shape as get_app_metrics' data.analytics without
 impressions and coverage.

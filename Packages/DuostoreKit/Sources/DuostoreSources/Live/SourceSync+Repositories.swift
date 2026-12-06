@@ -5,11 +5,21 @@ extension SourceSync: SourcesRepository {
     static let restoredDetail = "Showing the data stored at the last sync until this sync finishes."
 
     public func sources() async throws -> [SourceStatus] {
-        SourceKind.allCases.map(status)
+        await statuses()
     }
 
     public func summary(now: Date) async throws -> SyncSummary {
-        SourceKind.allCases.map(status).summary(now: now)
+        SourceKind.allCases.map { status($0, apps: []) }.summary(now: now)
+    }
+
+    /// Every source's row, its apps named as they are shown (a joined Google Play app by its App Store app's id).
+    private func statuses() async -> [SourceStatus] {
+        var rows: [SourceStatus] = []
+        for kind in SourceKind.allCases {
+            let apps = await store.shownIDs(connections[kind]?.apps ?? [])
+            rows.append(status(kind, apps: apps))
+        }
+        return rows
     }
 
     /// Syncs every connected source, joining a sync that is already running. Throws `SourceFailure`
@@ -21,7 +31,7 @@ extension SourceSync: SourcesRepository {
         }
     }
 
-    private func status(_ kind: SourceKind) -> SourceStatus {
+    private func status(_ kind: SourceKind, apps: [AppID]) -> SourceStatus {
         if let sentence = broken[kind] {
             return SourceStatus(kind: kind, state: .needsAction, account: nil, lastSync: nil, detail: sentence,
                                 apps: [])
@@ -50,7 +60,7 @@ extension SourceSync: SourcesRepository {
                 + connection.notes).joined(separator: " ")
         }
         return SourceStatus(kind: kind, state: state, account: connection.connector.account,
-                            lastSync: connection.lastSync, detail: detail, apps: connection.apps,
+                            lastSync: connection.lastSync, detail: detail, apps: apps,
                             analytics: connection.analytics)
     }
 }

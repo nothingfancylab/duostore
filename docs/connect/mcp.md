@@ -1,0 +1,14 @@
+# Use Duostore from an assistant
+
+Duostore runs an MCP server on this Mac, so an assistant such as Claude Code or Cursor can read your apps, numbers and reviews. It is off until you turn it on.
+
+1. Open the MCP screen (`⇧⌘M`) and choose "Turn on". The address is `http://127.0.0.1:<port>/mcp`, with a port from 8765 to 8775. Only programs on this Mac can reach it, and only while the app is open.
+2. Add it to your client by address: under "Add by address", choose your client and copy what it shows. For Claude Code that is `claude mcp add --transport http duostore <address>`; for Codex, `codex mcp add duostore --url <address>` and then `codex mcp login duostore`; for Claude Desktop, an entry for `claude_desktop_config.json` that runs the `mcp-remote` bridge (it needs Node.js); "Other" gives the address alone. The client opens your browser on a Duostore page that waits, Duostore comes to the front and asks "Allow this client?" with the name the client gives itself. Choose "Allow" only for a client you just added yourself. The client then gets its own tokens and renews them; it shows under "Connected clients" as "Signed in". If the server moves to another port, the client signs in again.
+3. Or with a token, for a client that cannot sign in this way: choose "+ New token", name the assistant, choose your client and copy the set-up text. VS Code and Cursor connect this way, because their sign-in returns to an address that is not on this Mac, which Duostore refuses. The token is shown once and only a fingerprint of it is kept. For Claude Code the line is `claude mcp add --transport http duostore <address> --header "Authorization: Bearer <token>"`; the sheet also gives the text for Codex, Claude Desktop, VS Code, Cursor and any other client, and says where it goes.
+4. Revoke a token or a signed-in client on the same screen and the assistant is refused at its next request.
+
+What the tools do: `list_sources`, `list_apps`, `get_overview`, `get_app_metrics`, `list_reviews` and `list_saved_replies` read; `reply_to_review` replies to a review and is off by default (switching it on asks you to confirm; with a store connected it posts the reply publicly on that store in your name); `request_analytics_reports` turns on Apple's analytics reports, as the app's button does, and is off by default too (it creates report requests in App Store Connect). Every tool has its own switch on the MCP screen, and recent calls are listed there with the name of the client that made them.
+
+Documentation gate: an assistant must call `read_doc` for a tool and pass the `docHash` it returns on every call to that tool, so it has read how the tool works first. A call without the current `docHash` is refused with a one-sentence error that says what to read.
+
+[Back to the README](../../README.md)

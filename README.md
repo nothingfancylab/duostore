@@ -96,25 +96,19 @@
 
 ```mermaid
 flowchart LR
-  subgraph Stores["Your accounts"]
-    ASC[App Store Connect]
-    GP[Google Play]
-    RC[RevenueCat]
-    FA[Firebase Analytics]
-    AM[AdMob]
-  end
+  S["App Store Connect<br/>Google Play · RevenueCat<br/>Firebase · AdMob"]
   subgraph Mac["Your Mac"]
-    KC[(Keychain<br/>keys and sign-ins)]
-    DS[Duostore]
-    DB[(Local data<br/>app folder)]
-    MCP[MCP server<br/>127.0.0.1 only]
+    direction LR
+    D["Duostore"]
+    K[("Keychain")]
+    L[("Local data")]
+    M["MCP server<br/>127.0.0.1"]
+    K --- D --- L
+    D --> M
   end
-  AI[Your assistant<br/>Claude Code, Codex, Cursor…]
-  Stores -- read, and replies you send --> DS
-  KC --- DS
-  DS --- DB
-  DS --> MCP
-  AI <-- token or sign-in you allow --> MCP
+  A["Your assistant"]
+  S -- "read · replies you send" --> D
+  A -- "sign-in you allow" --> M
 ```
 
 Duostore reads from the services you connect and writes only what you ask for: a reply to a review, or Apple's analytics report request. There is no Duostore server in between.

@@ -43,6 +43,7 @@ struct RootView: View {
         .background(HostWindowReader { window in
             SingleKeyGuard.mainWindow = window
             guard let window else { return }
+            AppLifecycle.current?.mainWindowDidAppear(window)
             // After SwiftUI has applied its own frame.
             DispatchQueue.main.async {
                 MainWindowPlacement.place(window, options: .current, minimum: Self.minimumSize)

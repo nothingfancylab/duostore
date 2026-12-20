@@ -6,14 +6,18 @@ import SwiftUI
 
 @main
 struct DuostoreApp: App {
+    @NSApplicationDelegateAdaptor(AppLifecycle.self) private var appLifecycle
     private let options: LaunchOptions
     @State private var scenarios: ScenarioController
+    /// The menu bar panel's figures, over the same `AppModel` as the window.
+    @State private var menuBar: MenuBarModel
     /// Holds the display currency; a scripted run's never syncs, so its choice changes nothing shown.
     private let settingsSync: SourceSync
 
     init() {
         let options = LaunchOptions.current
         self.options = options
+        AppLifecycle.keepsRunningInMenuBar = options.keepsRunningInMenuBar
         if options.isScripted {
             // Test and screenshot runs ignore the windows saved by an earlier run, as with
             // `-ApplePersistenceIgnoreState YES`: otherwise a saved state can open no window at all.
@@ -37,6 +41,7 @@ struct DuostoreApp: App {
             host = owner
             Task {
                 await owner.startIfSaved()
+                // The first load in a normal run: it does not wait for the main window, which may be closed.
                 await model.reload()
             }
             Task {
@@ -62,6 +67,17 @@ struct DuostoreApp: App {
         _scenarios = State(initialValue: ScenarioController(
             scenario: sync == nil ? options.scenario : nil, model: model, host: host
         ))
+        _menuBar = State(initialValue: Self.makeMenuBar(model, options))
+    }
+
+    /// The menu bar panel's model. Where the item shows it is kept current from launch, window or not;
+    /// the panel also reloads it each time it opens.
+    private static func makeMenuBar(_ model: AppModel, _ options: LaunchOptions) -> MenuBarModel {
+        let menuBar = MenuBarModel(app: model)
+        if options.keepsRunningInMenuBar {
+            Task { await menuBar.run() }
+        }
+        return menuBar
     }
 
     /// A normal run shows the person's own data, stored on this Mac between launches, and syncs it. A scripted
@@ -109,10 +125,21 @@ struct DuostoreApp: App {
             }
         #endif
         aboutWindow
+        menuBarItem
         Settings {
             SettingsView(sync: settingsSync)
                 .preferredColorScheme(.dark)
         }
+    }
+
+    /// Shown in a normal run, and in a scripted run only with `-showsMenuBar`.
+    private var menuBarItem: some Scene {
+        MenuBarExtra(isInserted: .constant(options.keepsRunningInMenuBar)) {
+            MenuBarPanel(menuBar: menuBar)
+        } label: {
+            MenuBarLabel(menuBar: menuBar)
+        }
+        .menuBarExtraStyle(.window)
     }
 
     /// Opened from Duostore › About Duostore only: never at launch, never restored.
@@ -139,6 +166,7 @@ struct DuostoreApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(MainWindowPlacement.defaultSize)
+        .defaultLaunchBehavior(.presented)
     }
 
     @ViewBuilder private var root: some View {

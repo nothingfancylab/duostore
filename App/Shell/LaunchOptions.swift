@@ -10,6 +10,8 @@ import Foundation
 ///   a scripted run without it shows the interface preview and starts nothing (tests pass a temporary folder).
 /// - `-windowSize <width>x<height>` opens the main window at that size, kept inside the display's
 ///   visible area and no smaller than the app's minimum (debug builds; UI tests and screenshots).
+/// - `-showsMenuBar YES` keeps a scripted run in the menu bar as a normal run does (UI tests of the menu
+///   bar item); other scripted runs show no menu bar item and quit when their window closes.
 ///
 /// With `-scenario` or `-frozenNow` the app ignores windows saved by an earlier run and the main
 /// window does not keep its frame (`MainWindowPlacement`), so one run cannot move the window for
@@ -20,12 +22,19 @@ struct LaunchOptions {
     var frozenNow: Date?
     var windowSize: CGSize?
     var mcpStateDirectory: URL?
+    var showsMenuBar = false
     /// True when a test or screenshot run started the app (`-scenario` or `-frozenNow` given).
     var isScripted = false
 
     /// Whether the app owns the MCP server: always in a normal run, and in a scripted run only with a state folder.
     var runsMCPServer: Bool {
         !isScripted || mcpStateDirectory != nil
+    }
+
+    /// Whether the app shows its menu bar item and keeps running there when its window closes: always in a
+    /// normal run, and in a scripted run only with `-showsMenuBar`.
+    var keepsRunningInMenuBar: Bool {
+        !isScripted || showsMenuBar
     }
 
     /// The live clock, or the frozen instant when `-frozenNow` was given.
@@ -51,6 +60,9 @@ struct LaunchOptions {
         }
         if let value = Self.value(for: "-gallery", in: arguments) {
             gallery = ["yes", "true", "1"].contains(value.lowercased())
+        }
+        if let value = Self.value(for: "-showsMenuBar", in: arguments) {
+            showsMenuBar = ["yes", "true", "1"].contains(value.lowercased())
         }
         if let value = Self.value(for: "-frozenNow", in: arguments) {
             frozenNow = ISO8601DateFormatter().date(from: value)

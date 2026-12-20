@@ -11,6 +11,14 @@ struct FormattingTests {
         Decimal(string: text) ?? 0
     }
 
+    @Test func trendOfRiseIsUp() { #expect(Format.trend(Delta(current: 112, previous: 100)) == .up) }
+    @Test func trendOfFallIsDown() { #expect(Format.trend(Delta(current: 90, previous: 100)) == .down) }
+    @Test func trendOfTinyChangeIsFlat() { #expect(Format.trend(Delta(current: 100.04, previous: 100)) == .flat) }
+    @Test func trendOfMissingDeltaIsNil() {
+        #expect(Format.trend(nil) == nil)
+        #expect(Format.trend(Delta(current: 5, previous: 0)) == nil)
+    }
+
     @Test func moneyFormatting() {
         #expect(Format.money(usd(12480)) == "$12,480")
         #expect(Format.money(usd(dec("9.99"))) == "$9.99")

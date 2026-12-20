@@ -105,6 +105,68 @@ struct MenuBarModelTests {
         #expect(model.hasAttention == !full.isEmpty)
     }
 
+    @Test func figuresCarryTheOverviewsDeltaAndSpark() async {
+        let app = await makeApp(.sample)
+        let overview = OverviewModel(app: app)
+        await overview.load()
+        let model = MenuBarModel(app: app)
+        await model.load()
+        for (id, card) in [("revenue", CardID.kpiRevenue), ("downloads", .kpiDownloads), ("rating", .kpiRating)] {
+            guard case let .loaded(kpi) = overview.kpis[card] else {
+                Issue.record("\(id) not loaded")
+                continue
+            }
+            let figure = model.figures.first { $0.id == id }
+            #expect(figure?.delta == kpi.delta)
+            #expect(figure?.spark == kpi.spark)
+        }
+        #expect(model.figures.first { $0.id == "revenue" }?.spark.isEmpty == false)
+    }
+
+    @Test func reviewsFigureHasNoTrend() async {
+        let app = await makeApp(.sample)
+        let model = MenuBarModel(app: app)
+        await model.load()
+        let reviews = model.figures.first { $0.id == "reviews" }
+        #expect(reviews?.delta == nil)
+        #expect(reviews?.spark.isEmpty == true)
+        #expect(reviews?.trend == nil)
+        #expect(reviews?.deltaText == nil)
+    }
+
+    @Test func waitingFigureHasNoTrend() async {
+        let app = await makeApp(.firstSync)
+        let model = MenuBarModel(app: app)
+        await model.load()
+        let revenue = model.figures.first { $0.id == "revenue" }
+        #expect(revenue?.value == "Waiting")
+        #expect(revenue?.spark.isEmpty == true)
+        #expect(revenue?.trend == nil)
+    }
+
+    @Test func attentionLevelIsTheMostSevere() async throws {
+        let app = await makeApp(.sample)
+        let full = try await app.repositories.metrics.overview(
+            MetricQuery(store: app.storeFilter, range: app.range, now: app.now)
+        ).attention
+        let model = MenuBarModel(app: app)
+        await model.load()
+        let expected: StatusLevel? = if full.contains(where: { $0.level == .problem }) {
+            .problem
+        } else if full.contains(where: { $0.level == .warning }) {
+            .warning
+        } else {
+            full.first?.level
+        }
+        #expect(expected != nil)
+        #expect(model.attentionLevel == expected)
+
+        let emptyApp = await makeApp(.empty)
+        let empty = MenuBarModel(app: emptyApp)
+        await empty.load()
+        #expect(empty.attentionLevel == nil)
+    }
+
     @Test func ignoresPerCardOverrides() async {
         let plain = await makeApp(.sample)
         let plainModel = MenuBarModel(app: plain)

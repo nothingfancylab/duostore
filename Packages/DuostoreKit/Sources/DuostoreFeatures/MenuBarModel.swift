@@ -11,13 +11,31 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
     public let target: Route
     /// Why a waiting figure waits, for example "Waiting for store sales reports".
     public let note: String?
+    /// The change against the previous period; nil when there is none.
+    public let delta: Delta?
+    /// Daily values for a sparkline; empty when the figure has none.
+    public let spark: [DayValue]
 
-    public init(id: String, title: String, value: String, target: Route, note: String? = nil) {
+    public var trend: Trend? {
+        Format.trend(delta)
+    }
+
+    /// "+12.4%" and the like; nil when the change is undefined.
+    public var deltaText: String? {
+        delta?.fraction == nil ? nil : Format.delta(delta)
+    }
+
+    public init(
+        id: String, title: String, value: String, target: Route, note: String? = nil,
+        delta: Delta? = nil, spark: [DayValue] = []
+    ) {
         self.id = id
         self.title = title
         self.value = value
         self.target = target
         self.note = note
+        self.delta = delta
+        self.spark = spark
     }
 }
 
@@ -37,6 +55,8 @@ public final class MenuBarModel {
     public private(set) var figures: [MenuBarFigure] = MenuBarModel.figures(snapshot: nil, reviews: nil)
     public private(set) var attentionCount = 0
     public private(set) var attentionItems: [AttentionItem] = []
+    /// The most severe level among all attention items (not only the listed ones); nil with none.
+    public private(set) var attentionLevel: StatusLevel?
     public private(set) var mcpText: String?
 
     @ObservationIgnored private var generation = 0
@@ -83,6 +103,7 @@ public final class MenuBarModel {
         figures = Self.figures(snapshot: snapshot, reviews: reviews)
         attentionCount = snapshot?.attention.count ?? 0
         attentionItems = Array((snapshot?.attention ?? []).prefix(Self.attentionLimit))
+        attentionLevel = Self.attentionLevel(snapshot?.attention ?? [])
         mcpText = Self.mcpText(isAvailable: isAvailable, isOn: isOn, clients: clients)
     }
 
@@ -116,7 +137,10 @@ public final class MenuBarModel {
             else { return MenuBarFigure(id: id, title: title, value: placeholder, target: .overview) }
             switch snapshot.kpis[index].value {
             case let .value(text):
-                return MenuBarFigure(id: id, title: title, value: text, target: .overview)
+                let kpi = snapshot.kpis[index]
+                return MenuBarFigure(
+                    id: id, title: title, value: text, target: .overview, delta: kpi.delta, spark: kpi.spark
+                )
             case .notConnected:
                 return MenuBarFigure(id: id, title: title, value: "Not connected", target: .overview)
             case let .waiting(note):
@@ -134,6 +158,12 @@ public final class MenuBarModel {
                 value: reviews.map(String.init) ?? placeholder, target: .reviews
             )
         ]
+    }
+
+    private static func attentionLevel(_ items: [AttentionItem]) -> StatusLevel? {
+        if items.contains(where: { $0.level == .problem }) { return .problem }
+        if items.contains(where: { $0.level == .warning }) { return .warning }
+        return items.first?.level
     }
 
     private static func mcpText(isAvailable: Bool, isOn: Bool, clients: [MCPClient]?) -> String? {

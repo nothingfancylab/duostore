@@ -114,14 +114,18 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     public var bundleIDs: [AppID: String]?
     /// AdMob's apps and estimated earnings; nil for any other source. Optional, so older files still read.
     public var adMob: AdMobData?
+    /// Google Play's earnings and estimated sales; nil for any other source and for Google Play without a
+    /// reports address. Optional, so older files still read.
+    public var googlePlaySales: GooglePlaySales?
 
     public init(
         apps: [AppSummary] = [], previousVersions: [AppID: String] = [:], reviews: [Review] = [],
         sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:],
         subscriptions: RevenueCatMetrics? = nil, firebase: FirebaseAnalyticsData? = nil,
-        bundleIDs: [AppID: String]? = nil, adMob: AdMobData? = nil
+        bundleIDs: [AppID: String]? = nil, adMob: AdMobData? = nil, googlePlaySales: GooglePlaySales? = nil
     ) {
         self.adMob = adMob
+        self.googlePlaySales = googlePlaySales
         self.firebase = firebase
         self.bundleIDs = bundleIDs
         self.apps = apps

@@ -83,6 +83,9 @@ public struct GooglePlayConnector: SourceConnector {
     public let account: String
     let client: GooglePlayClient
     let packageNames: [String]
+    /// Nil without a reports address.
+    let reports: PlayReportsReader?
+    private let now: @Sendable () -> Date
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
         guard let credentials = try? JSONDecoder().decode(GooglePlayCredentials.self, from: secret) else {
@@ -90,22 +93,38 @@ public struct GooglePlayConnector: SourceConnector {
         }
         account = "Service account · \(credentials.clientEmail)"
         packageNames = credentials.packageNames
-        client = GooglePlayClient(
-            tokens: GooglePlayTokenSource(credentials: credentials, transport: transport, now: now),
-            transport: transport
-        )
+        self.now = now
+        let tokens = GooglePlayTokenSource(credentials: credentials, transport: transport, now: now)
+        client = GooglePlayClient(tokens: tokens, transport: transport)
+        reports = credentials.reportsBucket.map { bucket in
+            PlayReportsReader(
+                client: PlayReportsClient(tokens: tokens, transport: transport, bucket: bucket),
+                packages: Set(credentials.packageNames)
+            )
+        }
     }
 
-    /// One short read per app, so a package name the account cannot see is refused by name.
+    /// One short read per app, so a package name the account cannot see is refused by name; with a reports
+    /// address, a listing of the earnings reports. No report file is read: Google can take a day to let a
+    /// new permission read them, and the sync says so instead.
     public func test() async throws {
         for package in packageNames {
             _ = try await reviews(package, max: 1)
         }
+        guard let reports else { return }
+        do {
+            _ = try await reports.client.objects(prefix: "earnings/")
+        } catch SourceError.forbidden {
+            throw Self.reportsNotAllowed
+        } catch SourceError.http(status: 404, _) {
+            throw Self.reportsNotFound
+        }
     }
 
-    /// Apps one at a time (no parallel requests), each with its newest reviews.
+    /// Apps one at a time (no parallel requests), each with its newest reviews, then the report files.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         var snapshot = SourceSnapshot()
+        let steps = Double(packageNames.count + (reports == nil ? 0 : 1))
         for (index, package) in packageNames.enumerated() {
             try Task.checkCancellation()
             let id = AppID(rawValue: package)
@@ -114,10 +133,25 @@ public struct GooglePlayConnector: SourceConnector {
                 listings: [], isPinned: index < 5, unlistedStores: [.googlePlay]
             ))
             snapshot.reviews += try await reviews(package, max: Self.reviewsPerApp).map { Self.review($0, app: id) }
-            progress(Double(index + 1) / Double(packageNames.count))
+            progress(Double(index + 1) / steps)
+        }
+        if let reports {
+            snapshot.googlePlaySales = try await reports.read(now: now())
+            progress(1)
         }
         return snapshot
     }
+
+    static let reportsNotAllowed = SourceFailure(
+        "This service account cannot see the report files. In Play Console › Users and permissions, give it "
+            + "“View financial data, orders, and cancellation survey responses”, then try again; Google can take "
+            + "up to a day to apply it."
+    )
+
+    static let reportsNotFound = SourceFailure(
+        "There is no report bucket at this reports address. Copy it again from Play Console › Download reports "
+            + "› Financial."
+    )
 
     public func reply(_ text: String, toReview id: String) async throws {
         guard let parts = Self.parts(of: id), packageNames.contains(parts.package) else {

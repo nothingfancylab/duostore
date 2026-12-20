@@ -118,6 +118,13 @@ DUOSTORE_LIVE=1 swift test --package-path Packages/DuostoreKit --filter GooglePl
 
 The same rules apply: remove the items when done, and the first live run is the owner's.
 
+`theReportFilesShowTheirShape` also needs a third item, `googlePlayReports`: the address Play Console gives with "Copy Cloud Storage URI" (Download reports › Financial). It lists the earnings and estimated sales report files and reads the newest of each, then prints only their shape: file names with every digit as 9, the first bytes (to see the encoding), the column names, Google's own status words, and dates and amounts with every digit as 9. It prints no amount, id, name or file content, and a refused download prints one line instead of stopping.
+
+```sh
+security add-generic-password -s com.nothingfancylab.duostore.live-test -a googlePlayReports -w '<gs:// address>'
+DUOSTORE_LIVE=1 swift test --package-path Packages/DuostoreKit --filter theReportFilesShowTheirShape 2>&1 | grep "live:"
+```
+
 The app itself uses a different service (`com.nothingfancylab.duostore.sources`), filled only by its connect form. An unsigned Debug build falls back to the file-based keychain, so a rebuilt app may ask again for access to its own item.
 
 **The first live run is the owner's.** An assistant never enters, reads or prints the key, and does not run the live test. What the owner reports back from a live run (a count, an unmapped state, a sentence shown in the app) can be used; real app names, ids and review text stay in that conversation and never reach code, fixtures, commit messages or pull requests.

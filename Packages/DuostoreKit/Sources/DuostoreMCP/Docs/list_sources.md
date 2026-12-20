@@ -15,7 +15,8 @@ analytics is null except for a synced App Store Connect source: then it is Apple
 apps, the state that needs the owner first, in the same shape as get_app_metrics' data.analytics without
 impressions and coverage.
 The detail of a synced Google Play source says that Google Play gives only reviews from the last week and that
-Duostore keeps the ones it has read since the first sync.
+Duostore keeps the ones it has read since the first sync; with a reports address it also says how far Google's
+monthly earnings reports go, or why the report files cannot be read.
 The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
 or store; its apps list is empty, and the figures themselves are in get_overview's data.subscriptions.
 The detail of a synced Firebase Analytics source says that Google Analytics can still change the last 3 days and

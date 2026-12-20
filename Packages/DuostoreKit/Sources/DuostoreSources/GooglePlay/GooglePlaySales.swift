@@ -30,13 +30,13 @@ public struct GooglePlaySales: Equatable, Codable, Sendable {
     }
 }
 
-/// Reads the report months a sync needs: the earnings months of the last half year, then the estimated sales
+/// Reads the report months a sync needs: the earnings months of the last two ranges, then the estimated sales
 /// months after the newest of them. Files are read one at a time.
 struct PlayReportsReader: Sendable {
     /// A report file, packed or not, larger than this is refused.
     static let maxBytes = 64 * 1024 * 1024
-    /// How far back months are read: the longest range and the one before it.
-    static let daysBack = 183
+    /// How far back months are read: the longest range (30 days) and the one before it, with a day to spare.
+    static let daysBack = 62
 
     let client: PlayReportsClient
     let packages: Set<String>

@@ -58,7 +58,8 @@ extension LiveStore: MetricsRepository {
             },
             waitingReviews: reviews.matching(ReviewQuery(store: query.store, view: .needsReply, limit: 3)),
             firstSync: firstSync,
-            subscriptions: subscriptionOverview(), usage: usageOverview(query), ads: adsOverview(query)
+            subscriptions: subscriptionOverview(), usage: usageOverview(query), ads: adsOverview(query),
+            googlePlaySales: playSalesOverview(query, apps: apps)
         )
     }
 

@@ -113,6 +113,34 @@ extension LiveStore {
         return rows
     }
 
+    /// Google Play's exact earnings and its estimate over the range, for MCP; nil without a reports address or
+    /// when the filter hides Google Play.
+    func playSalesOverview(_ query: MetricQuery, apps: [AppSummary]) -> PlaySalesOverview? {
+        guard let sales = playSales(query.store) else { return nil }
+        let state: PlaySalesOverview.State = switch sales.state {
+        case .loaded: .loaded
+        case .notAllowed: .notAllowed
+        case .unreadable: .unreadable
+        }
+        guard state == .loaded, let parts = revenueParts(query.store), let play = parts.play else {
+            return PlaySalesOverview(state: state, earningsThrough: nil, earnings: .notAvailable(from: .googlePlay),
+                                     estimate: .notAvailable(from: .googlePlay))
+        }
+        guard let rates, rates.lists(displayCurrency) else {
+            return PlaySalesOverview(state: state, earningsThrough: parts.through,
+                                     earnings: .waiting(Self.waitingForRates), estimate: .waiting(Self.waitingForRates))
+        }
+        let ids = Set(apps.map(\.id))
+        let days = Set(DayRanges(query.range, now: query.now).current)
+        let money = { (entries: [SalesEntry]) -> Availability<Money> in
+            let converted = Self.converted(entries.filter { ids.contains($0.app) && days.contains($0.day) },
+                                           rates: rates, to: self.displayCurrency)
+            return .value(Money(amount: Self.rounded(converted.amount), currencyCode: self.displayCurrency))
+        }
+        return PlaySalesOverview(state: state, earningsThrough: parts.through, earnings: money(play),
+                                 estimate: money(parts.estimate))
+    }
+
     /// A "Needs your attention" row when Google Play is in the filter and its report files cannot be read.
     func playSalesItems(_ filter: StoreFilter) -> [AttentionItem] {
         switch playSales(filter)?.state {

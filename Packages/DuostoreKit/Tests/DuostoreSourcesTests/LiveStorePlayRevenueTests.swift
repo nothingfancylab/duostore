@@ -137,4 +137,20 @@ struct LiveStorePlayRevenueTests {
             $0.id == "play-reports-unreadable"
         })
     }
+
+    @Test func theOverviewCarriesGooglePlaysEarningsAndEstimateForMCP() async throws {
+        let overview = try await store().overview(query(Self.at(12, 20), .last30Days))
+        let sales = try #require(overview.googlePlaySales)
+        #expect(sales.state == .loaded)
+        #expect(sales.earningsThrough == Self.day(11, 30))
+        // Nov 20–30: 4 EUR (5 USD) and 8 USD exact; Dec 18: 2 EUR (2.50 USD) estimated.
+        #expect(sales.earnings == .value(Money(amount: 13, currencyCode: "USD")))
+        #expect(sales.estimate == .value(Money(amount: 2.5, currencyCode: "USD")))
+        let appStoreOnly = query(Self.at(12, 20), .last30Days, .only(.appStore))
+        #expect(try await store().overview(appStoreOnly).googlePlaySales == nil)
+        #expect(try await store(play: nil).overview(query(Self.at(12, 20))).googlePlaySales == nil)
+        let refused = try await store(play: GooglePlaySales(state: .notAllowed)).overview(query(Self.at(12, 20)))
+        #expect(refused.googlePlaySales?.state == .notAllowed)
+        #expect(refused.googlePlaySales?.earnings == .notAvailable(from: .googlePlay))
+    }
 }

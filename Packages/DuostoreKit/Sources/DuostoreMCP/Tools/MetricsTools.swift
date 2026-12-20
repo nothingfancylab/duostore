@@ -17,6 +17,7 @@ extension ToolRouter {
             "subscriptions": Self.subscriptions(snapshot.subscriptions),
             "usage": Encode.usage(snapshot.usage),
             "ads": Encode.ads(snapshot.ads),
+            "googlePlaySales": Encode.playSales(snapshot.googlePlaySales),
             "currency": [
                 "display": .string(currency.display),
                 "ratesDate": currency.ratesDate.map(Encode.day) ?? .null

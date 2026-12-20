@@ -94,6 +94,9 @@ public struct OverviewSnapshot: Equatable, Sendable {
     public let usage: UsageOverview?
     /// The ad source's estimated earnings over the range, for MCP; nil while none has synced.
     public let ads: AdRevenueOverview?
+    /// Google Play's money from its report files over the range, for MCP; nil without a reports address or
+    /// when the store filter hides Google Play.
+    public let googlePlaySales: PlaySalesOverview?
 
     public init(
         kpis: [KPI],
@@ -103,9 +106,11 @@ public struct OverviewSnapshot: Equatable, Sendable {
         firstSync: FirstSyncProgress?,
         subscriptions: SubscriptionOverview? = nil,
         usage: UsageOverview? = nil,
-        ads: AdRevenueOverview? = nil
+        ads: AdRevenueOverview? = nil,
+        googlePlaySales: PlaySalesOverview? = nil
     ) {
         self.ads = ads
+        self.googlePlaySales = googlePlaySales
         self.usage = usage
         self.kpis = kpis
         self.attention = attention
@@ -113,6 +118,29 @@ public struct OverviewSnapshot: Equatable, Sendable {
         self.waitingReviews = waitingReviews
         self.firstSync = firstSync
         self.subscriptions = subscriptions
+    }
+}
+
+/// Google Play's earnings and estimated sales over a range, as net revenue counts them.
+public struct PlaySalesOverview: Equatable, Sendable {
+    public enum State: String, Sendable {
+        case loaded, notAllowed, unreadable
+    }
+
+    public let state: State
+    /// The last day Google's monthly earnings reports cover; nil before the first one.
+    public let earningsThrough: Date?
+    /// Exact earnings (after Google's fee, taxes it withholds and refunds) of the range's days up to
+    /// `earningsThrough`, in the display currency.
+    public let earnings: Availability<Money>
+    /// Item prices before tax and Google's fee of orders charged on the range's days after `earningsThrough`.
+    public let estimate: Availability<Money>
+
+    public init(state: State, earningsThrough: Date?, earnings: Availability<Money>, estimate: Availability<Money>) {
+        self.state = state
+        self.earningsThrough = earningsThrough
+        self.earnings = earnings
+        self.estimate = estimate
     }
 }
 

@@ -159,7 +159,7 @@ An assistant must read a tool's documentation (`read_doc`) before it may call it
 | ✅ Works today | 🔜 Not built yet |
 |---|---|
 | App Store Connect: apps, version status, reviews and replies, downloads, net revenue, ratings, page views and traffic sources | A signed and notarized download on the Releases page, and updates from inside the app |
-| Google Play: reviews and replies | Google Play version status, downloads, revenue and ratings |
+| Google Play: reviews and replies, earnings in net revenue | Google Play version status, downloads and ratings |
 | RevenueCat: subscriptions, trials, MRR and revenue | Apple Search Ads and Google Ads: ad spend, installs and conversions |
 | Firebase Analytics: active users, new users, sessions and version adoption | Crashes: Firebase Crashlytics has no public API, so crash data waits for another source |
 | AdMob: estimated ad earnings beside net revenue | Running in the background: today the MCP server and sync run only while the app is open |

@@ -156,3 +156,22 @@ struct GooglePlayReportsSyncTests {
         #expect(GooglePlayConnector.reportsNotAllowed.message.contains("View financial data"))
     }
 }
+
+/// What the Sources detail says about Google Play's report files.
+struct GooglePlayReportsNotesTests {
+    private static let through = Date(timeIntervalSince1970: 1_795_996_800) // 2026-11-30
+
+    @Test func theNoteSaysHowFarTheEarningsGoOrWhyTheFilesCannotBeRead() {
+        #expect(GooglePlayConnector.notes(for: SourceSnapshot()).isEmpty)
+        let loaded = SourceSnapshot(googlePlaySales: GooglePlaySales(state: .loaded, earningsThrough: Self.through))
+        #expect(GooglePlayConnector.notes(for: loaded) == [
+            "Earnings read through Nov 30, 2026. Sales after that are shown beside net revenue as an estimate."
+        ])
+        let first = SourceSnapshot(googlePlaySales: GooglePlaySales(state: .loaded))
+        #expect(GooglePlayConnector.notes(for: first).first?.contains("No monthly earnings report yet") == true)
+        let refused = SourceSnapshot(googlePlaySales: GooglePlaySales(state: .notAllowed))
+        #expect(GooglePlayConnector.notes(for: refused) == [LiveStore.playNotAllowed])
+        let unknown = SourceSnapshot(googlePlaySales: GooglePlaySales(state: .unreadable))
+        #expect(GooglePlayConnector.notes(for: unknown) == [LiveStore.playUnreadable])
+    }
+}

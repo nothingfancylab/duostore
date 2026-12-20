@@ -3,7 +3,8 @@ import Foundation
 
 /// Google Play report lines as sales entries, for the apps whose package names were entered, summed per day,
 /// app, country and currency. Columns are found by name; Google's documentation gives the names, and a file
-/// without them is `unreadable`. A line whose date or amount does not read is skipped.
+/// without them is `unreadable`. A line whose date or amount does not read is skipped; a file where no line of
+/// the apps reads is `unreadable`.
 enum PlayReportRows {
     static let unreadable = SourceFailure(
         "Duostore could not read Google Play’s report files: their columns are not the ones it knows. "
@@ -22,11 +23,14 @@ enum PlayReportRows {
         let country = try column(table, ["Buyer Country"])
         var sum = Summer()
         for row in table.rows {
-            guard let app = table.value(package, in: row), packages.contains(app),
-                  let day = table.value(date, in: row).flatMap(Self.day),
+            guard let app = table.value(package, in: row), packages.contains(app) else { continue }
+            guard let day = table.value(date, in: row).flatMap(Self.day),
                   let money = table.value(amount, in: row).flatMap(Self.amount),
                   let code = table.value(currency, in: row), !code.isEmpty
-            else { continue }
+            else {
+                sum.skipped += 1
+                continue
+            }
             let units: Decimal = switch table.value(type, in: row)?.lowercased() {
             case "charge": 1
             case "charge refund": -1
@@ -35,7 +39,7 @@ enum PlayReportRows {
             sum.add(SalesEntry(day: day, app: AppID(rawValue: app), country: table.value(country, in: row) ?? "",
                                kind: .purchase, units: units, proceeds: money, currency: code))
         }
-        return sum.entries
+        return try sum.checkedEntries()
     }
 
     /// Estimated sales report lines: the item price (before tax and Google's fee) of each charged order, in
@@ -50,15 +54,19 @@ enum PlayReportRows {
         var sum = Summer()
         for row in table.rows {
             guard table.value(status, in: row)?.lowercased() == "charged",
-                  let app = table.value(package, in: row), packages.contains(app),
-                  let day = table.value(date, in: row).flatMap(Self.day), after.map({ day > $0 }) ?? true,
+                  let app = table.value(package, in: row), packages.contains(app) else { continue }
+            guard let day = table.value(date, in: row).flatMap(Self.day),
                   let money = table.value(price, in: row).flatMap(Self.amount),
                   let code = table.value(currency, in: row), !code.isEmpty
-            else { continue }
+            else {
+                sum.skipped += 1
+                continue
+            }
+            guard after.map({ day > $0 }) ?? true else { continue }
             sum.add(SalesEntry(day: day, app: AppID(rawValue: app), country: table.value(country, in: row) ?? "",
                                kind: .purchase, units: 1, proceeds: money, currency: code))
         }
-        return sum.entries
+        return try sum.checkedEntries()
     }
 
     /// "2026-11-03", "Nov 3, 2026" or "November 3, 2026" to the start of that day in UTC.
@@ -95,9 +103,14 @@ enum PlayReportRows {
     private struct Summer {
         private var order: [String] = []
         private var summed: [String: SalesEntry] = [:]
+        /// Lines of the apps whose date or amount did not read.
+        var skipped = 0
 
-        var entries: [SalesEntry] {
-            order.compactMap { summed[$0] }
+        /// When no line of the apps read, the file's dates or amounts are not in a form Duostore knows: that is
+        /// `unreadable`, never zero.
+        func checkedEntries() throws -> [SalesEntry] {
+            guard skipped == 0 || !order.isEmpty else { throw PlayReportRows.unreadable }
+            return order.compactMap { summed[$0] }
         }
 
         mutating func add(_ entry: SalesEntry) {

@@ -1,9 +1,10 @@
 import DuostoreCore
 import Foundation
 
-/// Google Play: the reviews of the apps whose package names were entered, with replies to them. Google has
-/// no call that lists a developer account's apps, so each app is its package name. Version status, sales
-/// and ratings are not read in this version.
+/// Google Play: the reviews of the apps whose package names were entered, with replies to them, and with a
+/// reports address their earnings and estimated sales from the report files in the developer's bucket. Google
+/// has no call that lists a developer account's apps, so each app is its package name. Version status,
+/// downloads and ratings are not read in this version.
 public struct GooglePlayConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -140,6 +141,24 @@ public struct GooglePlayConnector: SourceConnector {
             progress(1)
         }
         return snapshot
+    }
+
+    /// How far the earnings reports go, or why the report files cannot be read; nothing without a reports address.
+    public static func notes(for snapshot: SourceSnapshot) -> [String] {
+        guard let sales = snapshot.googlePlaySales else { return [] }
+        switch sales.state {
+        case .loaded:
+            guard let through = sales.earningsThrough else {
+                return ["No monthly earnings report yet; Google publishes one early in the next month. Until then, "
+                    + "sales are shown beside net revenue as an estimate."]
+            }
+            return ["Earnings read through \(CurrencyRates.dayText(through)). Sales after that are shown beside net "
+                + "revenue as an estimate."]
+        case .notAllowed:
+            return [LiveStore.playNotAllowed]
+        case .unreadable:
+            return [LiveStore.playUnreadable]
+        }
     }
 
     static let reportsNotAllowed = SourceFailure(

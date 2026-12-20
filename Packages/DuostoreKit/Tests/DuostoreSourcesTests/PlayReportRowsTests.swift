@@ -80,6 +80,25 @@ struct PlayReportRowsTests {
         #expect(entries.map(\.proceeds) == [4])
     }
 
+    @Test func linesOfTheAppsWhereNoDateOrAmountReadsAreUnreadableNotZero() throws {
+        let earnings = try Self.table([
+            Self.earningsHeader,
+            Self.earningsLine(date: "03.11.2026", type: "Charge", amount: "4.00"),
+            Self.earningsLine(date: "soon", type: "Charge", package: "com.example.other", amount: "4.00")
+        ])
+        #expect(throws: PlayReportRows.unreadable) { try PlayReportRows.earnings(earnings, packages: Self.packages) }
+        let sales = try Self.table([Self.salesHeader, Self.salesLine(date: "2026-12-02", price: "4.99 EUR")])
+        #expect(throws: PlayReportRows.unreadable) {
+            try PlayReportRows.estimate(sales, packages: Self.packages, after: nil)
+        }
+        // A file with no line for the apps is simply empty.
+        let other = try Self.table([
+            Self.salesHeader,
+            Self.salesLine(date: "x", package: "com.example.other", price: "1")
+        ])
+        #expect(try PlayReportRows.estimate(other, packages: Self.packages, after: nil).isEmpty)
+    }
+
     static let salesHeader = "Order Number,Order Charged Date,Order Charged Timestamp,Financial Status,"
         + "Device Model,Product Title,Product ID,Product Type,SKU ID,Currency of Sale,Item Price,Taxes Collected,"
         + "Charged Amount,City of Buyer,State of Buyer,Postal Code of Buyer,Country of Buyer"

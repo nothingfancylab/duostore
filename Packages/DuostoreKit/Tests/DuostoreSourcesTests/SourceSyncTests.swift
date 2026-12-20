@@ -110,7 +110,7 @@ struct SourceSyncTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func aKeychainThatRefusesTheSaveLeavesNothingConnected() async throws {
+    @Test func aKeychainThatRefusesTheSaveLeavesNothingConnected() async {
         let failing = FailingSecretStore()
         failing.failsSave = true
         let transport = ScriptedTransport()

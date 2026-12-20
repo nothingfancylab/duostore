@@ -50,7 +50,7 @@ struct ASCAnalyticsClientTests {
         #expect(transport.requests.count == 1)
     }
 
-    @Test func aForbiddenCreateIsForbidden() async throws {
+    @Test func aForbiddenCreateIsForbidden() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: AnalyticsFixtures.createPath, status: 403,
                           body: ASCFixtures.errorBody(status: "403", code: "FORBIDDEN_ERROR"))

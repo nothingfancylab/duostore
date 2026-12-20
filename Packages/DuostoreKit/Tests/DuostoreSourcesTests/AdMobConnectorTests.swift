@@ -96,7 +96,7 @@ struct AdMobConnectorTests {
         #expect(refused.requests.count == 4)
     }
 
-    @Test func aRefreshTokenGoogleNoLongerAcceptsSignsOut() async throws {
+    @Test func aRefreshTokenGoogleNoLongerAcceptsSignsOut() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: Fixtures.tokenPath, status: 400, body: Fixtures.errorBody("invalid_grant"))
         await #expect(throws: SourceError.unauthorized) { try await connector(transport).test() }

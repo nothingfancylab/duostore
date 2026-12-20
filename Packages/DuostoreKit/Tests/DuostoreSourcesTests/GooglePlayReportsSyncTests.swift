@@ -142,7 +142,7 @@ struct GooglePlayReportsSyncTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func theTestNamesAMissingPermissionAndAnUnknownBucket() async throws {
+    @Test func theTestNamesAMissingPermissionAndAnUnknownBucket() async {
         for (status, failure) in [
             (403, GooglePlayConnector.reportsNotAllowed), (404, GooglePlayConnector.reportsNotFound)
         ] {

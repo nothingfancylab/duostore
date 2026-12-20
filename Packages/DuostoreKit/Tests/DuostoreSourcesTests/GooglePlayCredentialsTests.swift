@@ -69,7 +69,7 @@ struct GooglePlayCredentialsTests {
         #expect(try GooglePlayCredentials(keyFile: file, packageNames: twenty).packageNames.count == 20)
     }
 
-    @Test func aStoredItemThatNoLongerPassesIsRefused() throws {
+    @Test func aStoredItemThatNoLongerPassesIsRefused() {
         let stored: [String: Any] = [
             "clientEmail": Fixtures.email, "privateKeyPEM": Fixtures.pem,
             "tokenURI": "https://example.net/token", "packageNames": ["com.example.app"]

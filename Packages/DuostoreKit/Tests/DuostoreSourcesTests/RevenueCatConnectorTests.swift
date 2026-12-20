@@ -69,7 +69,7 @@ struct RevenueCatConnectorTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func severalOrNoProjectsAskForTheProjectID() async throws {
+    @Test func severalOrNoProjectsAskForTheProjectID() async {
         let cases: [(Data, SourceFailure)] = [
             (Fixtures.projects(["proj1", "proj2"]), RevenueCatConnector.severalProjects),
             (
@@ -117,7 +117,7 @@ struct RevenueCatConnectorTests {
         #expect(metrics.metric("mrr")?.updatedAt == Date(timeIntervalSince1970: 1_796_117_400))
     }
 
-    @Test func failuresCarryNoResponseText() async throws {
+    @Test func failuresCarryNoResponseText() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: Fixtures.projectsPath, body: Data("{\"secret detail\": true}".utf8))
         await #expect(throws: SourceError.badResponse) { try await connector(transport).test() }

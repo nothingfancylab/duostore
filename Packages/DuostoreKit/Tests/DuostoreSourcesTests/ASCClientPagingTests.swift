@@ -5,7 +5,7 @@ import Testing
 struct ASCClientPagingTests {
     // MARK: paging safety
 
-    @Test func nextOnAnotherHostIsRefusedWithoutSendingAnything() async throws {
+    @Test func nextOnAnotherHostIsRefusedWithoutSendingAnything() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage(
             [ASCFixtures.plumeroot], next: "https://elsewhere.example/v1/apps?cursor=x"
@@ -16,7 +16,7 @@ struct ASCClientPagingTests {
         #expect(transport.requests.count == 1)
     }
 
-    @Test func plainHTTPNextOnTheRightHostIsRefused() async throws {
+    @Test func plainHTTPNextOnTheRightHostIsRefused() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage(
             [ASCFixtures.plumeroot], next: "http://api.appstoreconnect.apple.com/v1/apps?cursor=x"
@@ -27,7 +27,7 @@ struct ASCClientPagingTests {
         #expect(transport.requests.count == 1)
     }
 
-    @Test func nextOnAnotherPortIsRefused() async throws {
+    @Test func nextOnAnotherPortIsRefused() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage(
             [ASCFixtures.plumeroot], next: "https://api.appstoreconnect.apple.com:8443/v1/apps?cursor=x"
@@ -38,7 +38,7 @@ struct ASCClientPagingTests {
         #expect(transport.requests.count == 1)
     }
 
-    @Test func selfReferencingNextFailsInsteadOfLooping() async throws {
+    @Test func selfReferencingNextFailsInsteadOfLooping() async {
         let transport = ScriptedTransport()
         let own = "\(ASCFixtures.base)/v1/apps?limit=200"
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage([ASCFixtures.plumeroot], next: own))
@@ -48,7 +48,7 @@ struct ASCClientPagingTests {
         #expect(transport.requests.count == 1)
     }
 
-    @Test func reachingThePageCapWithMorePagesFails() async throws {
+    @Test func reachingThePageCapWithMorePagesFails() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: "/v1/apps", query: ["limit": "200"], body: ASCFixtures.appsPage(
             [ASCFixtures.plumeroot], next: ASCFixtures.nextURL(path: "/v1/apps", cursor: "c1")
@@ -139,7 +139,7 @@ struct ASCClientPagingTests {
         #expect(result.map(\.response) == [nil, nil])
     }
 
-    @Test func reviewWithoutRatingOrCreatedDateFailsThePage() async throws {
+    @Test func reviewWithoutRatingOrCreatedDateFailsThePage() async {
         let noRating: [String: Any] = ["body": "x", "createdDate": "2026-11-01T10:00:00Z"]
         let noDate: [String: Any] = ["rating": 3, "body": "x"]
         await #expect(throws: SourceError.badResponse) { _ = try await reviews(items: [reviewItem(

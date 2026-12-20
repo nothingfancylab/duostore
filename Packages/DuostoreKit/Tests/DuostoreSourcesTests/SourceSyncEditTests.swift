@@ -132,7 +132,7 @@ struct SourceSyncEditTests {
         #expect(await Support.row(sync)?.detail == "Last pull finished without errors. \(Self.vendorNote)")
     }
 
-    @Test func aSourceThatIsNotConnectedCannotBeEdited() async throws {
+    @Test func aSourceThatIsNotConnectedCannotBeEdited() async {
         let sync = SourceSync(
             secrets: InMemorySecretStore(),
             transport: ScriptedTransport(),

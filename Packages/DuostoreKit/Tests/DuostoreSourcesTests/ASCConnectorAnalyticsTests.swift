@@ -152,7 +152,7 @@ struct ASCConnectorAnalyticsTests {
         #expect(snapshot.analytics[Self.id]?.state == .unreadable)
     }
 
-    @Test func beingRateLimitedStillFailsTheSync() async throws {
+    @Test func beingRateLimitedStillFailsTheSync() async {
         let transport = ScriptedTransport()
         scriptApp(transport)
         transport.enqueue(path: AnalyticsFixtures.requestsPath(Self.app.id), status: 429,
@@ -210,7 +210,7 @@ struct ASCConnectorAnalyticsTests {
         #expect(snapshot.analytics[Self.id]?.state == .waiting(requested: Self.day("2026-12-01")))
     }
 
-    @Test func aKeyWithoutAdminGetsTheFixedSentence() async throws {
+    @Test func aKeyWithoutAdminGetsTheFixedSentence() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: AnalyticsFixtures.requestsPath(Self.app.id), body: AnalyticsFixtures.requests([]))
         transport.enqueue(path: AnalyticsFixtures.createPath, status: 403,

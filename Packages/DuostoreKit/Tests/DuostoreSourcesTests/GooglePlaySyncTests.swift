@@ -55,7 +55,7 @@ struct GooglePlaySyncTests {
         #expect(row.apps == [AppID(rawValue: Self.package)])
     }
 
-    @Test func connectingIsRefusedWithGooglePlaySentences() async throws {
+    @Test func connectingIsRefusedWithGooglePlaySentences() async {
         let cases: [(Int, String)] = [
             (401, SourceError.unauthorized.sentence(for: .googlePlay)),
             (403, SourceError.forbidden.sentence(for: .googlePlay)),

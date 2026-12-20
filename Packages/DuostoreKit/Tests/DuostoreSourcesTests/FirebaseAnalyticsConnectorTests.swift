@@ -64,7 +64,7 @@ struct FirebaseAnalyticsConnectorTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func refusalsSayWhatToFix() async throws {
+    @Test func refusalsSayWhatToFix() async {
         for (status, expected) in [(403, SourceError.forbidden), (401, SourceError.unauthorized)] {
             let transport = ScriptedTransport()
             transport.enqueue(path: GooglePlayFixtures.tokenPath, body: GooglePlayFixtures.tokenBody())
@@ -107,7 +107,7 @@ struct FirebaseAnalyticsConnectorTests {
         #expect(FirebaseAnalyticsConnector.notes(for: snapshot).first?.contains("Google Analytics Admin API") == true)
     }
 
-    @Test func aReportWhoseHeadersDoNotMatchIsRefused() async throws {
+    @Test func aReportWhoseHeadersDoNotMatchIsRefused() async {
         let transport = ScriptedTransport()
         transport.enqueue(path: GooglePlayFixtures.tokenPath, body: GooglePlayFixtures.tokenBody())
         transport.enqueue(path: Fixtures.streamsPath, body: Fixtures.streams())

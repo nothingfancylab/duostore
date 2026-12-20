@@ -62,7 +62,7 @@ struct FailClosedTests {
         #expect(try await rig.store.load().isServerOn == false)
     }
 
-    @Test func aCreateWhoseSaveFailsLeavesNoClient() async throws {
+    @Test func aCreateWhoseSaveFailsLeavesNoClient() async {
         let rig = Rig()
         defer { rig.cleanUp() }
         await rig.store.failWrites(true)

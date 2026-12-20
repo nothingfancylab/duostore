@@ -63,7 +63,7 @@ struct PlayReportsClientTests {
         #expect(request.url?.absoluteString.contains("/o/earnings%2Fearnings_202601.zip?alt=media") == true)
     }
 
-    @Test func anObjectLargerThanTheLimitIsNotDownloaded() async throws {
+    @Test func anObjectLargerThanTheLimitIsNotDownloaded() async {
         let transport = ScriptedTransport()
         await #expect(throws: SourceError.badResponse) {
             try await client(transport).download(PlayReportObject(name: "sales/a.zip", size: 4096), maxBytes: 1024)

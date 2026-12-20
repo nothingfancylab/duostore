@@ -175,7 +175,7 @@ struct ASCClientTests {
         }
     }
 
-    @Test func midPagingFailureThrowsInsteadOfReturningPartialData() async throws {
+    @Test func midPagingFailureThrowsInsteadOfReturningPartialData() async {
         let transport = ScriptedTransport()
         let next = ASCFixtures.nextURL(path: "/v1/apps", cursor: "page2")
         transport.enqueue(

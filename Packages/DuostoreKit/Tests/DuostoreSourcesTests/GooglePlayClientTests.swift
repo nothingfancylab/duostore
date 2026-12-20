@@ -91,7 +91,7 @@ struct GooglePlayClientTests {
         #expect(SyncTestSupport.count(transport, path: Fixtures.tokenPath) == 2)
     }
 
-    @Test func tokenFailuresMapToFixedErrors() async throws {
+    @Test func tokenFailuresMapToFixedErrors() async {
         let cases: [(Int, SourceError)] = [
             (400, .unauthorized), (401, .unauthorized), (403, .forbidden), (429, .rateLimited(retryAfter: nil)),
             (500, .http(status: 500, code: nil)), (200, .badResponse)
@@ -122,7 +122,7 @@ struct GooglePlayClientTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func aRepeatedPageTokenIsABadResponse() async throws {
+    @Test func aRepeatedPageTokenIsABadResponse() async {
         let transport = ScriptedTransport()
         let path = Fixtures.reviewsPath(Self.package)
         transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
@@ -159,7 +159,7 @@ struct GooglePlayClientTests {
         #expect(GooglePlayClient.titleAndBody(" \tBody\twith a tab") == (nil, "Body\twith a tab"))
     }
 
-    @Test func aReviewWithoutRatingOrDateIsABadResponse() async throws {
+    @Test func aReviewWithoutRatingOrDateIsABadResponse() async {
         for broken in [GooglePlayFixtures.Comment(stars: 0), GooglePlayFixtures.Comment(seconds: "soon")] {
             let transport = ScriptedTransport()
             Fixtures.scriptSync(transport, [Self.package: [Fixtures.review("r1", broken)]])
@@ -169,7 +169,7 @@ struct GooglePlayClientTests {
         }
     }
 
-    @Test func listFailuresCarryNoBody() async throws {
+    @Test func listFailuresCarryNoBody() async {
         let cases: [(Int, SourceError)] = [
             (401, .unauthorized), (403, .forbidden), (404, .http(status: 404, code: nil)),
             (429, .rateLimited(retryAfter: 120))
@@ -203,7 +203,7 @@ struct GooglePlayClientTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
-    @Test func aPackageNameThatIsNotOneSendsNothing() async throws {
+    @Test func aPackageNameThatIsNotOneSendsNothing() async {
         let transport = ScriptedTransport()
         await #expect(throws: SourceError.badResponse) {
             _ = try await client(transport).reviews(packageName: "com.example/../x", max: 1)

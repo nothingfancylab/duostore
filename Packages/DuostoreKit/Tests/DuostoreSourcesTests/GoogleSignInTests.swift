@@ -182,7 +182,7 @@ struct GoogleSignInTests {
         ])
     }
 
-    @Test func refusalsMapToFixedCases() async throws {
+    @Test func refusalsMapToFixedCases() async {
         let cases: [String: (status: Int, error: SourceError)] = [
             "invalid_grant": (400, .unauthorized), "invalid_client": (401, .invalidKey),
             "invalid_request": (400, .http(status: 400, code: nil))

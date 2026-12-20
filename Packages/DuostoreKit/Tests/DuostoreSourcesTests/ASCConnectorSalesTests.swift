@@ -146,7 +146,7 @@ struct ASCConnectorSalesTests {
         #expect(progress.values.last == 1)
     }
 
-    @Test func anotherReportFailureFailsTheSync() async throws {
+    @Test func anotherReportFailureFailsTheSync() async {
         let transport = scripted(status: 500)
         await #expect(throws: SourceError.http(status: 500, code: "NOT_FOUND")) {
             _ = try await connector(transport).fetch { _ in }

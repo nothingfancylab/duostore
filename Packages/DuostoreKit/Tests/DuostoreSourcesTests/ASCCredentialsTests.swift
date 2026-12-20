@@ -91,7 +91,7 @@ struct ASCCredentialsTests {
         #expect(output.contains(keyID))
     }
 
-    @Test func decodingValidatesTheKey() throws {
+    @Test func decodingValidatesTheKey() {
         let json = #"{"issuerID":"\#(issuer)","keyID":"\#(keyID)","privateKeyPEM":"nope"}"#
         #expect(throws: SourceError.invalidKey) {
             try JSONDecoder().decode(ASCCredentials.self, from: Data(json.utf8))

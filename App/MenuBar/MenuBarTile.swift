@@ -19,6 +19,7 @@ struct MenuBarTile: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionLabel(figure.title)
                 .lineLimit(1)
+                .accessibilityRemoveTraits(.isHeader)
             Text(figure.value)
                 .font(Theme.Font.cardTitleLarge)
                 .monospacedDigit()

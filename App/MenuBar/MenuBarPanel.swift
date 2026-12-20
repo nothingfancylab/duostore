@@ -123,14 +123,14 @@ struct MenuBarPanel: View {
 
     /// One row for all attention items, with the most severe level's dot; it opens the first item.
     private var attention: some View {
-        row(identifier: "menuBar.attention") {
+        let level = menuBar.attentionLevel ?? .warning
+        return row(identifier: "menuBar.attention") {
             show {
                 if let first = menuBar.firstAttentionItem {
                     menuBar.open(first)
                 }
             }
         } content: {
-            let level = menuBar.attentionLevel ?? .warning
             StatusDot(level: level, label: AttentionCard.levelName(level))
             Text("Needs attention \u{00B7} \(menuBar.attentionCount)")
                 .font(Theme.Font.body)
@@ -142,6 +142,8 @@ struct MenuBarPanel: View {
                 .foregroundStyle(Theme.Color.textMuted)
                 .accessibilityHidden(true)
         }
+        .accessibilityLabel("Needs attention")
+        .accessibilityValue("\(menuBar.attentionCount), \(AttentionCard.levelName(level))")
     }
 
     /// The ways into the app on one line: "Open Duostore" on the left, "Settings…" and "Quit" on the right.

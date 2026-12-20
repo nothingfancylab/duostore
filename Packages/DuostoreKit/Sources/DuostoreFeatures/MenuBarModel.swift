@@ -28,9 +28,10 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
         delta?.fraction == nil ? nil : Format.delta(delta)
     }
 
-    /// The value, with the change when it went up or down: "$1,204, up 12.4% vs previous period".
+    /// The value, with the change when there is one: "$1,204, up 12.4% vs previous period" or
+    /// "$1,204, no change vs previous period".
     public var accessibilityValue: String {
-        guard trend == .up || trend == .down, let phrase = Format.trendPhrase(delta) else { return value }
+        guard let phrase = Format.trendPhrase(delta) else { return value }
         return "\(value), \(phrase)"
     }
 

@@ -333,7 +333,8 @@ struct MenuBarFigureTests {
             == "$1,204, up 12.4% vs previous period")
         #expect(figure(Delta(current: 96.9, previous: 100)).accessibilityValue
             == "$1,204, down 3.1% vs previous period")
-        #expect(figure(Delta(current: 100.01, previous: 100)).accessibilityValue == "$1,204")
+        #expect(figure(Delta(current: 100.01, previous: 100)).accessibilityValue
+            == "$1,204, no change vs previous period")
         #expect(figure(Delta(current: 5, previous: 0)).accessibilityValue == "$1,204")
         #expect(figure(nil).accessibilityValue == "$1,204")
     }

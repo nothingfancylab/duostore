@@ -124,10 +124,7 @@ public final class OverviewModel {
 
     /// Opens the place an attention item points to, and the source's edit form when it names one.
     public func open(_ item: AttentionItem) {
-        app.route = item.target
-        if let kind = item.editsSource {
-            app.openConnectionEdit(kind)
-        }
+        app.open(item)
     }
 
     /// Takes a review that was just answered off the waiting list, then reloads the shared state

@@ -308,6 +308,16 @@ public final class AppModel {
     }
 }
 
+public extension AppModel {
+    /// Opens the place an attention item points to, and the source's edit form when it names one.
+    func open(_ item: AttentionItem) {
+        route = item.target
+        if let kind = item.editsSource {
+            openConnectionEdit(kind)
+        }
+    }
+}
+
 /// The filters an All reviews screen takes from Product detail or the palette.
 public struct ReviewsHandOff: Equatable, Sendable {
     public let app: AppID

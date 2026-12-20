@@ -108,9 +108,10 @@ extension LiveStore {
         if let estimateText {
             sub += " · + \(estimateText) Google Play sales (estimated)"
         }
-        // Google Play money past its earnings reports would make the two ranges unlike.
+        // Google Play earnings in a range that runs past its earnings reports would make the two ranges unlike.
+        // The estimate is never in the value, so it does not.
         let compared = Set(ranges.current + ranges.previous)
-        let playCounts = estimate.amount != 0 || (parts.play ?? []).contains {
+        let playCounts = (parts.play ?? []).contains {
             $0.proceeds != 0 && ids.contains($0.app) && compared.contains($0.day)
         }
         let unlike = waits || (parts.passesEarnings(ranges.current) && playCounts)

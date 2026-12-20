@@ -70,18 +70,33 @@ struct GooglePlayLiveTests {
             let table = try PlayReportTable(csv)
             print("live: \(Self.shape(newest.name)) first bytes \(mark), \(table.rows.count) rows")
             print("live: columns \(table.names)")
-            let packages = Set(credentials.packageNames)
-            let ours = table.rows.count { table.value("Package ID", in: $0).map(packages.contains) ?? false }
-            print("live: \(ours) rows for the package names entered")
-            for column in Self.wordColumns where table.has(column) {
-                print("live: \(column) values \(Self.distinct(table, column) { String($0.prefix(40)) })")
-            }
-            for column in Self.shapeColumns where table.has(column) {
-                print("live: \(column) shapes \(Self.distinct(table, column, Self.shape))")
-            }
-            for column in ["Currency of Sale", "Buyer Currency", "Merchant Currency"] where table.has(column) {
-                print("live: \(column) \(Set(table.rows.compactMap { table.value(column, in: $0) }).count) codes")
-            }
+            Self.printShape(table, earnings: prefix == "earnings/", packages: Set(credentials.packageNames))
+        }
+    }
+
+    /// The rows of the entered apps, what the sync reads, Google's words, and the shapes of dates and amounts.
+    private static func printShape(_ table: PlayReportTable, earnings: Bool, packages: Set<String>) {
+        for column in ["Package ID", "Product ID", "Product id"] where table.has(column) {
+            let ours = table.rows.count { table.value(column, in: $0).map(packages.contains) ?? false }
+            print("live: \(ours) rows with an entered package name in \(column)")
+        }
+        // What the sync makes of the file: a count of entries, or why it cannot read it. No amount.
+        do {
+            let entries = earnings
+                ? try PlayReportRows.earnings(table, packages: packages)
+                : try PlayReportRows.estimate(table, packages: packages, after: nil)
+            print("live: the sync reads \(entries.count) entries, \(Set(entries.map(\.currency)).count) currencies")
+        } catch {
+            print("live: the sync finds the file unreadable")
+        }
+        for column in wordColumns where table.has(column) {
+            print("live: \(column) values \(distinct(table, column) { String($0.prefix(40)) })")
+        }
+        for column in shapeColumns where table.has(column) {
+            print("live: \(column) shapes \(distinct(table, column, shape))")
+        }
+        for column in ["Currency of Sale", "Buyer Currency", "Merchant Currency"] where table.has(column) {
+            print("live: \(column) \(Set(table.rows.compactMap { table.value(column, in: $0) }).count) codes")
         }
     }
 

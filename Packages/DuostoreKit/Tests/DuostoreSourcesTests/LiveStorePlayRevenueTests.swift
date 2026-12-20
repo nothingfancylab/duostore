@@ -88,6 +88,21 @@ struct LiveStorePlayRevenueTests {
         #expect(row.text.contains("after Nov 30, 2026"))
     }
 
+    @Test func anEstimateAloneLeavesTheDeltaAsTheExactNumbersGiveIt() async throws {
+        // Dec 13–19 against Dec 6–12: App Store sales in both, no earnings report yet, one estimated sale.
+        let store = try await store(
+            appStoreSales: [
+                Self.entry(Self.appStoreApp, Self.day(12, 15), 10, "USD"),
+                Self.entry(Self.appStoreApp, Self.day(12, 8), 5, "USD")
+            ],
+            play: GooglePlaySales(state: .loaded, estimate: Self.estimate)
+        )
+        let kpi = try await revenue(store, query(Self.at(12, 20)))
+        #expect(kpi.value == .value("$10"))
+        #expect(kpi.delta == Delta(current: 10, previous: 5))
+        #expect(kpi.sub == "Proceeds after store fees · + $2.50 Google Play sales (estimated)")
+    }
+
     @Test func googlePlayAloneWaitsForTheEarningsReportWithTheEstimateBeside() async throws {
         let kpi = try await revenue(store(), query(Self.at(12, 20), .last7Days, .only(.googlePlay)))
         #expect(kpi.value == .waiting(LiveStore.waitingForEarnings))

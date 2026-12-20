@@ -43,6 +43,7 @@ struct MenuBarModelTests {
         #expect(model.figures.map(\.title) == ["Net revenue", "Downloads", "Average rating", "Reviews to reply"])
         #expect(model.figures.map(\.target) == [.overview, .overview, .overview, .reviews])
         #expect(model.figures.allSatisfy { $0.value == "\u{2014}" })
+        #expect(model.figures.allSatisfy { !$0.isValue })
     }
 
     @Test func showsTheSameNumbersAsTheOverview() async {
@@ -56,6 +57,7 @@ struct MenuBarModelTests {
         #expect(value(model, "rating") == overviewValue(overview, .kpiRating))
         #expect(value(model, "revenue") != nil)
         #expect(value(model, "revenue") != "\u{2014}")
+        #expect(model.figures.allSatisfy { $0.isValue })
     }
 
     @Test func figureTextsForStatesWithoutAValue() async {
@@ -66,6 +68,7 @@ struct MenuBarModelTests {
         #expect(value(model, "downloads") == "Not connected")
         #expect(value(model, "rating") == "Not connected")
         #expect(value(model, "reviews") == "0")
+        #expect(model.figures.map(\.isValue) == [false, false, false, true])
         #expect(!model.isConnected)
     }
 
@@ -81,7 +84,8 @@ struct MenuBarModelTests {
         #expect(value(model, "revenue") == "\u{2014}")
         #expect(value(model, "downloads") == "\u{2014}")
         #expect(value(model, "rating") == "\u{2014}")
-        #expect(model.attentionItems.isEmpty)
+        #expect(model.figures.prefix(3).allSatisfy { !$0.isValue })
+        #expect(model.firstAttentionItem == nil)
     }
 
     @Test func reviewsToReplyCountsTheWaitingReviews() async {
@@ -93,7 +97,7 @@ struct MenuBarModelTests {
     }
 
     @Test(arguments: [DemoScenario.sample, .stress])
-    func showsAtMostThreeAttentionItemsAndTheirCount(_ scenario: DemoScenario) async throws {
+    func keepsTheAttentionCountAndTheFirstItem(_ scenario: DemoScenario) async throws {
         let app = await makeApp(scenario)
         let full = try await app.repositories.metrics.overview(
             MetricQuery(store: app.storeFilter, range: app.range, now: app.now)
@@ -101,7 +105,7 @@ struct MenuBarModelTests {
         let model = MenuBarModel(app: app)
         await model.load()
         #expect(model.attentionCount == full.count)
-        #expect(model.attentionItems == Array(full.prefix(3)))
+        #expect(model.firstAttentionItem == full.first)
         #expect(model.hasAttention == !full.isEmpty)
     }
 
@@ -140,6 +144,7 @@ struct MenuBarModelTests {
         await model.load()
         let revenue = model.figures.first { $0.id == "revenue" }
         #expect(revenue?.value == "Waiting")
+        #expect(revenue?.isValue == false)
         #expect(revenue?.spark.isEmpty == true)
         #expect(revenue?.trend == nil)
     }
@@ -244,7 +249,7 @@ struct MenuBarModelTests {
         #expect(app.route == .overview)
         model.open(model.figures[3])
         #expect(app.route == .reviews)
-        let item = try #require(model.attentionItems.first)
+        let item = try #require(model.firstAttentionItem)
         app.route = .overview
         model.open(item)
         #expect(app.route == item.target)
@@ -316,5 +321,20 @@ private struct FailingMetrics: MetricsRepository {
 
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
         try await inner.product(id, query)
+    }
+}
+
+struct MenuBarFigureTests {
+    @Test func accessibilityValueAddsTheDirectionOfAChange() {
+        func figure(_ delta: Delta?) -> MenuBarFigure {
+            MenuBarFigure(id: "revenue", title: "Net revenue", value: "$1,204", target: .overview, delta: delta)
+        }
+        #expect(figure(Delta(current: 112.4, previous: 100)).accessibilityValue
+            == "$1,204, up 12.4% vs previous period")
+        #expect(figure(Delta(current: 96.9, previous: 100)).accessibilityValue
+            == "$1,204, down 3.1% vs previous period")
+        #expect(figure(Delta(current: 100.01, previous: 100)).accessibilityValue == "$1,204")
+        #expect(figure(Delta(current: 5, previous: 0)).accessibilityValue == "$1,204")
+        #expect(figure(nil).accessibilityValue == "$1,204")
     }
 }

@@ -15,6 +15,9 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
     public let delta: Delta?
     /// Daily values for a sparkline; empty when the figure has none.
     public let spark: [DayValue]
+    /// True when `value` is a number; false for the placeholder and the state texts
+    /// ("Not connected", "Waiting", "Not available").
+    public let isValue: Bool
 
     public var trend: Trend? {
         Format.trend(delta)
@@ -25,9 +28,15 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
         delta?.fraction == nil ? nil : Format.delta(delta)
     }
 
+    /// The value, with the change when it went up or down: "$1,204, up 12.4% vs previous period".
+    public var accessibilityValue: String {
+        guard trend == .up || trend == .down, let phrase = Format.trendPhrase(delta) else { return value }
+        return "\(value), \(phrase)"
+    }
+
     public init(
         id: String, title: String, value: String, target: Route, note: String? = nil,
-        delta: Delta? = nil, spark: [DayValue] = []
+        delta: Delta? = nil, spark: [DayValue] = [], isValue: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -36,10 +45,11 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
         self.note = note
         self.delta = delta
         self.spark = spark
+        self.isValue = isValue
     }
 }
 
-/// The menu bar panel: four headline figures, the first attention items and the MCP server's state,
+/// The menu bar panel: four headline figures, the attention count and level and the MCP server's state,
 /// all read at the top filter and range (per-card overrides do not apply here).
 @MainActor
 @Observable
@@ -48,14 +58,13 @@ public final class MenuBarModel {
     public static let emptyText = "Connect App Store Connect or Google Play to see your numbers here."
     /// What a figure shows before its first load, and when its load failed.
     public static let placeholder = "\u{2014}"
-    /// How many attention items the panel lists.
-    public static let attentionLimit = 3
 
     public let app: AppModel
     public private(set) var figures: [MenuBarFigure] = MenuBarModel.figures(snapshot: nil, reviews: nil)
     public private(set) var attentionCount = 0
-    public private(set) var attentionItems: [AttentionItem] = []
-    /// The most severe level among all attention items (not only the listed ones); nil with none.
+    /// The first attention item, which the panel's "Needs attention" row opens.
+    public private(set) var firstAttentionItem: AttentionItem?
+    /// The most severe level among all attention items; nil with none.
     public private(set) var attentionLevel: StatusLevel?
     public private(set) var mcpText: String?
 
@@ -102,7 +111,7 @@ public final class MenuBarModel {
         guard !Task.isCancelled, mine == generation else { return }
         figures = Self.figures(snapshot: snapshot, reviews: reviews)
         attentionCount = snapshot?.attention.count ?? 0
-        attentionItems = Array((snapshot?.attention ?? []).prefix(Self.attentionLimit))
+        firstAttentionItem = snapshot?.attention.first
         attentionLevel = Self.attentionLevel(snapshot?.attention ?? [])
         mcpText = Self.mcpText(isAvailable: isAvailable, isOn: isOn, clients: clients)
     }
@@ -139,7 +148,8 @@ public final class MenuBarModel {
             case let .value(text):
                 let kpi = snapshot.kpis[index]
                 return MenuBarFigure(
-                    id: id, title: title, value: text, target: .overview, delta: kpi.delta, spark: kpi.spark
+                    id: id, title: title, value: text, target: .overview, delta: kpi.delta, spark: kpi.spark,
+                    isValue: true
                 )
             case .notConnected:
                 return MenuBarFigure(id: id, title: title, value: "Not connected", target: .overview)
@@ -155,7 +165,7 @@ public final class MenuBarModel {
             figure("rating", "Average rating", .kpiRating),
             MenuBarFigure(
                 id: "reviews", title: "Reviews to reply",
-                value: reviews.map(String.init) ?? placeholder, target: .reviews
+                value: reviews.map(String.init) ?? placeholder, target: .reviews, isValue: reviews != nil
             )
         ]
     }

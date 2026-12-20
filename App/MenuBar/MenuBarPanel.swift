@@ -112,7 +112,7 @@ struct MenuBarPanel: View {
                         }
                         .help(figure.note ?? "")
                         .accessibilityLabel(figure.title)
-                        .accessibilityValue(MenuBarTile.accessibilityValue(figure))
+                        .accessibilityValue(figure.accessibilityValue)
                     }
                 }
             }
@@ -125,7 +125,7 @@ struct MenuBarPanel: View {
     private var attention: some View {
         row(identifier: "menuBar.attention") {
             show {
-                if let first = menuBar.attentionItems.first {
+                if let first = menuBar.firstAttentionItem {
                     menuBar.open(first)
                 }
             }

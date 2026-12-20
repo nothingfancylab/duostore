@@ -14,6 +14,27 @@ public extension Format {
         return fraction > 0 ? .up : .down
     }
 
+    /// The arrow shown before a change: "↗ " up, "↘ " down, "→ " flat or undefined.
+    static func trendArrow(_ trend: Trend?) -> String {
+        switch trend {
+        case .up: "↗ "
+        case .down: "↘ "
+        case .flat, nil: "→ "
+        }
+    }
+
+    /// How a change is spoken: "up 12.4% vs previous period", "down 3.1% vs previous period" or
+    /// "no change vs previous period"; nil when the change is undefined.
+    static func trendPhrase(_ delta: Delta?) -> String? {
+        guard let trend = trend(delta) else { return nil }
+        let magnitude = Format.delta(delta).trimmingCharacters(in: CharacterSet(charactersIn: "+\u{2212}"))
+        switch trend {
+        case .up: return "up \(magnitude) vs previous period"
+        case .down: return "down \(magnitude) vs previous period"
+        case .flat: return "no change vs previous period"
+        }
+    }
+
     /// "+12.4%", "−3.1%" (U+2212), "0%"; nil or undefined gives "—".
     static func delta(_ delta: Delta?) -> String {
         guard let fraction = delta?.fraction else { return "—" }

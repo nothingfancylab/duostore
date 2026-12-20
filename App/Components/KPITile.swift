@@ -138,30 +138,16 @@ struct KPITile<StoreControl: View>: View {
     private var deltaText: String {
         let formatted = Format.delta(kpi.delta)
         guard kpi.delta?.fraction != nil else { return formatted }
-        switch Format.trend(kpi.delta) {
-        case .up: return "↗ " + formatted
-        case .down: return "↘ " + formatted
-        case .flat, nil: return "→ " + formatted
-        }
+        return Format.trendArrow(Format.trend(kpi.delta)) + formatted
     }
 
     private var deltaAccessibilityLabel: String {
-        let formatted = Format.delta(kpi.delta)
-        guard kpi.delta?.fraction != nil else { return "No change available" }
-        let magnitude = formatted.trimmingCharacters(in: CharacterSet(charactersIn: "+\u{2212}"))
-        switch Format.trend(kpi.delta) {
-        case .up: return "Up \(magnitude) vs previous period"
-        case .down: return "Down \(magnitude) vs previous period"
-        case .flat, nil: return "No change vs previous period"
-        }
+        guard let phrase = Format.trendPhrase(kpi.delta) else { return "No change available" }
+        return phrase.prefix(1).uppercased() + phrase.dropFirst()
     }
 
     private var trendColor: Color {
-        switch Format.trend(kpi.delta) {
-        case .up: Theme.Color.green
-        case .down: Theme.Color.red
-        case .flat, nil: Theme.Color.textMuted
-        }
+        Theme.Color.trend(Format.trend(kpi.delta))
     }
 }
 

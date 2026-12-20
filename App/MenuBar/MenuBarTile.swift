@@ -6,8 +6,8 @@ import SwiftUI
 /// period and a sparkline, both coloured by the change's direction as in `KPITile`. A figure whose
 /// value is not a number ("Not connected", "Waiting", the placeholder) shows only that muted text.
 ///
-/// The panel wraps the tile in a button and gives the button the label, `accessibilityValue(_:)`
-/// and the note as help.
+/// The panel wraps the tile in a button and gives the button the label, the figure's
+/// `accessibilityValue` and the note as help.
 struct MenuBarTile: View {
     private let figure: MenuBarFigure
 
@@ -22,13 +22,14 @@ struct MenuBarTile: View {
             Text(figure.value)
                 .font(Theme.Font.cardTitleLarge)
                 .monospacedDigit()
-                .foregroundStyle(isNumber ? Theme.Color.textPrimary : Theme.Color.textMuted)
+                .foregroundStyle(figure.isValue ? Theme.Color.textPrimary : Theme.Color.textMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            if isNumber {
+            if figure.isValue {
                 if let deltaText = figure.deltaText {
-                    Text(Self.arrow(figure.trend) + deltaText)
+                    Text(Format.trendArrow(figure.trend) + deltaText)
                         .font(Theme.Font.sub)
+                        .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(trendColor)
                 }
@@ -43,36 +44,7 @@ struct MenuBarTile: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// The value, with the direction of the change when it went up or down, worded as `KPITile` does:
-    /// "1,204, up 12.4% vs previous period".
-    static func accessibilityValue(_ figure: MenuBarFigure) -> String {
-        guard let deltaText = figure.deltaText else { return figure.value }
-        let magnitude = deltaText.trimmingCharacters(in: CharacterSet(charactersIn: "+\u{2212}"))
-        switch figure.trend {
-        case .up: return "\(figure.value), up \(magnitude) vs previous period"
-        case .down: return "\(figure.value), down \(magnitude) vs previous period"
-        case .flat, nil: return figure.value
-        }
-    }
-
-    private static func arrow(_ trend: Trend?) -> String {
-        switch trend {
-        case .up: "↗ "
-        case .down: "↘ "
-        case .flat, nil: "→ "
-        }
-    }
-
-    /// The state texts ("Not connected", "Waiting", "Not available", "—") have no digit; every value does.
-    private var isNumber: Bool {
-        figure.value.contains(where: \.isNumber)
-    }
-
     private var trendColor: Color {
-        switch figure.trend {
-        case .up: Theme.Color.green
-        case .down: Theme.Color.red
-        case .flat, nil: Theme.Color.textMuted
-        }
+        Theme.Color.trend(figure.trend)
     }
 }

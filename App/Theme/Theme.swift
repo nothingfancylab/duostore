@@ -67,6 +67,15 @@ enum Theme {
             }
         }
 
+        /// The colour of a change: green up, red down, muted when flat or undefined.
+        static func trend(_ trend: Trend?) -> SwiftUI.Color {
+            switch trend {
+            case .up: green
+            case .down: red
+            case .flat, nil: textMuted
+            }
+        }
+
         private static func make(_ hex: String) -> SwiftUI.Color {
             let rgb = RGB(hex: hex) ?? RGB(red: 0, green: 0, blue: 0)
             return SwiftUI.Color(

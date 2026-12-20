@@ -19,6 +19,21 @@ struct FormattingTests {
         #expect(Format.trend(Delta(current: 5, previous: 0)) == nil)
     }
 
+    @Test func trendArrows() {
+        #expect(Format.trendArrow(.up) == "↗ ")
+        #expect(Format.trendArrow(.down) == "↘ ")
+        #expect(Format.trendArrow(.flat) == "→ ")
+        #expect(Format.trendArrow(nil) == "→ ")
+    }
+
+    @Test func trendPhrases() {
+        #expect(Format.trendPhrase(Delta(current: 112.4, previous: 100)) == "up 12.4% vs previous period")
+        #expect(Format.trendPhrase(Delta(current: 96.9, previous: 100)) == "down 3.1% vs previous period")
+        #expect(Format.trendPhrase(Delta(current: 100.01, previous: 100)) == "no change vs previous period")
+        #expect(Format.trendPhrase(Delta(current: 5, previous: 0)) == nil)
+        #expect(Format.trendPhrase(nil) == nil)
+    }
+
     @Test func moneyFormatting() {
         #expect(Format.money(usd(12480)) == "$12,480")
         #expect(Format.money(usd(dec("9.99"))) == "$9.99")

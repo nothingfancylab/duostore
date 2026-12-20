@@ -124,6 +124,7 @@ enum Theme {
         static let progressBar: CGFloat = 4
         static let dataSourceButton: CGFloat = 24
         static let popoverWidth: CGFloat = 300
+        static let menuBarPanelWidth: CGFloat = 340
         static let sparklineWidth: CGFloat = 88
         static let sparklineHeight: CGFloat = 28
         static let focusRingWidth: CGFloat = 2

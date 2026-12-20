@@ -3,9 +3,10 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// The panel under the menu bar item: the top filter and range, the sync state, four headline figures,
-/// the first attention items, the MCP server's state and the ways into the app. A row that points
-/// somewhere opens the main window there and closes the panel.
+/// The panel under the menu bar item: the top filter and range, the sync state, four headline figures
+/// as tiles with their change and a sparkline, one "Needs attention" row, the MCP server's state and
+/// the ways into the app on one line. A tile or row that points somewhere opens the main window there
+/// and closes the panel.
 struct MenuBarPanel: View {
     let menuBar: MenuBarModel
     @Environment(\.openWindow) private var openWindow
@@ -49,7 +50,7 @@ struct MenuBarPanel: View {
             actions
         }
         .padding(.vertical, 6)
-        .frame(width: Theme.Size.popoverWidth)
+        .frame(width: Theme.Size.menuBarPanelWidth)
         .background(Theme.Color.card)
         .preferredColorScheme(.dark)
         .onAppear {
@@ -97,83 +98,69 @@ struct MenuBarPanel: View {
         .padding(.bottom, Theme.Space.rowVertical)
     }
 
+    /// Two tiles per row; both tiles in a row take the taller one's height.
     private var figures: some View {
-        VStack(spacing: 0) {
-            ForEach(menuBar.figures) { figure in
-                row(identifier: "menuBar.figure.\(figure.id)") {
-                    show { menuBar.open(figure) }
-                } content: {
-                    Text(figure.title)
-                        .font(Theme.Font.body)
-                        .foregroundStyle(Theme.Color.textSecondary)
-                    Spacer(minLength: 8)
-                    Text(figure.value)
-                        .font(Theme.Font.bodyEmphasis)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.Color.textPrimary)
+        let figures = menuBar.figures
+        return Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(Array(stride(from: 0, to: figures.count, by: 2)), id: \.self) { start in
+                GridRow {
+                    ForEach(figures[start ..< min(start + 2, figures.count)]) { figure in
+                        row(identifier: "menuBar.figure.\(figure.id)") {
+                            show { menuBar.open(figure) }
+                        } content: {
+                            MenuBarTile(figure)
+                        }
+                        .help(figure.note ?? "")
+                        .accessibilityLabel(figure.title)
+                        .accessibilityValue(MenuBarTile.accessibilityValue(figure))
+                    }
                 }
-                .help(figure.note ?? "")
-                .accessibilityLabel(figure.title)
-                .accessibilityValue(figure.value)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 4)
     }
 
+    /// One row for all attention items, with the most severe level's dot; it opens the first item.
     private var attention: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionLabel("Needs attention \u{00B7} \(menuBar.attentionCount)")
-                .padding(.horizontal, Self.inset)
-                .padding(.top, Theme.Space.rowVertical)
-                .padding(.bottom, 4)
-            ForEach(menuBar.attentionItems) { item in
-                row(identifier: "menuBar.attention.\(item.id)") {
-                    show { menuBar.open(item) }
-                } content: {
-                    StatusDot(level: item.level, label: AttentionCard.levelName(item.level))
-                    Text(item.title)
-                        .font(Theme.Font.body)
-                        .foregroundStyle(Theme.Color.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
+        row(identifier: "menuBar.attention") {
+            show {
+                if let first = menuBar.attentionItems.first {
+                    menuBar.open(first)
                 }
             }
+        } content: {
+            let level = menuBar.attentionLevel ?? .warning
+            StatusDot(level: level, label: AttentionCard.levelName(level))
+            Text("Needs attention \u{00B7} \(menuBar.attentionCount)")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Color.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(Theme.Font.sub)
+                .foregroundStyle(Theme.Color.textMuted)
+                .accessibilityHidden(true)
         }
-        .padding(.bottom, 4)
     }
 
+    /// The ways into the app on one line: "Open Duostore" on the left, "Settings…" and "Quit" on the right.
     private var actions: some View {
-        VStack(spacing: 0) {
-            row(identifier: "menuBar.open") {
+        HStack(spacing: 0) {
+            action("Open Duostore", identifier: "menuBar.open") {
                 show {}
-            } content: {
-                Text("Open Duostore")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Color.textPrimary)
             }
-            row(identifier: "menuBar.settings") {
+            Spacer(minLength: 0)
+            action("Settings\u{2026}", identifier: "menuBar.settings") {
                 openSettings()
                 NSApp.activate()
                 dismiss()
-            } content: {
-                Text("Settings\u{2026}")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Color.textPrimary)
             }
-            row(identifier: "menuBar.quit") {
+            action("Quit", identifier: "menuBar.quit") {
                 NSApp.terminate(nil)
-            } content: {
-                Text("Quit Duostore")
-                    .font(Theme.Font.body)
-                    .foregroundStyle(Theme.Color.textPrimary)
-                Spacer(minLength: 8)
-                Text("\u{2318}Q")
-                    .font(Theme.Font.sub)
-                    .foregroundStyle(Theme.Color.textMuted)
-                    .accessibilityHidden(true)
             }
             .keyboardShortcut("q", modifiers: .command)
+            .help("Quit Duostore (\u{2318}Q)")
         }
         .padding(.vertical, 4)
     }
@@ -198,6 +185,18 @@ struct MenuBarPanel: View {
                 content()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(PanelRowStyle())
+        .accessibilityIdentifier(identifier)
+    }
+
+    /// A button that is as wide as its title, with the panel rows' highlight.
+    private func action(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Color.textPrimary)
+                .lineLimit(1)
         }
         .buttonStyle(PanelRowStyle())
         .accessibilityIdentifier(identifier)

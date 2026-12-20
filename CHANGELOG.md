@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format is based on 
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.
 - Duostore keeps running in the menu bar after its window closes, so the MCP server and the sync keep running. The menu bar panel shows the main numbers, what needs attention and the MCP state; the Dock icon shows only while the window is open; quit from the panel or with `⌘Q`. "Launch at login" in Settings (off by default) starts Duostore in the menu bar without a window.
+- The menu bar panel shows each headline figure as a tile with its change and a small chart.
 
 ### Removed
 

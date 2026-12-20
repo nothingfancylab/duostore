@@ -9,6 +9,8 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
     static var keepsRunningInMenuBar = true
     /// The running delegate. `NSApp.delegate` is SwiftUI's own object, which forwards to this one.
     private(set) weak static var current: AppLifecycle?
+    /// True when the system opened Duostore at login.
+    var launchedAtLogin = false
 
     /// The main window whose closing hides the Dock icon.
     private weak var observedWindow: NSWindow?

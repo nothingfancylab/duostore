@@ -16,7 +16,7 @@ jobs:
   build:
     # `xcode-27` is the newest macOS runner image (macOS 27, Xcode 27 GA), per actions/runner-images.
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (v4)
         with:

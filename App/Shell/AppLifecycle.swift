@@ -9,7 +9,7 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
     static var keepsRunningInMenuBar = true
     /// The running delegate. `NSApp.delegate` is SwiftUI's own object, which forwards to this one.
     private(set) weak static var current: AppLifecycle?
-    /// True when the system opened Duostore at login.
+    /// True when the system opened Duostore at login. Cleared once the main window has been closed for it.
     var launchedAtLogin = false
 
     /// The main window whose closing hides the Dock icon.
@@ -18,6 +18,16 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
     override init() {
         super.init()
         Self.current = self
+    }
+
+    /// The system opens a login item with an open-application event that carries the login-item marker.
+    func applicationWillFinishLaunching(_: Notification) {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEOpenApplication),
+              event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+              == OSType(keyAELaunchedAsLogInItem)
+        else { return }
+        launchedAtLogin = true
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
@@ -54,6 +64,15 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
             self, selector: #selector(mainWindowWillClose(_:)), name: NSWindow.willCloseNotification, object: window
         )
         observedWindow = window
+        closeForLoginLaunch(window)
+    }
+
+    /// A login launch starts in the menu bar alone: the main window, which opens by default, is closed the
+    /// first time it appears (closing it also drops the Dock icon). Opening it by hand later keeps it.
+    private func closeForLoginLaunch(_ window: NSWindow) {
+        guard launchedAtLogin else { return }
+        launchedAtLogin = false
+        DispatchQueue.main.async { window.close() }
     }
 
     @objc private func mainWindowWillClose(_: Notification) {

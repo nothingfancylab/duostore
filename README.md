@@ -135,7 +135,7 @@ Press `⌘N` and choose **Connect** next to a source. Each form lists its steps 
 
 ## ✦ Talk to it from your assistant
 
-1. Open the MCP screen (`⇧⌘M`) and choose **Turn on**. It listens on `http://127.0.0.1:<port>/mcp`, only for this Mac and only while the app is open.
+1. Open the MCP screen (`⇧⌘M`) and choose **Turn on**. It listens on `http://127.0.0.1:<port>/mcp`, only for this Mac, while Duostore runs: in its window or in the menu bar after the window is closed.
 2. Under **Add by address**, pick your client and copy what it shows. For Claude Code:
 
    ```sh
@@ -154,6 +154,10 @@ Press `⌘N` and choose **Connect** next to a source. Each form lists its steps 
 
 An assistant must read a tool's documentation (`read_doc`) before it may call it. The full guide, with Codex, Claude Desktop, VS Code and Cursor, is in [docs/connect/mcp.md](docs/connect/mcp.md).
 
+### Menu bar
+
+Closing the window does not quit Duostore. It keeps running in the menu bar, so the MCP server and the sync keep running. The Dock icon shows only while the window is open. Click the menu bar icon for a panel with the filter and range it uses, the sync time and a refresh button, Net revenue, Downloads, Average rating, Reviews to reply, up to three "Needs attention" items and the MCP state with its client count. The icon shows a dot when something needs attention. **Open Duostore** brings the window back. To quit, choose **Quit Duostore** in the panel or press `⌘Q`. **Launch at login** is in Settings and is off by default.
+
 ## ✦ Roadmap
 
 | ✅ Works today | 🔜 Not built yet |
@@ -162,7 +166,7 @@ An assistant must read a tool's documentation (`read_doc`) before it may call it
 | Google Play: reviews and replies, earnings in net revenue | Google Play version status, downloads and ratings |
 | RevenueCat: subscriptions, trials, MRR and revenue | Apple Search Ads and Google Ads: ad spend, installs and conversions |
 | Firebase Analytics: active users, new users, sessions and version adoption | Crashes: Firebase Crashlytics has no public API, so crash data waits for another source |
-| AdMob: estimated ad earnings beside net revenue | Running in the background: today the MCP server and sync run only while the app is open |
+| AdMob: estimated ad earnings beside net revenue | |
 | One display currency, an app on both stores shown once, sample data, everything kept on this Mac | |
 | MCP: same data as the screens, sign-in you allow, tokens, a switch per tool, replies (off by default) | |
 

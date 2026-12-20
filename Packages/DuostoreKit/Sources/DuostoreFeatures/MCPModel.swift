@@ -77,11 +77,11 @@ public final class MCPModel {
         app.isMCPServerAvailable && !isTogglingServer
     }
 
-    /// "Will be reachable from this Mac only, while the app is open." in the preview.
+    /// "Will be reachable from this Mac only, while Duostore is open or in the menu bar." in the preview.
     public var reachabilityText: String {
         app.isMCPServerAvailable
-            ? "Reachable from this Mac only. Runs while the app is open."
-            : "Will be reachable from this Mac only, while the app is open."
+            ? "Reachable from this Mac only. Runs while Duostore is open or in the menu bar."
+            : "Will be reachable from this Mac only, while Duostore is open or in the menu bar."
     }
 
     /// The newest activity, `visibleActivityCount` at most.

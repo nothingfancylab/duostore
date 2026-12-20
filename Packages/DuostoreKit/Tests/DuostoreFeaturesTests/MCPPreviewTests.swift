@@ -20,7 +20,8 @@ struct MCPPreviewTests {
         await mcp.toggleServer()
         #expect(!mcp.isServerOn)
         #expect(mcp.serverStateText == "MCP server is off")
-        #expect(mcp.reachabilityText == "Will be reachable from this Mac only, while the app is open.")
+        let reachability = "Will be reachable from this Mac only, while Duostore is open or in the menu bar."
+        #expect(mcp.reachabilityText == reachability)
         #expect(try await app.repositories.mcp.isServerOn() == false, "the preview never asks the repository")
         // Even a repository that says "on" is shown as off, here and in the sidebar.
         try? await app.repositories.mcp.setServerOn(true)

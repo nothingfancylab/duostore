@@ -110,7 +110,7 @@ struct MCPModelTests {
         let (app, mcp) = await loadedMCP(.sample)
         app.isMCPServerAvailable = true
         #expect(mcp.canToggleServer)
-        #expect(mcp.reachabilityText == "Reachable from this Mac only. Runs while the app is open.")
+        #expect(mcp.reachabilityText == "Reachable from this Mac only. Runs while Duostore is open or in the menu bar.")
         await mcp.toggleServer()
         #expect(mcp.isServerOn)
         #expect(mcp.serverStateText == "MCP server is on")

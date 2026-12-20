@@ -340,8 +340,8 @@ extension WalkthroughTests {
         XCTAssertTrue(previewNote.waitForExistence(timeout: 5), "Turn on explains why it is off")
         XCTAssertTrue(previewNote.label == reason || (previewNote.value as? String) == reason)
         let reachability = elements.matching(NSPredicate(
-            format: textIs, "Will be reachable from this Mac only, while the app is open.",
-            "Will be reachable from this Mac only, while the app is open."
+            format: textIs, "Will be reachable from this Mac only, while Duostore is open or in the menu bar.",
+            "Will be reachable from this Mac only, while Duostore is open or in the menu bar."
         )).firstMatch
         XCTAssertTrue(reachability.exists, "the address card speaks in the future tense")
     }

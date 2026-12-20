@@ -32,17 +32,26 @@ public struct GooglePlayConnector: SourceConnector {
                     + "up to 20.",
                 kind: .text, placeholder: "com.example.app, com.example.other",
                 link: link("Open Play Console", "https://play.google.com/console"), isEditable: true
+            ),
+            SourceField(
+                id: "reportsAddress", label: "Reports address",
+                help: "To see your Google Play earnings: in Play Console › Download reports › Financial, choose "
+                    + "“Copy Cloud Storage URI” next to Estimated sales reports and paste it here. Leave it empty "
+                    + "to read reviews only.",
+                kind: .text, isOptional: true, placeholder: "gs://pubsite_prod_0123456789/sales/", isEditable: true
             )
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .googlePlay),
-        note: "Reads the reviews of the apps you name and sends your replies. Google gives only reviews "
-            + "written or changed in the last week, so Duostore shows those and keeps them from the first sync on; "
-            + "older ones do not appear.",
+        note: "Reads the reviews of the apps you name and sends your replies; with the reports address, also their "
+            + "earnings and sales. Google gives only reviews written or changed in the last week, so Duostore shows "
+            + "those and keeps them from the first sync on; older ones do not appear.",
         steps: [
             "In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).",
             "In the same project, enable the Google Play Android Developer API.",
             "In Play Console › Users and permissions, invite the service account’s email and give it "
                 + "“View app information” and “Reply to reviews” for your apps.",
+            "For earnings, open the service account there and, under Account permissions, turn on “View financial "
+                + "data, orders, and cancellation survey responses”. Google can take up to a day to apply it.",
             "In Google Cloud, add a JSON key to the service account and download it."
         ],
         links: [
@@ -64,7 +73,9 @@ public struct GooglePlayConnector: SourceConnector {
         guard let key = fields["serviceAccountKey"], key.utf8.count <= maxKeyBytes else {
             throw SourceError.invalidKey
         }
-        let credentials = try GooglePlayCredentials(keyFile: key, packageNames: fields["packageNames"] ?? "")
+        let credentials = try GooglePlayCredentials(
+            keyFile: key, packageNames: fields["packageNames"] ?? "", reportsAddress: fields["reportsAddress"] ?? ""
+        )
         guard let data = try? JSONEncoder().encode(credentials) else { throw SourceError.invalidKey }
         return data
     }
@@ -167,17 +178,22 @@ public struct GooglePlayConnector: SourceConnector {
 // MARK: - Editing
 
 public extension GooglePlayConnector {
-    /// The package names, as one line. Never the key.
+    /// The package names, as one line, and the reports address. Never the key.
     static func currentValues(from secret: Data) throws -> [String: String] {
-        try ["packageNames": credentials(secret).packageNames.joined(separator: ", ")]
+        let credentials = try credentials(secret)
+        return [
+            "packageNames": credentials.packageNames.joined(separator: ", "),
+            "reportsAddress": credentials.reportsBucket.map { "gs://\($0)/" } ?? ""
+        ]
     }
 
-    /// The same key with the package names from `fields`, checked as when connecting.
+    /// The same key with the package names and reports address from `fields`, checked as when connecting.
     static func secret(updating secret: Data, with fields: [String: String]) throws -> Data {
         let old = try credentials(secret)
         let updated = try GooglePlayCredentials(
             clientEmail: old.clientEmail, privateKeyPEM: old.privateKeyPEM, tokenURI: old.tokenURI.absoluteString,
-            packageNames: GooglePlayCredentials.split(fields["packageNames"] ?? "")
+            packageNames: GooglePlayCredentials.split(fields["packageNames"] ?? ""),
+            reportsBucket: GooglePlayCredentials.bucket(fromAddress: fields["reportsAddress"] ?? "")
         )
         guard let data = try? JSONEncoder().encode(updated) else { throw SourceError.invalidKey }
         return data

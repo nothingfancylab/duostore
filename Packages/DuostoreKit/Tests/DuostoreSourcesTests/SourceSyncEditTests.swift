@@ -152,7 +152,7 @@ struct SourceSyncEditTests {
         await sync.start()
         await sync.stop()
         let stored = try secrets.read(account: SourceKind.googlePlay.rawValue)
-        #expect(try await sync.currentValues(.googlePlay) == ["packageNames": "com.example.app"])
+        #expect(try await sync.currentValues(.googlePlay) == ["packageNames": "com.example.app", "reportsAddress": ""])
         transport.enqueue(path: GooglePlayFixtures.tokenPath, body: GooglePlayFixtures.tokenBody())
         transport.enqueue(path: GooglePlayFixtures.reviewsPath("com.example.app"), body: GooglePlayFixtures.page([]))
         transport.enqueue(path: GooglePlayFixtures.reviewsPath("com.example.other"), status: 404, body: Data())

@@ -1,7 +1,8 @@
 import DuostoreCore
 import Foundation
 
-/// A Google service-account key and the package names of the apps to read. Printing it never shows the key.
+/// A Google service-account key, the package names of the apps to read and, optionally, the bucket of the
+/// account's reports. Printing it never shows the key.
 public struct GooglePlayCredentials: Codable, Equatable, Sendable {
     public static let maxPackages = 20
 
@@ -10,32 +11,42 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
     /// Where the signed assertion is exchanged for an access token: https on a googleapis.com host.
     public private(set) var tokenURI: URL
     public private(set) var packageNames: [String]
+    /// The Cloud Storage bucket of the developer account's reports; nil reads reviews only.
+    public private(set) var reportsBucket: String?
 
     private enum CodingKeys: String, CodingKey {
-        case clientEmail, privateKeyPEM, tokenURI, packageNames
+        case clientEmail, privateKeyPEM, tokenURI, packageNames, reportsBucket
     }
 
-    /// Checks every value: an email, an RSA key in a PKCS#8 block, an https token URI on googleapis.com, and
-    /// 1 to 20 package names. A bad key or token URI throws `SourceError.invalidKey`; bad package names throw
-    /// a `SourceFailure` that says what to fix.
-    public init(clientEmail: String, privateKeyPEM: String, tokenURI: String?, packageNames: [String]) throws {
+    /// Checks every value: an email, an RSA key in a PKCS#8 block, an https token URI on googleapis.com,
+    /// 1 to 20 package names and, when there is one, the reports bucket. A bad key or token URI throws
+    /// `SourceError.invalidKey`; bad package names or a bad bucket throw a `SourceFailure` that says what to fix.
+    public init(
+        clientEmail: String, privateKeyPEM: String, tokenURI: String?, packageNames: [String],
+        reportsBucket: String? = nil
+    ) throws {
         try self.init(
             account: GoogleServiceAccount(clientEmail: clientEmail, privateKeyPEM: privateKeyPEM, tokenURI: tokenURI),
-            packageNames: packageNames
+            packageNames: packageNames, reportsBucket: reportsBucket
         )
     }
 
-    /// Reads a service-account key file (`type`, `client_email`, `private_key`, `token_uri`) and the
-    /// package names as typed: separated by commas, spaces or new lines.
-    public init(keyFile: String, packageNames: String) throws {
-        try self.init(account: GoogleServiceAccount(keyFile: keyFile), packageNames: Self.split(packageNames))
+    /// Reads a service-account key file (`type`, `client_email`, `private_key`, `token_uri`), the package names
+    /// as typed (separated by commas, spaces or new lines) and the reports address as copied, or empty.
+    public init(keyFile: String, packageNames: String, reportsAddress: String = "") throws {
+        try self.init(
+            account: GoogleServiceAccount(keyFile: keyFile), packageNames: Self.split(packageNames),
+            reportsBucket: Self.bucket(fromAddress: reportsAddress)
+        )
     }
 
-    private init(account: GoogleServiceAccount, packageNames: [String]) throws {
+    private init(account: GoogleServiceAccount, packageNames: [String], reportsBucket: String?) throws {
         clientEmail = account.clientEmail
         privateKeyPEM = account.privateKeyPEM
         tokenURI = account.tokenURI
         self.packageNames = try Self.checked(packageNames)
+        // Checked as a copied address is, so a stored value cannot reach a request path unchecked.
+        self.reportsBucket = try reportsBucket.flatMap { try Self.bucket(fromAddress: $0) }
     }
 
     /// Decoding goes through the validating initialiser, so a stored item that no longer passes throws.
@@ -45,7 +56,8 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
             clientEmail: container.decode(String.self, forKey: .clientEmail),
             privateKeyPEM: container.decode(String.self, forKey: .privateKeyPEM),
             tokenURI: container.decode(URL.self, forKey: .tokenURI).absoluteString,
-            packageNames: container.decode([String].self, forKey: .packageNames)
+            packageNames: container.decode([String].self, forKey: .packageNames),
+            reportsBucket: container.decodeIfPresent(String.self, forKey: .reportsBucket)
         )
     }
 

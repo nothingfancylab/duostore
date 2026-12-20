@@ -15,7 +15,7 @@ extension GooglePlayCredentials {
     /// The bucket of a copied address with any path after it, or of a bare bucket name; nil for empty text.
     /// Only lower-case letters, digits and `_` after `pubsite_prod_` are taken, so nothing else can reach a
     /// request path.
-    static func reportsBucket(_ text: String) throws -> String? {
+    static func bucket(fromAddress text: String) throws -> String? {
         var rest = Substring(text.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !rest.isEmpty else { return nil }
         if rest.lowercased().hasPrefix("gs://") {

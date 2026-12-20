@@ -54,7 +54,7 @@ struct ConnectorEditTests {
 
     @Test func googlePlayPackageNamesAreShownAndReplaced() throws {
         let old = try Fixtures.secret(packages: "com.example.app")
-        #expect(try GooglePlayConnector.currentValues(from: old) == ["packageNames": "com.example.app"])
+        #expect(try GooglePlayConnector.currentValues(from: old)["packageNames"] == "com.example.app")
 
         let updated = try GooglePlayConnector.secret(
             updating: old, with: ["packageNames": "com.example.app, com.example.other"]
@@ -63,7 +63,7 @@ struct ConnectorEditTests {
         #expect(credentials.packageNames == ["com.example.app", "com.example.other"])
         #expect(credentials.clientEmail == Fixtures.email)
         #expect(try GooglePlayConnector.currentValues(from: updated)
-            == ["packageNames": "com.example.app, com.example.other"])
+            == ["packageNames": "com.example.app, com.example.other", "reportsAddress": ""])
     }
 
     @Test func googlePlayPackageNamesAreCheckedAsWhenConnecting() throws {
@@ -76,9 +76,12 @@ struct ConnectorEditTests {
         }
     }
 
-    @Test func onlyTheVendorNumberAndThePackageNamesAreEditable() {
+    @Test func onlyTheVendorNumberThePackageNamesAndTheReportsAddressAreEditable() {
         #expect(ASCConnector.descriptor.fields.filter(\.isEditable).map(\.id) == ["vendorNumber"])
-        #expect(GooglePlayConnector.descriptor.fields.filter(\.isEditable).map(\.id) == ["packageNames"])
+        #expect(GooglePlayConnector.descriptor.fields.filter(\.isEditable).map(\.id) == [
+            "packageNames",
+            "reportsAddress"
+        ])
         #expect(ASCConnector.descriptor.canEdit && GooglePlayConnector.descriptor.canEdit)
     }
 

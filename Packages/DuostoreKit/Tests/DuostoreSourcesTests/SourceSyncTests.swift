@@ -53,7 +53,7 @@ struct SourceSyncTests {
     @Test func everySourceHasAConnectForm() {
         let sync = make(ScriptedTransport())
         #expect(sync.descriptor(for: asc)?.fields.count == 4)
-        #expect(sync.descriptor(for: .googlePlay)?.fields.count == 2)
+        #expect(sync.descriptor(for: .googlePlay)?.fields.count == 3)
         #expect(sync.descriptor(for: .revenueCat)?.fields.count == 2)
         #expect(sync.descriptor(for: .adMob)?.fields.count == 3)
         #expect(SourceKind.allCases.allSatisfy { sync.descriptor(for: $0) != nil })

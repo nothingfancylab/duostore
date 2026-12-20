@@ -43,7 +43,7 @@ struct GooglePlayLiveTests {
         let credentials = try GooglePlayCredentials(
             keyFile: item("googlePlayKey"), packageNames: item("googlePlayPackages")
         )
-        let bucket = try #require(try GooglePlayCredentials.reportsBucket(item("googlePlayReports")))
+        let bucket = try #require(try GooglePlayCredentials.bucket(fromAddress: item("googlePlayReports")))
         let transport = URLSessionTransport()
         let tokens = GooglePlayTokenSource(credentials: credentials, transport: transport, now: { Date() })
         let client = PlayReportsClient(tokens: tokens, transport: transport, bucket: bucket)
@@ -58,7 +58,13 @@ struct GooglePlayLiveTests {
             }
             print("live: \(prefix) \(objects.count) files: \(objects.map { Self.shape($0.name) })")
             guard let newest = objects.last else { continue }
-            let archive = try await client.download(newest, maxBytes: limit)
+            let archive: Data
+            do {
+                archive = try await client.download(newest, maxBytes: limit)
+            } catch SourceError.forbidden {
+                print("live: \(Self.shape(newest.name)) download refused (403); listing works, reading does not yet")
+                continue
+            }
             let csv = try Zip.firstFile(in: archive, extension: "csv", maxBytes: limit)
             let mark = csv.prefix(3).map { String(format: "%02X", $0) }.joined(separator: " ")
             let table = try PlayReportTable(csv)

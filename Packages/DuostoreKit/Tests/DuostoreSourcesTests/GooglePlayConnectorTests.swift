@@ -21,13 +21,13 @@ struct GooglePlayConnectorTests {
     @Test func theFormAsksForTheKeyFileAndThePackageNames() {
         let descriptor = GooglePlayConnector.descriptor
         #expect(descriptor.kind == .googlePlay)
-        #expect(descriptor.fields.map(\.id) == ["serviceAccountKey", "packageNames"])
+        #expect(descriptor.fields.map(\.id) == ["serviceAccountKey", "packageNames", "reportsAddress"])
         #expect(descriptor.fields[0].kind == .keyFile(extensions: ["json"]))
         #expect(descriptor.fields[1].placeholder == "com.example.app, com.example.other")
-        #expect(descriptor.steps.count == 4)
+        #expect(descriptor.steps.count == 5)
         #expect(descriptor.invalidKeyMessage.contains("JSON key file"))
         #expect(descriptor.note.contains("last week"))
-        #expect(descriptor.fields.map(\.isEditable) == [false, true])
+        #expect(descriptor.fields.map(\.isEditable) == [false, true, true])
         // One link per page the steps mention, in their order, then Google's guide.
         let links = descriptor.links + [descriptor.fields[1].link].compactMap(\.self)
         #expect(links.map(\.url.absoluteString) == [

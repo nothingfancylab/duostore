@@ -24,19 +24,27 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
         !Self.keepsRunningInMenuBar
     }
 
-    /// Opening Duostore again (Finder, the Dock, Spotlight) while no window shows brings the main window back.
-    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows {
+    /// Opening Duostore again (Finder, the Dock, Spotlight) while the main window is not showing brings it
+    /// back. Decided on the main window itself: Settings, About or the menu bar item may be showing.
+    func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows _: Bool) -> Bool {
+        if SingleKeyGuard.mainWindow?.isVisible != true {
             SignInPresenter.showMainWindow()
         }
         return true
+    }
+
+    /// Gives the app its Dock icon and menu before it is activated to show the main window: an app made
+    /// `.regular` after it is already active can show a Dock icon without its menu.
+    static func willShowMainWindow() {
+        guard keepsRunningInMenuBar else { return }
+        NSApp.setActivationPolicy(.regular)
     }
 
     /// Called whenever the main window is shown: the Dock icon comes back, and goes again when that window
     /// closes. Safe to call more than once for the same window.
     func mainWindowDidAppear(_ window: NSWindow) {
         guard Self.keepsRunningInMenuBar else { return }
-        NSApp.setActivationPolicy(.regular)
+        Self.willShowMainWindow()
         guard window !== observedWindow else { return }
         let center = NotificationCenter.default
         if let observedWindow {

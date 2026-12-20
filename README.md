@@ -156,7 +156,7 @@ An assistant must read a tool's documentation (`read_doc`) before it may call it
 
 ### Menu bar
 
-Closing the window does not quit Duostore. It keeps running in the menu bar, so the MCP server and the sync keep running. The Dock icon shows only while the window is open. Click the menu bar icon for a panel with the filter and range it uses, the sync time and a refresh button, Net revenue, Downloads, Average rating, Reviews to reply, up to three "Needs attention" items and the MCP state with its client count. The icon shows a dot when something needs attention. **Open Duostore** brings the window back. To quit, choose **Quit Duostore** in the panel or press `⌘Q`. **Launch at login** is in Settings and is off by default.
+Closing the window does not quit Duostore. It keeps running in the menu bar, so the MCP server and the sync keep running. The Dock icon shows only while the window is open. Click the menu bar icon for a panel with the filter and range it uses, the sync time and a refresh button, Net revenue, Downloads, Average rating, Reviews to reply, up to three "Needs attention" items and the MCP state with its client count. The icon shows a dot when something needs attention. **Open Duostore** brings the window back and **Settings…** opens Settings. To quit, choose **Quit Duostore** in the panel or press `⌘Q`. **Launch at login** is in Settings and is off by default; when it is on, Duostore starts in the menu bar without a window when you log in.
 
 ## ✦ Roadmap
 

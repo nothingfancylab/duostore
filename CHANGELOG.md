@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format is based on 
 - A Google Play app whose package name is the bundle ID of an App Store Connect app is shown as that one app on both stores, with the App Store app's name, and its Google Play reviews under it, also over MCP (`list_apps`). Any other Google Play app is named after the title on its public store page (`play.google.com`, only the package name is sent) instead of its package name, once that title has been read.
 - Sample data mode, so every screen can be explored without connecting a store.
 - The app icon and an About window.
+- Duostore keeps running in the menu bar after its window closes, so the MCP server and the sync keep running. The menu bar panel shows the main numbers, what needs attention and the MCP state; the Dock icon shows only while the window is open; quit from the panel or with `⌘Q`. "Launch at login" in Settings (off by default) starts Duostore in the menu bar without a window.
 
 ### Removed
 

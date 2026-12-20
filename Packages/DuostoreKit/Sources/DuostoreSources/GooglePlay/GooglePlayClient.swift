@@ -88,9 +88,14 @@ public struct GooglePlayClient: Sendable {
         try await request.setValue("Bearer \(tokens.token())", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await transport.send(request)
+        return try Self.checked(data, response)
+    }
+
+    /// The body of a response with a status in 200...299; any other status becomes a `SourceError`.
+    static func checked(_ data: Data, _ response: HTTPURLResponse) throws -> Data {
         switch response.statusCode {
         case 200 ..< 300:
-            return data
+            data
         case 401:
             throw SourceError.unauthorized
         case 403:

@@ -39,7 +39,7 @@ struct GooglePlayClientTests {
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    @Test func theAssertionIsASignedJWTForTheAndroidPublisherScope() async throws {
+    @Test func theAssertionIsASignedJWTForTheAndroidPublisherAndStorageReadScopes() async throws {
         let transport = ScriptedTransport()
         Fixtures.scriptSync(transport, [Self.package: []])
         _ = try await client(transport).reviews(packageName: Self.package, max: 10)
@@ -56,7 +56,9 @@ struct GooglePlayClientTests {
         #expect(try json(jwt[0]) as NSDictionary == ["alg": "RS256", "typ": "JWT"] as NSDictionary)
         let issued = Int(clock.now.timeIntervalSince1970)
         #expect(try json(jwt[1]) as NSDictionary == [
-            "iss": Fixtures.email, "scope": "https://www.googleapis.com/auth/androidpublisher",
+            "iss": Fixtures.email,
+            "scope": "https://www.googleapis.com/auth/androidpublisher "
+                + "https://www.googleapis.com/auth/devstorage.read_only",
             "aud": Fixtures.tokenURI, "iat": issued, "exp": issued + 3600
         ] as NSDictionary)
         var signature = String(jwt[2]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")

@@ -4,7 +4,9 @@ import Foundation
 /// and reuses the token until 60 s before it expires. Neither the assertion nor the token is logged.
 /// Google Play and Firebase Analytics use it, each with its own read scope.
 public actor GooglePlayTokenSource: CustomReflectable {
-    static let scope = "https://www.googleapis.com/auth/androidpublisher"
+    /// Google Play's API, and read access to the developer's report bucket in Cloud Storage.
+    static let scope = "https://www.googleapis.com/auth/androidpublisher "
+        + "https://www.googleapis.com/auth/devstorage.read_only"
     static let grantType = "urn:ietf:params:oauth:grant-type:jwt-bearer"
     /// Google accepts an assertion that expires at most one hour after it was issued.
     private static let lifetime: TimeInterval = 3600

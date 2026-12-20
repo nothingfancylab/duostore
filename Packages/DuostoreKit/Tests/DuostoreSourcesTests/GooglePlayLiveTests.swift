@@ -35,4 +35,76 @@ struct GooglePlayLiveTests {
         print("live: \(snapshot.apps.count) apps, \(snapshot.reviews.count) reviews, \(replied) replied, "
             + "\(withLanguage) with a language")
     }
+
+    /// The shape of the newest earnings and estimated sales files, with a third item `googlePlayReports`
+    /// (the address Play Console's "Copy Cloud Storage URI" gives). It prints column names, Google's own status
+    /// words, and the shape of dates and amounts with every digit as 9: no amount, id, name or file content.
+    @Test func theReportFilesShowTheirShape() async throws {
+        let credentials = try GooglePlayCredentials(
+            keyFile: item("googlePlayKey"), packageNames: item("googlePlayPackages")
+        )
+        let bucket = try #require(try GooglePlayCredentials.reportsBucket(item("googlePlayReports")))
+        let transport = URLSessionTransport()
+        let tokens = GooglePlayTokenSource(credentials: credentials, transport: transport, now: { Date() })
+        let client = PlayReportsClient(tokens: tokens, transport: transport, bucket: bucket)
+        let limit = 32 * 1024 * 1024
+        for prefix in ["earnings/", "sales/"] {
+            let objects: [PlayReportObject]
+            do {
+                objects = try await client.objects(prefix: prefix)
+            } catch SourceError.forbidden {
+                print("live: \(prefix) refused (403); the permission can take a while to apply")
+                continue
+            }
+            print("live: \(prefix) \(objects.count) files: \(objects.map { Self.shape($0.name) })")
+            guard let newest = objects.last else { continue }
+            let archive = try await client.download(newest, maxBytes: limit)
+            let csv = try Zip.firstFile(in: archive, extension: "csv", maxBytes: limit)
+            let mark = csv.prefix(3).map { String(format: "%02X", $0) }.joined(separator: " ")
+            let table = try PlayReportTable(csv)
+            print("live: \(Self.shape(newest.name)) first bytes \(mark), \(table.rows.count) rows")
+            print("live: columns \(table.names)")
+            let packages = Set(credentials.packageNames)
+            let ours = table.rows.count { table.value("Package ID", in: $0).map(packages.contains) ?? false }
+            print("live: \(ours) rows for the package names entered")
+            for column in Self.wordColumns where table.has(column) {
+                print("live: \(column) values \(Self.distinct(table, column) { String($0.prefix(40)) })")
+            }
+            for column in Self.shapeColumns where table.has(column) {
+                print("live: \(column) shapes \(Self.distinct(table, column, Self.shape))")
+            }
+            for column in ["Currency of Sale", "Buyer Currency", "Merchant Currency"] where table.has(column) {
+                print("live: \(column) \(Set(table.rows.compactMap { table.value(column, in: $0) }).count) codes")
+            }
+        }
+    }
+
+    /// Columns of Google's own words, printed as they are.
+    private static let wordColumns = [
+        "Financial Status", "Transaction Type", "Product Type", "Tax Type", "Refund Type", "Fee Description",
+        "Sales Channel"
+    ]
+    /// Columns of dates and amounts, printed only as shapes.
+    private static let shapeColumns = [
+        "Order Charged Date", "Order Charged Timestamp", "Transaction Date", "Transaction Time", "Item Price",
+        "Taxes Collected", "Charged Amount", "Amount (Buyer Currency)", "Amount (Merchant Currency)",
+        "Currency Conversion Rate", "Service Fee %"
+    ]
+
+    /// Digits become 9, letters a or A; anything else stays.
+    private static func shape(_ text: String) -> String {
+        String(text.map { character in
+            if character.isNumber {
+                return "9"
+            }
+            if character.isLetter {
+                return character.isUppercase ? "A" : "a"
+            }
+            return character
+        })
+    }
+
+    private static func distinct(_ table: PlayReportTable, _ column: String, _ map: (String) -> String) -> [String] {
+        Array(Set(table.rows.compactMap { table.value(column, in: $0) }.map(map))).sorted().prefix(12).map(\.self)
+    }
 }

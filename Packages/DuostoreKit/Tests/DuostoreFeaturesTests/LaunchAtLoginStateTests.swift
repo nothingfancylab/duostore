@@ -10,9 +10,11 @@ struct LaunchAtLoginStateTests {
     }
 
     @Test func footerSaysWhatToDo() {
-        let starts = "Duostore starts in the menu bar when you log in."
-        #expect(LaunchAtLoginState(status: .enabled).footer == starts)
-        #expect(LaunchAtLoginState(status: .notRegistered).footer == starts)
+        #expect(LaunchAtLoginState(status: .enabled).footer == "Duostore starts in the menu bar when you log in.")
+        #expect(
+            LaunchAtLoginState(status: .notRegistered).footer
+                == "When on, Duostore starts in the menu bar when you log in."
+        )
         #expect(!LaunchAtLoginState(status: .enabled).showsOpenLoginItems)
 
         let approval = LaunchAtLoginState(status: .requiresApproval)

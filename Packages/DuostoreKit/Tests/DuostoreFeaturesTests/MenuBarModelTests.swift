@@ -145,7 +145,7 @@ struct MenuBarModelTests {
     }
 
     @Test func headerNamesTheFilterAndRange() {
-        let app = AppModel(scenario: .sample, clock: { fixedNow })
+        let app = AppModel(scenario: .empty, clock: { fixedNow })
         let model = MenuBarModel(app: app)
         #expect(model.headerText == "All platforms \u{00B7} Last 30 days")
         app.storeFilter = .only(.appStore)
@@ -153,6 +153,24 @@ struct MenuBarModelTests {
         #expect(model.headerText == "App Store \u{00B7} Last 7 days")
         app.range = .thisMonth
         #expect(model.headerText == "App Store \u{00B7} This month")
+    }
+
+    @Test func headerMarksSampleData() async {
+        let app = AppModel(scenario: .sample, clock: { fixedNow })
+        let model = MenuBarModel(app: app)
+        #expect(model.headerText == "All platforms \u{00B7} Last 30 days \u{00B7} Sample data")
+        await app.use(.empty).value
+        #expect(model.headerText == "All platforms \u{00B7} Last 30 days")
+    }
+
+    @Test func aWaitingFigureKeepsItsNote() async {
+        let app = await makeApp(.firstSync)
+        let model = MenuBarModel(app: app)
+        await model.load()
+        let revenue = model.figures.first { $0.id == "revenue" }
+        #expect(revenue?.value == "Waiting")
+        #expect(revenue?.note == "Waiting for store sales reports")
+        #expect(model.figures.first { $0.id == "reviews" }?.note == nil)
     }
 
     @Test func openingRoutes() async throws {

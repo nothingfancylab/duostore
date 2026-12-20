@@ -57,8 +57,9 @@ struct MenuBarPanel: View {
             SignInPresenter.remember(openWindow)
         }
         .task {
-            // Each time the panel opens: the MCP client count changes without any other change.
-            await menuBar.load()
+            // Each time the panel opens: the sync label and the MCP client count change without any
+            // other change. The reload bumps `dataRevision`, so `MenuBarModel.run()` reloads the figures.
+            await app.reload()
         }
     }
 
@@ -111,6 +112,7 @@ struct MenuBarPanel: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.Color.textPrimary)
                 }
+                .help(figure.note ?? "")
                 .accessibilityLabel(figure.title)
                 .accessibilityValue(figure.value)
             }

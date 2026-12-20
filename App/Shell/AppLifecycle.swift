@@ -9,7 +9,8 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
     static var keepsRunningInMenuBar = true
     /// The running delegate. `NSApp.delegate` is SwiftUI's own object, which forwards to this one.
     private(set) weak static var current: AppLifecycle?
-    /// True when the system opened Duostore at login. Cleared once the main window has been closed for it.
+    /// True from a login launch until the main window that opens by default has been closed for it.
+    /// Cleared by any explicit show (`SignInPresenter.showMainWindow()`).
     var launchedAtLogin = false
 
     /// The main window whose closing hides the Dock icon.
@@ -20,14 +21,26 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
         Self.current = self
     }
 
+    /// A launch at login starts in the menu bar alone. The open-application event is read here, not in
+    /// `applicationWillFinishLaunching`, where it has not been dispatched yet. Under SwiftUI the main
+    /// window may already be showing; otherwise `mainWindowDidAppear` closes it when it appears.
+    func applicationDidFinishLaunching(_: Notification) {
+        guard Self.keepsRunningInMenuBar, Self.isLoginLaunch() else { return }
+        NSApp.setActivationPolicy(.accessory)
+        if let window = SingleKeyGuard.mainWindow {
+            DispatchQueue.main.async { window.close() }
+        } else {
+            launchedAtLogin = true
+        }
+    }
+
     /// The system opens a login item with an open-application event that carries the login-item marker.
-    func applicationWillFinishLaunching(_: Notification) {
-        guard let event = NSAppleEventManager.shared().currentAppleEvent,
-              event.eventID == AEEventID(kAEOpenApplication),
-              event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
-              == OSType(keyAELaunchedAsLogInItem)
-        else { return }
-        launchedAtLogin = true
+    private static func isLoginLaunch() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        return event.eventClass == AEEventClass(kCoreEventClass)
+            && event.eventID == AEEventID(kAEOpenApplication)
+            && event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+            == OSType(keyAELaunchedAsLogInItem)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool {
@@ -51,10 +64,20 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
     }
 
     /// Called whenever the main window is shown: the Dock icon comes back, and goes again when that window
-    /// closes. Safe to call more than once for the same window.
+    /// closes. Safe to call more than once for the same window. After a login launch the window is closed
+    /// instead, and the app stays `.accessory`, so neither the window nor the Dock icon flashes.
     func mainWindowDidAppear(_ window: NSWindow) {
         guard Self.keepsRunningInMenuBar else { return }
-        Self.willShowMainWindow()
+        observe(window)
+        if launchedAtLogin {
+            launchedAtLogin = false
+            DispatchQueue.main.async { window.close() }
+        } else {
+            Self.willShowMainWindow()
+        }
+    }
+
+    private func observe(_ window: NSWindow) {
         guard window !== observedWindow else { return }
         let center = NotificationCenter.default
         if let observedWindow {
@@ -64,15 +87,6 @@ final class AppLifecycle: NSObject, NSApplicationDelegate {
             self, selector: #selector(mainWindowWillClose(_:)), name: NSWindow.willCloseNotification, object: window
         )
         observedWindow = window
-        closeForLoginLaunch(window)
-    }
-
-    /// A login launch starts in the menu bar alone: the main window, which opens by default, is closed the
-    /// first time it appears (closing it also drops the Dock icon). Opening it by hand later keeps it.
-    private func closeForLoginLaunch(_ window: NSWindow) {
-        guard launchedAtLogin else { return }
-        launchedAtLogin = false
-        DispatchQueue.main.async { window.close() }
     }
 
     @objc private func mainWindowWillClose(_: Notification) {

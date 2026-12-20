@@ -14,6 +14,8 @@ enum SignInPresenter {
 
     /// Shows the main window, reopening it when it was closed, and brings the app forward.
     static func showMainWindow() {
+        // Asked for by the person or a client: a login launch must not close this window.
+        AppLifecycle.current?.launchedAtLogin = false
         AppLifecycle.willShowMainWindow()
         if let window = SingleKeyGuard.mainWindow {
             if window.isMiniaturized {

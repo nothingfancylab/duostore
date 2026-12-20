@@ -50,6 +50,13 @@ struct SettingsView: View {
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { launchAtLogin = LaunchAtLoginState(status: Self.currentLoginStatus()) }
+        // Back from System Settings › Login Items, where "Open Login Items" sends the person.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            let status = Self.currentLoginStatus()
+            if status != launchAtLogin.status {
+                launchAtLogin = LaunchAtLoginState(status: status)
+            }
+        }
         .task {
             await load()
             // New rates can land while the window is open.

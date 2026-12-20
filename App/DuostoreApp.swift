@@ -71,7 +71,7 @@ struct DuostoreApp: App {
     }
 
     /// The menu bar panel's model. Where the item shows it is kept current from launch, window or not;
-    /// the panel also reloads it each time it opens.
+    /// the panel reloads the app's state each time it opens, which reloads this model too.
     private static func makeMenuBar(_ model: AppModel, _ options: LaunchOptions) -> MenuBarModel {
         let menuBar = MenuBarModel(app: model)
         if options.keepsRunningInMenuBar {

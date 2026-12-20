@@ -9,12 +9,15 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
     public let value: String
     /// Where a click on the figure goes.
     public let target: Route
+    /// Why a waiting figure waits, for example "Waiting for store sales reports".
+    public let note: String?
 
-    public init(id: String, title: String, value: String, target: Route) {
+    public init(id: String, title: String, value: String, target: Route, note: String? = nil) {
         self.id = id
         self.title = title
         self.value = value
         self.target = target
+        self.note = note
     }
 }
 
@@ -52,9 +55,10 @@ public final class MenuBarModel {
         app.filtersEnabled
     }
 
-    /// "All platforms · Last 30 days".
+    /// "All platforms · Last 30 days", with " · Sample data" while invented data is showing.
     public var headerText: String {
-        "\(app.storeFilter.topBarLabel) \u{00B7} \(Self.rangeText(app.range))"
+        let text = "\(app.storeFilter.topBarLabel) \u{00B7} \(Self.rangeText(app.range))"
+        return app.isSampleData ? "\(text) \u{00B7} Sample data" : text
     }
 
     /// Loads the figures with one `overview(_:)` call at the top filter and, when the server can be
@@ -105,19 +109,26 @@ public final class MenuBarModel {
     // MARK: Helpers
 
     private static func figures(snapshot: OverviewSnapshot?, reviews: Int?) -> [MenuBarFigure] {
-        func text(_ index: Int) -> String {
-            guard let snapshot, index < snapshot.kpis.count else { return placeholder }
+        /// The value text and, for a waiting value, its note; `snapshot.kpis` follows `OverviewModel.kpiCards`.
+        func figure(_ id: String, _ title: String, _ card: CardID) -> MenuBarFigure {
+            guard let snapshot, let index = OverviewModel.kpiCards.firstIndex(of: card),
+                  index < snapshot.kpis.count
+            else { return MenuBarFigure(id: id, title: title, value: placeholder, target: .overview) }
             switch snapshot.kpis[index].value {
-            case let .value(text): return text
-            case .notConnected: return "Not connected"
-            case .waiting: return "Waiting"
-            case .notAvailable: return "Not available"
+            case let .value(text):
+                return MenuBarFigure(id: id, title: title, value: text, target: .overview)
+            case .notConnected:
+                return MenuBarFigure(id: id, title: title, value: "Not connected", target: .overview)
+            case let .waiting(note):
+                return MenuBarFigure(id: id, title: title, value: "Waiting", target: .overview, note: note)
+            case .notAvailable:
+                return MenuBarFigure(id: id, title: title, value: "Not available", target: .overview)
             }
         }
         return [
-            MenuBarFigure(id: "revenue", title: "Net revenue", value: text(0), target: .overview),
-            MenuBarFigure(id: "downloads", title: "Downloads", value: text(2), target: .overview),
-            MenuBarFigure(id: "rating", title: "Average rating", value: text(3), target: .overview),
+            figure("revenue", "Net revenue", .kpiRevenue),
+            figure("downloads", "Downloads", .kpiDownloads),
+            figure("rating", "Average rating", .kpiRating),
             MenuBarFigure(
                 id: "reviews", title: "Reviews to reply",
                 value: reviews.map(String.init) ?? placeholder, target: .reviews

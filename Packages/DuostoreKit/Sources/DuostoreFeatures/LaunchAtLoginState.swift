@@ -28,8 +28,10 @@ public struct LaunchAtLoginState: Equatable, Sendable {
             return "Launch at login could not be changed: \(error)"
         }
         switch status {
-        case .enabled, .notRegistered:
+        case .enabled:
             return "Duostore starts in the menu bar when you log in."
+        case .notRegistered:
+            return "When on, Duostore starts in the menu bar when you log in."
         case .requiresApproval:
             return "Allow Duostore in System Settings › General › Login Items."
         case .notFound:

@@ -1,10 +1,10 @@
 import DuostoreCore
 import Foundation
 
-/// Net revenue from App Store Connect sales reports: the proceeds of every line (paid downloads,
-/// purchases, refunds as negative amounts), summed per currency and converted to the display currency
-/// with the latest European Central Bank rates. Every day uses those latest rates. Same day range as
-/// downloads: up to yesterday.
+/// Net revenue from App Store Connect sales reports and Google Play earnings reports: the proceeds of every
+/// line (paid downloads, purchases, refunds as negative amounts), summed per currency and converted to the
+/// display currency with the latest European Central Bank rates. Every day uses those latest rates. Same day
+/// range as downloads: up to yesterday. Google Play's part is in LiveStore+PlayRevenue.
 extension LiveStore {
     static let waitingForRates = "Waiting for exchange rates"
     static let revenueSub = "Proceeds after Apple’s commission"
@@ -73,50 +73,73 @@ extension LiveStore {
         return result
     }
 
-    /// The Net revenue tile; nil when the App Store is not in the filter or has not synced.
+    /// The Net revenue tile; nil when no store in the filter has synced sales (Google Play has them only with
+    /// a reports address).
     func revenueKPI(_ query: MetricQuery, apps: [AppSummary]) -> KPI? {
-        guard let snapshot = appStoreSales(query.store) else { return nil }
+        guard let parts = revenueParts(query.store) else { return nil }
         let title = "Net revenue"
-        switch revenueBasis(snapshot) {
-        case let .missing(sentence):
-            return KPI(title: title, value: .notAvailable(from: .appStoreConnect), delta: nil, sub: sentence,
-                       spark: [], provenance: Provenance(rows: [ProvenanceRow(label: "Source", text: sentence)]))
-        case let .waiting(note):
+        guard parts.hasExact else {
+            let kind = parts.missing.first?.kind ?? .appStoreConnect
+            let sentence = parts.missing.first?.sentence ?? ""
+            return KPI(title: title, value: .notAvailable(from: kind), delta: nil, sub: sentence, spark: [],
+                       provenance: Provenance(rows: [ProvenanceRow(label: "Source", text: sentence)]))
+        }
+        guard let rates, rates.lists(displayCurrency) else {
+            let note = Self.waitingForRates
             return KPI(title: title, value: .waiting(note), delta: nil, sub: note, spark: [], provenance: Provenance(
-                rows: [ProvenanceRow(label: "Source", text: Self.salesSource),
+                rows: [ProvenanceRow(label: "Source", text: Self.revenueSource(parts)),
                        ProvenanceRow(label: "Currency", text: note)]
             ))
-        case let .ready(rates, code):
-            let ranges = DayRanges(query.range, now: query.now)
-            let ids = Set(apps.map(\.id))
-            let current = Self.dailyRevenue(snapshot.sales, apps: ids, days: ranges.current, rates: rates, to: code)
-            let previous = Self.dailyRevenue(snapshot.sales, apps: ids, days: ranges.previous, rates: rates, to: code)
-            return KPI(
-                title: title,
-                value: .value(Format.money(Money(amount: current.total, currencyCode: code))),
-                delta: Delta(current: Self.double(current.total), previous: Self.double(previous.total)),
-                sub: Self.unlistedNote(current.unlisted) ?? Self.revenueSub,
-                spark: zip(ranges.current, current.daily).map { DayValue(day: $0, value: Self.double($1)) },
-                provenance: Self.revenueProvenance(query, rates: rates, code: code, unlisted: current.unlisted)
-            )
         }
+        let code = displayCurrency
+        let ranges = DayRanges(query.range, now: query.now)
+        let ids = Set(apps.map(\.id))
+        let current = Self.dailyRevenue(parts.exact, apps: ids, days: ranges.current, rates: rates, to: code)
+        let previous = Self.dailyRevenue(parts.exact, apps: ids, days: ranges.previous, rates: rates, to: code)
+        let shown = Set(ranges.current)
+        let estimate = Self.converted(parts.estimate.filter { ids.contains($0.app) && shown.contains($0.day) },
+                                      rates: rates, to: code)
+        let estimateText = estimate.amount == 0 ? nil
+            : Format.money(Money(amount: Self.rounded(estimate.amount), currencyCode: code))
+        let unlisted = current.unlisted.union(estimate.unlisted)
+        let waits = parts.waitsForEarnings(ranges.current)
+        var sub = waits ? Self.waitingForEarnings
+            : Self.unlistedNote(unlisted) ?? (parts.play == nil ? Self.revenueSub : Self.storesRevenueSub)
+        if let estimateText {
+            sub += " · + \(estimateText) Google Play sales (estimated)"
+        }
+        // Google Play money past its earnings reports would make the two ranges unlike.
+        let compared = Set(ranges.current + ranges.previous)
+        let playCounts = estimate.amount != 0 || (parts.play ?? []).contains {
+            $0.proceeds != 0 && ids.contains($0.app) && compared.contains($0.day)
+        }
+        let unlike = waits || (parts.passesEarnings(ranges.current) && playCounts)
+        return KPI(
+            title: title,
+            value: waits ? .waiting(Self.waitingForEarnings)
+                : .value(Format.money(Money(amount: current.total, currencyCode: code))),
+            delta: unlike ? nil : Delta(current: Self.double(current.total), previous: Self.double(previous.total)),
+            sub: sub,
+            spark: zip(ranges.current, current.daily).map { DayValue(day: $0, value: Self.double($1)) },
+            provenance: Provenance(rows: Self.revenueProvenance(
+                query, rates: rates, code: code, unlisted: unlisted, source: Self.revenueSource(parts)
+            ).rows + Self.playRows(parts, estimate: estimateText))
+        )
     }
 
-    /// One app's net revenue and its trend per day; nil when the App Store is not in the filter or has
-    /// not synced.
+    /// One app's net revenue and its trend per day, from the stores it is on; nil when none of them is in the
+    /// filter with synced sales.
     func pulseRevenue(of app: AppID, _ query: MetricQuery) -> (value: Availability<Money>, trend: [DayValue])? {
-        guard let snapshot = appStoreSales(query.store) else { return nil }
-        switch revenueBasis(snapshot) {
-        case .missing:
-            return (.notAvailable(from: .appStoreConnect), [])
-        case let .waiting(note):
-            return (.waiting(note), [])
-        case let .ready(rates, code):
-            let days = DayRanges(query.range, now: query.now).current
-            let revenue = Self.dailyRevenue(snapshot.sales, apps: [app], days: days, rates: rates, to: code)
-            let trend = zip(days, revenue.daily).map { DayValue(day: $0, value: Self.double($1)) }
-            return (.value(Money(amount: Self.rounded(revenue.total), currencyCode: code)), trend)
+        guard let parts = revenueParts(query.store, app: app) else { return nil }
+        guard parts.hasExact else { return (.notAvailable(from: parts.missing.first?.kind ?? .appStoreConnect), []) }
+        guard let rates, rates.lists(displayCurrency) else { return (.waiting(Self.waitingForRates), []) }
+        let days = DayRanges(query.range, now: query.now).current
+        if parts.waitsForEarnings(days) {
+            return (.waiting(Self.waitingForEarnings), [])
         }
+        let revenue = Self.dailyRevenue(parts.exact, apps: [app], days: days, rates: rates, to: displayCurrency)
+        let trend = zip(days, revenue.daily).map { DayValue(day: $0, value: Self.double($1)) }
+        return (.value(Money(amount: Self.rounded(revenue.total), currencyCode: displayCurrency)), trend)
     }
 
     /// "Without 1 currency the rates do not list: RUB"; nil when every amount was converted.
@@ -141,10 +164,10 @@ extension LiveStore {
     }
 
     static func revenueProvenance(
-        _ query: MetricQuery, rates: CurrencyRates, code: String, unlisted: Set<String>
+        _ query: MetricQuery, rates: CurrencyRates, code: String, unlisted: Set<String>, source: String = salesSource
     ) -> Provenance {
         Provenance(rows: [
-            ProvenanceRow(label: "Source", text: salesSource),
+            ProvenanceRow(label: "Source", text: source),
             ProvenanceRow(label: "Counts", text: "Proceeds of downloads and purchases, less refunds"),
             ProvenanceRow(label: "Range", text: query.range.title(lastDay: UTCDays.start(of: query.now)))
         ] + conversionRows(rates: rates, code: code, unlisted: unlisted) + [

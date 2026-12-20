@@ -41,7 +41,7 @@ extension LiveStore {
     }
 
     /// A "Needs your attention" row when the App Store is in the filter and its sales are missing. Only the
-    /// App Store Connect snapshot is read: Google Play has no sales.
+    /// App Store Connect snapshot is read; Google Play's report files have their own rows.
     func salesItems(_ filter: StoreFilter) -> [AttentionItem] {
         switch appStoreSales(filter)?.salesState {
         case .noVendorNumber:

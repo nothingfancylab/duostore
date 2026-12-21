@@ -161,6 +161,13 @@ extension DemoWorld {
         return Double(values.reduce(0, +)) / Double(values.count) / 100
     }
 
+    /// The stores whose series the rating is the mean of, in `Store.allCases` order.
+    private func ratingStores(_ shown: [DemoApp], _ filter: StoreFilter) -> [Store] {
+        Store.allCases.filter { store in
+            filter.includes(store) && shown.contains { $0.isOn(.only(store)) }
+        }
+    }
+
     private func ratingKPI(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> KPI {
         guard !storeDataWaiting else {
             return KPI(title: "Average rating", value: .waiting(Self.waitingNote), delta: nil,
@@ -181,7 +188,7 @@ extension DemoWorld {
             sub: "Mean of the \(Format.count(Double(shown.count))) apps shown",
             spark: spark,
             provenance: ratingProvenance(query),
-            covers: current == nil ? .none : Coverage(stores: [.appStore], sources: [])
+            covers: current == nil ? .none : Coverage(stores: ratingStores(shown, query.store), sources: [])
         )
     }
 

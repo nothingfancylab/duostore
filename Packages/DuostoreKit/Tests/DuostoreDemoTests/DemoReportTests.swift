@@ -147,12 +147,17 @@ struct DemoReportTests {
         #expect(all[0].covers == Coverage(stores: [.appStore, .googlePlay], sources: [.appStoreConnect, .googlePlay]))
         #expect(all[1].covers == Coverage(stores: [], sources: [.revenueCat]))
         #expect(all[2].covers == Coverage(stores: [.appStore], sources: [.appStoreConnect]))
-        #expect(all[3].covers == Coverage(stores: [.appStore], sources: []))
+        #expect(all[3].covers == Coverage(stores: [.appStore, .googlePlay], sources: []))
         let play = try await metrics(.sample, now: midMonth).overview(
             MetricQuery(store: .only(.googlePlay), range: .last7Days, now: midMonth)
         ).kpis
         #expect(play[0].covers == .none)
         #expect(play[2].covers == .none)
+        #expect(play[3].covers == Coverage(stores: [.googlePlay], sources: []))
+        let apple = try await metrics(.sample).overview(
+            MetricQuery(store: .only(.appStore), range: .last7Days, now: fixedNow)
+        ).kpis
+        #expect(apple[3].covers == Coverage(stores: [.appStore], sources: []))
         let waiting = try await metrics(.firstSync).overview(
             MetricQuery(store: .all, range: .last30Days, now: fixedNow)
         ).kpis

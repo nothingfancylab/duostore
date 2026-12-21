@@ -31,7 +31,7 @@ struct KPIRow: View {
             if showsStoreControl {
                 // The override tag goes in through the store-control slot, not `overridePill:`:
                 // `Pill` never truncates, and at the narrowest four-across width it is wider than the tile.
-                KPITile(Self.adapted(kpi)) {
+                KPITile(Self.adapted(kpi), coverage: coverage(kpi, card)) {
                     VStack(alignment: .leading, spacing: 8) {
                         CardStorePicker(app: app, card: card)
                         if let pill = app.overridePill(for: card) {
@@ -40,7 +40,7 @@ struct KPIRow: View {
                     }
                 }
             } else {
-                KPITile(Self.adapted(kpi))
+                KPITile(Self.adapted(kpi), coverage: coverage(kpi, card))
             }
         case .loading:
             KPIStateTile(title: Self.title(card)) {
@@ -60,6 +60,10 @@ struct KPIRow: View {
                 .onAppear { AccessibilityNotification.Announcement("\(Self.title(card)): \(message)").post() }
             }
         }
+    }
+
+    private func coverage(_ kpi: KPI, _ card: CardID) -> String? {
+        app.coverageText(for: kpi, filter: app.effectiveFilter(for: card))
     }
 
     /// A waiting tile shows its sub line as the note under the skeleton, once.

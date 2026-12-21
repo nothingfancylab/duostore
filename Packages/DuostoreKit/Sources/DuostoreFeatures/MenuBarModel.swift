@@ -18,6 +18,8 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
     /// True when `value` is a number; false for the placeholder and the state texts
     /// ("Not connected", "Waiting", "Not available").
     public let isValue: Bool
+    /// "App Store only" when the figure leaves out another store the apps are on; nil otherwise.
+    public let coverage: String?
 
     public var trend: Trend? {
         Format.trend(delta)
@@ -28,16 +30,15 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
         delta?.fraction == nil ? nil : Format.delta(delta)
     }
 
-    /// The value, with the change when there is one: "$1,204, up 12.4% vs previous period" or
-    /// "$1,204, no change vs previous period".
+    /// The value, with what it covers and the change when there are any: "$1,204, up 12.4% vs previous
+    /// period" or "1,204, App Store only, no change vs previous period".
     public var accessibilityValue: String {
-        guard let phrase = Format.trendPhrase(delta) else { return value }
-        return "\(value), \(phrase)"
+        [value, coverage, Format.trendPhrase(delta)].compactMap(\.self).joined(separator: ", ")
     }
 
     public init(
         id: String, title: String, value: String, target: Route, note: String? = nil,
-        delta: Delta? = nil, spark: [DayValue] = [], isValue: Bool = false
+        delta: Delta? = nil, spark: [DayValue] = [], isValue: Bool = false, coverage: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -47,6 +48,7 @@ public struct MenuBarFigure: Identifiable, Equatable, Sendable {
         self.delta = delta
         self.spark = spark
         self.isValue = isValue
+        self.coverage = coverage
     }
 }
 
@@ -61,7 +63,7 @@ public final class MenuBarModel {
     public static let placeholder = "\u{2014}"
 
     public let app: AppModel
-    public private(set) var figures: [MenuBarFigure] = MenuBarModel.figures(snapshot: nil, reviews: nil)
+    public private(set) var figures: [MenuBarFigure] = MenuBarModel.figures(snapshot: nil, reviews: nil) { _ in nil }
     public private(set) var attentionCount = 0
     /// The first attention item, which the panel's "Needs attention" row opens.
     public private(set) var firstAttentionItem: AttentionItem?
@@ -110,7 +112,9 @@ public final class MenuBarModel {
 
         await loadWillApply?()
         guard !Task.isCancelled, mine == generation else { return }
-        figures = Self.figures(snapshot: snapshot, reviews: reviews)
+        figures = Self.figures(snapshot: snapshot, reviews: reviews) { [app] kpi in
+            app.coverageText(for: kpi, filter: query.store)
+        }
         attentionCount = snapshot?.attention.count ?? 0
         firstAttentionItem = snapshot?.attention.first
         attentionLevel = Self.attentionLevel(snapshot?.attention ?? [])
@@ -139,7 +143,9 @@ public final class MenuBarModel {
 
     // MARK: Helpers
 
-    private static func figures(snapshot: OverviewSnapshot?, reviews: Int?) -> [MenuBarFigure] {
+    private static func figures(
+        snapshot: OverviewSnapshot?, reviews: Int?, coverage: (KPI) -> String?
+    ) -> [MenuBarFigure] {
         /// The value text and, for a waiting value, its note; `snapshot.kpis` follows `OverviewModel.kpiCards`.
         func figure(_ id: String, _ title: String, _ card: CardID) -> MenuBarFigure {
             guard let snapshot, let index = OverviewModel.kpiCards.firstIndex(of: card),
@@ -150,7 +156,7 @@ public final class MenuBarModel {
                 let kpi = snapshot.kpis[index]
                 return MenuBarFigure(
                     id: id, title: title, value: text, target: .overview, delta: kpi.delta, spark: kpi.spark,
-                    isValue: true
+                    isValue: true, coverage: coverage(kpi)
                 )
             case .notConnected:
                 return MenuBarFigure(id: id, title: title, value: "Not connected", target: .overview)

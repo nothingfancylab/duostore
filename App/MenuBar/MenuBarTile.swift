@@ -3,8 +3,9 @@ import DuostoreFeatures
 import SwiftUI
 
 /// One headline figure in the menu bar panel: the title, the value, the change against the previous
-/// period and a sparkline, both coloured by the change's direction as in `KPITile`. A figure whose
-/// value is not a number ("Not connected", "Waiting", the placeholder) shows only that muted text.
+/// period, the one store it counts when it leaves another out, and a sparkline. The change and the
+/// sparkline are coloured by the change's direction as in `KPITile`. A figure whose value is not a
+/// number ("Not connected", "Waiting", the placeholder) shows only that muted text.
 ///
 /// The panel wraps the tile in a button and gives the button the label, the figure's
 /// `accessibilityValue` and the note as help.
@@ -27,12 +28,23 @@ struct MenuBarTile: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             if figure.isValue {
-                if let deltaText = figure.deltaText {
-                    Text(Format.trendArrow(figure.trend) + deltaText)
-                        .font(Theme.Font.sub)
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .foregroundStyle(trendColor)
+                if figure.deltaText != nil || figure.coverage != nil {
+                    HStack(spacing: 6) {
+                        if let deltaText = figure.deltaText {
+                            Text(Format.trendArrow(figure.trend) + deltaText)
+                                .fontWeight(.semibold)
+                                .monospacedDigit()
+                                .foregroundStyle(trendColor)
+                        }
+                        // Only when the figure leaves out a store the apps are on.
+                        if let coverage = figure.coverage {
+                            Text(coverage)
+                                .foregroundStyle(Theme.Color.textMuted)
+                        }
+                    }
+                    .font(Theme.Font.sub)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 }
                 if !figure.spark.isEmpty {
                     Sparkline(figure.spark, tint: trendColor, height: 22)

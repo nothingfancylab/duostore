@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format is based on 
 - Duostore keeps running in the menu bar after its window closes, so the MCP server and the sync keep running. The menu bar panel shows the main numbers, what needs attention and the MCP state; the Dock icon shows only while the window is open; quit from the panel or with `⌘Q`. "Launch at login" in Settings (off by default) starts Duostore in the menu bar without a window.
 - The menu bar panel shows each headline figure as a tile with its change and a small chart.
 - Over MCP, `get_source_report` gives one source's own figures (App Store Connect, Google Play, RevenueCat, AdMob or Firebase Analytics), per app or data stream and with an optional daily series, never combined with another source; `list_sources` says what each source offers it; each `get_overview` headline figure says which stores and sources it covers (`covers`); and `sync_now` syncs every connected source before reading, answering "running" if the sync takes longer than 45 seconds. Both new tools only read, are on by default and need their document read first, like every other tool.
+- A headline tile that leaves out a store your apps are on now says so, on the overview and in the menu bar panel: "App Store only" beside Downloads and Average rating when your apps are on Google Play too.
+- Every MCP tool refuses a parameter it does not take and names the ones it does, so a misspelt filter never returns numbers for all apps. Days in daily series are calendar days ("2026-12-01"), not times.
 
 ### Removed
 

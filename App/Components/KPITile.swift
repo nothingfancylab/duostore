@@ -13,10 +13,16 @@ import SwiftUI
 struct KPITile<StoreControl: View>: View {
     private let kpi: KPI
     private let overridePill: String?
+    private let coverage: String?
     private let storeControl: StoreControl
 
-    init(_ kpi: KPI, overridePill: String? = nil, @ViewBuilder storeControl: () -> StoreControl) {
+    /// `coverage` ("App Store only") leads the sub line of a figure that leaves out another store.
+    init(
+        _ kpi: KPI, overridePill: String? = nil, coverage: String? = nil,
+        @ViewBuilder storeControl: () -> StoreControl
+    ) {
         self.kpi = kpi
+        self.coverage = coverage
         self.overridePill = overridePill
         self.storeControl = storeControl()
     }
@@ -25,7 +31,7 @@ struct KPITile<StoreControl: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             valueSection
-            Text(kpi.sub)
+            Text([coverage, kpi.sub].compactMap(\.self).joined(separator: " \u{00B7} "))
                 .font(Theme.Font.sub)
                 .monospacedDigit()
                 .foregroundStyle(Theme.Color.textMuted)
@@ -152,7 +158,7 @@ struct KPITile<StoreControl: View>: View {
 }
 
 extension KPITile where StoreControl == EmptyView {
-    init(_ kpi: KPI, overridePill: String? = nil) {
-        self.init(kpi, overridePill: overridePill) { EmptyView() }
+    init(_ kpi: KPI, overridePill: String? = nil, coverage: String? = nil) {
+        self.init(kpi, overridePill: overridePill, coverage: coverage) { EmptyView() }
     }
 }

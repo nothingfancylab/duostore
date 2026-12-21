@@ -10,6 +10,12 @@ public struct ToolDescriptor: Equatable, Sendable {
     /// A JSON Schema object. Every tool except `read_doc` lists `docHash` as required.
     public let inputSchema: JSONValue
 
+    /// The parameter names in the schema, in name order, without `docHash`.
+    var parameters: [String] {
+        guard case let .object(properties)? = inputSchema["properties"] else { return [] }
+        return properties.keys.filter { $0 != "docHash" }.sorted()
+    }
+
     public init(name: String, summary: String, writes: Bool, defaultOn: Bool, inputSchema: JSONValue) {
         self.name = name
         self.summary = summary

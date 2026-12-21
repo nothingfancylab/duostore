@@ -63,7 +63,9 @@ extension LiveStore {
         let currencies = Set(entries.filter { $0.proceeds != 0 }.map(\.currency))
         if currencies.count == 1, let currency = currencies.first {
             let (value, original) = reportMoney(entries.reduce(0) { $0 + $1.proceeds }, currency, from: source)
-            return ReportAmount(value: value, original: original)
+            // Converted to nothing only when the rates do not list the currency: the note then says so.
+            let isUnlisted = value == .notAvailable(from: source)
+            return ReportAmount(value: value, original: original, unlisted: isUnlisted ? [currency] : [])
         }
         guard let rates, rates.lists(displayCurrency) else {
             return ReportAmount(value: currencies.isEmpty ? .value(0) : .waiting(Self.waitingForRates))

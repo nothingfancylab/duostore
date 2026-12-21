@@ -10,17 +10,16 @@ extension ToolRouter {
     }
 
     /// Syncs every connected source and returns the sources, or `running` after `syncTimeout` while the sync goes on.
-    func syncNow(_ args: Arguments) async throws -> ToolResult {
-        try args.onlyKeys([], tool: "sync_now")
+    func syncNow() async throws -> ToolResult {
         switch await Self.sync(repositories.sources, waitingAtMost: syncTimeout) {
         case .running:
-            return ToolResult(data: ["state": "running"], summary: "Sync still running")
+            ToolResult(data: ["state": "running"], summary: "Sync still running")
         case .done:
-            return try await ToolResult(
+            try await ToolResult(
                 data: ["state": "done", "sources": .array(sourceRows())], summary: "Sync done"
             )
         case let .failed(message):
-            return try await ToolResult(
+            try await ToolResult(
                 data: ["state": "doneWithErrors", "message": .string(message), "sources": .array(sourceRows())],
                 summary: "Sync done with errors"
             )

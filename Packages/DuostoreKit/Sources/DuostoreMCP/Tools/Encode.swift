@@ -59,7 +59,7 @@ enum Encode {
     }
 
     static func days(_ values: [DayValue]) -> JSONValue {
-        .array(values.map { ["day": date($0.day), "value": number($0.value)] })
+        .array(values.map { ["day": day($0.day), "value": number($0.value)] })
     }
 
     static func app(_ app: AppSummary) -> JSONValue {

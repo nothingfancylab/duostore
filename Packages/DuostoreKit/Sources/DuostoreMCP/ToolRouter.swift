@@ -95,14 +95,16 @@ public struct ToolRouter: Sendable {
     }
 
     public func call(_ name: String, arguments: JSONValue, client: String?) async -> ToolOutcome {
-        guard ToolCatalog.all.contains(where: { $0.name == name }) else {
+        guard let tool = ToolCatalog.all.first(where: { $0.name == name }) else {
             // The caller's text never goes into the log.
             await activity.record(tool: "unknown", client: client, summary: "Unknown tool", wrote: false, refused: true)
             return ToolOutcome(text: "Unknown tool.", isError: true)
         }
         do {
             try await checkSwitchAndGate(name, arguments)
-            let result = try await run(name, Arguments(arguments))
+            let args = try Arguments(arguments)
+            try args.onlyParameters(of: tool)
+            let result = try await run(name, args)
             await activity.record(
                 tool: name,
                 client: client,
@@ -157,7 +159,7 @@ public struct ToolRouter: Sendable {
         case "read_doc": try readDoc(args)
         case "reply_to_review": try await replyToReview(args)
         case "request_analytics_reports": try await requestAnalyticsReports()
-        case "sync_now": try await syncNow(args)
+        case "sync_now": try await syncNow()
         default: try await read(name, args)
         }
     }

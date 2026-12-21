@@ -15,7 +15,7 @@ For the combined headline numbers use get_overview; for one app across its sourc
 - daily (boolean, optional): true adds a daily series for each figure that has one. Default false.
 
 A filter the source does not support is refused, never ignored, with an error that names the filters it does support, for example "RevenueCat does not support the `store` filter. Supported: none." Filters are named after their parameters (`range`, `appId`, `store`) in errors, in data.supportedFilters and in list_sources' offers.
-Any other parameter is refused too, for example "Parameter `app` is not used by get_source_report. Use: source, range, appId, store, daily."
+Any other parameter is refused too, for example "Parameter `app` is not used by get_source_report. Use: appId, daily, range, source, store."
 
 ## Sources
 
@@ -41,7 +41,7 @@ Any other parameter is refused too, for example "Parameter `app` is not used by 
 - data.figures: the totals, each {id, title, unit ("count", "money" or "rating"), value, currency, original, estimated}.
   value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count or rating). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
   An appId or store filter that keeps no row gives figures that are not_available_from_source, never 0.
-- data.daily (only with daily: true): {"<figure id>": [{"day", "value"}, …]} for the figures with a daily series; {} for RevenueCat.
+- data.daily (only with daily: true): {"<figure id>": [{"day", "value"}, …]} for the figures with a daily series, day as "YYYY-MM-DD"; {} for RevenueCat.
 - data.rows: one per app (perApp) or data stream (perStream), each {appId (the list_apps id it matches, or null), sourceId (the source's own id), name, store ("appStore", "googlePlay" or null), figures (as above)}. Empty for RevenueCat.
 - data.notes: sentences about the numbers, such as a currency the rates do not list or RevenueCat covering the whole project.
 

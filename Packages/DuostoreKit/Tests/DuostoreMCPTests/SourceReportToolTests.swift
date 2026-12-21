@@ -52,7 +52,7 @@ struct SourceReportToolTests {
         let outcome = await Harness().call("get_source_report", ["source": "appStoreConnect", "app": "plumeroot"])
         #expect(outcome.isError)
         #expect(outcome.text
-            == "Parameter `app` is not used by get_source_report. Use: source, range, appId, store, daily.")
+            == "Parameter `app` is not used by get_source_report. Use: appId, daily, range, source, store.")
     }
 
     @Test func appStoreFilterNamesAppIdAsSupported() async {

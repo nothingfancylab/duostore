@@ -350,6 +350,16 @@ extension LiveStoreStoreReportTests {
         #expect(report.notes.contains("Without 1 currency the rates do not list: RUB"))
     }
 
+    @Test func aFigureOnlyInAnUnlistedCurrencySaysWhyItHasNoValue() async throws {
+        let sales = GooglePlaySales(state: .loaded, earnings: Self.earnings, earningsThrough: Self.day(11, 30),
+                                    estimate: [Self.entry(Self.emberPackage, Self.day(12, 3), 300, "RUB")])
+        let report = try await playStore(sales: sales).sourceReport(query(.googlePlay, Self.at(12, 6)))
+        let estimated = try figure(report, "estimatedSales")
+        #expect(estimated.value == .notAvailable(from: .googlePlay))
+        #expect(estimated.original == Money(amount: 300, currencyCode: "RUB"))
+        #expect(report.notes.contains("Without 1 currency the rates do not list: RUB"))
+    }
+
     @Test func unreadableReportsAreNotAvailableAndSaySo() async throws {
         let report = try await playStore(sales: GooglePlaySales(state: .notAllowed))
             .sourceReport(query(.googlePlay, Self.at(12, 6)))

@@ -2,7 +2,8 @@ import DuostoreCore
 import Foundation
 
 /// One report per source, built from that source's own snapshot only, never combined with another source. The
-/// App Store Connect and Google Play reports are in LiveStore+StoreReports.
+/// App Store Connect and Google Play reports are in LiveStore+StoreReports; the RevenueCat, AdMob and Firebase
+/// Analytics reports in LiveStore+ServiceReports.
 extension LiveStore {
     /// A money amount of a report: its value in the display currency, the amount in the source's own currency
     /// (nil when the amounts mix currencies), and the currencies the rates do not list.
@@ -24,8 +25,15 @@ extension LiveStore {
             return appStoreConnectReport(snapshot, query)
         case .googlePlay:
             return googlePlayReport(snapshot, query)
-        case .revenueCat, .adMob, .firebaseAnalytics:
-            throw SourceReportError.unavailable
+        case .revenueCat:
+            guard let metrics = snapshot.subscriptions else { throw SourceReportError.noData(.revenueCat) }
+            return revenueCatReport(metrics, query)
+        case .adMob:
+            guard let data = snapshot.adMob else { throw SourceReportError.noData(.adMob) }
+            return adMobReport(data, query)
+        case .firebaseAnalytics:
+            guard let data = snapshot.firebase else { throw SourceReportError.noData(.firebaseAnalytics) }
+            return firebaseReport(data, query)
         }
     }
 

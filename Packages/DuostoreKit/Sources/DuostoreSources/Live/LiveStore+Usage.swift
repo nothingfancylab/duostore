@@ -65,7 +65,7 @@ extension LiveStore {
             .map { usage($0, data, days: days) }
     }
 
-    private func usage(_ stream: AnalyticsStream, _ data: FirebaseAnalyticsData, days: [Date]) -> StreamUsage {
+    func usage(_ stream: AnalyticsStream, _ data: FirebaseAnalyticsData, days: [Date]) -> StreamUsage {
         let shown = Set(days)
         let rows = data.days.filter { $0.streamID == stream.id && shown.contains($0.day) }
         let byDay = Dictionary(grouping: rows, by: \.day)
@@ -79,7 +79,7 @@ extension LiveStore {
     }
 
     /// The streams the rows name, when the Admin API could not list them: no name, no app.
-    private static func streamsFromRows(_ rows: [AnalyticsUsersRow]) -> [AnalyticsStream] {
+    static func streamsFromRows(_ rows: [AnalyticsUsersRow]) -> [AnalyticsStream] {
         var seen: [AnalyticsStream] = []
         for row in rows where !seen.contains(where: { $0.id == row.streamID }) {
             seen.append(AnalyticsStream(id: row.streamID, name: "", platform: row.platform, appID: nil))

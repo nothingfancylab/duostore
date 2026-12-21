@@ -13,7 +13,7 @@ extension LiveStore {
     static let subscriptionFunnelRow = ProvenanceRow(label: "Trial starts, paid", text: wholeProject)
 
     /// RevenueCat's ids of the figures Duostore shows, with whether each is an amount.
-    private static let shownMetrics: [(id: String, isMoney: Bool)] = [
+    static let shownMetrics: [(id: String, isMoney: Bool)] = [
         ("active_subscriptions", false), ("active_trials", false), ("mrr", true), ("revenue", true)
     ]
 

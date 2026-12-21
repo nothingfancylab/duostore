@@ -87,6 +87,24 @@ struct Arguments {
         default: .all
         }
     }
+
+    /// The range, or nil when the parameter is left out.
+    func optionalRange() throws -> DateRangePreset? {
+        guard present("range") != nil else { return nil }
+        return try range()
+    }
+
+    /// The store, or nil when the parameter is left out or "all": "all" restricts nothing.
+    func optionalStore() throws -> Store? {
+        guard present("store") != nil, case let .only(store) = try store() else { return nil }
+        return store
+    }
+
+    func bool(_ key: String, default fallback: Bool) throws -> Bool {
+        guard let value = present(key) else { return fallback }
+        guard let flag = value.boolValue else { throw ToolFailure("Parameter `\(key)` must be true or false.") }
+        return flag
+    }
 }
 
 extension DateRangePreset {

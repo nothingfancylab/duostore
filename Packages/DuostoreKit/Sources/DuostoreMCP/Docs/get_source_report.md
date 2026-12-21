@@ -1,0 +1,50 @@
+# get_source_report
+
+When to use: one source's own figures (App Store Connect, Google Play, RevenueCat, AdMob or Firebase Analytics), never combined with another source.
+
+One connected source's figures for a range, as that source reports them: totals, one row per app or data stream, and on request a daily series per figure.
+For the combined headline numbers use get_overview; for one app across its sources use get_app_metrics. list_sources gives each source's offers (the same table as below) and its state.
+
+## Parameters
+
+- docHash (string, required): from read_doc(topic: "get_source_report").
+- source (string, required): "appStoreConnect", "googlePlay", "revenueCat", "adMob" or "firebaseAnalytics". Anything else is refused with "Parameter `source` must be one of: …".
+- range (string, optional): "7D", "30D" or "thisMonth". Default "30D". Only for sources with the `range` filter.
+- appId (string, optional): only this app, an id from list_apps. An unknown id is the error "Unknown app." Only for sources with the `app` filter.
+- store (string, optional): "all", "appStore" or "googlePlay". "all" is the same as leaving it out and is accepted for every source. "appStore" or "googlePlay" only for sources with the `store` filter.
+- daily (boolean, optional): true adds a daily series for each figure that has one. Default false.
+
+A filter the source does not support is refused, never ignored, with an error that names the filters it does support, for example "RevenueCat does not support the `store` filter. Supported: none." Filters are named `range`, `app` and `store` in errors, in data.supportedFilters and in list_sources' offers; the `app` filter is the appId parameter.
+
+## Sources
+
+| source | filters | scope | figures (in this order) | estimated | daily series |
+|---|---|---|---|---|---|
+| appStoreConnect | range, app | perApp | netRevenue, downloads, rating | none | netRevenue, downloads |
+| googlePlay | range, app | perApp | earnings, estimatedSales | estimatedSales | earnings, estimatedSales |
+| revenueCat | none | project | active_subscriptions, active_trials, mrr, revenue | none | none |
+| adMob | range, app, store | perApp | earnings, impressions | earnings, impressions | earnings, impressions |
+| firebaseAnalytics | range, app, store | perStream | activeUsers, newUsers, sessions | none | activeUsers, newUsers, sessions |
+
+- appStoreConnect: App Store sales and downloads, the same numbers as get_overview's Net revenue and Downloads for the App Store. rating is the count-weighted mean of the apps' ratings (all versions) from Apple's public lookup, with no daily series; it is {"value": null, "reason": "waiting"} until ratings have been fetched. netRevenue has no original amount, because App Store proceeds come in many currencies.
+- googlePlay: earnings are what Google pays after its service fee, the taxes it withholds and refunds, from Google's monthly earnings reports, which cover the days up to the last report. estimatedSales are item prices before tax and Google's fee for the days after it: an estimate, never earnings. The two are never added together. earnings is {"value": null, "reason": "waiting"} when no day of the range is in an earnings report yet. Without a reports address entered in the app, or when the report files cannot be read, both are not_available_from_source and a note says why.
+- revenueCat: RevenueCat's current overview for the whole RevenueCat project, not per app, store or range, so it takes no filter and has no rows and no daily series. revenue is the gross revenue of the last 28 days before store fees and taxes; mrr is the monthly recurring revenue of active paid subscriptions.
+- adMob: estimated earnings and impressions. Every AdMob value is an estimate that AdMob can still change for a few days; Duostore reads the last 3 days again at every sync. store picks iOS apps for "appStore" and Android apps for "googlePlay". Ad earnings are never part of net revenue.
+- firebaseAnalytics: one row per data stream. activeUsers is a daily average over the range (the mean of each day's distinct active users), never a sum of days; the total adds the streams' averages, so a person using two streams counts twice. newUsers and sessions are summed over the range. store picks iOS streams for "appStore" and Android streams for "googlePlay".
+
+## Returns
+
+- data.source, data.scope ("perApp", "perStream" or "project") and data.asOf (the last day or time the source's data covers, or null).
+- data.filters: {range, appId, store}, the values used. range is null for a source without the `range` filter; appId and store are null when not given (store "all" is null).
+- data.supportedFilters: the source's filters, as in the table.
+- data.figures: the totals, each {id, title, unit ("count", "money" or "rating"), value, currency, original, estimated}.
+  value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count or rating). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
+- data.daily (only with daily: true): {"<figure id>": [{"day", "value"}, …]} for the figures with a daily series; {} for RevenueCat.
+- data.rows: one per app (perApp) or data stream (perStream), each {appId (the list_apps id it matches, or null), sourceId (the source's own id), name, store ("appStore", "googlePlay" or null), figures (as above)}. Empty for RevenueCat.
+- data.notes: sentences about the numbers, such as a currency the rates do not list or RevenueCat covering the whole project.
+
+Errors: "No data from <source> yet. Connect it in Duostore's Sources screen, or wait for its first sync." when the source is not connected or has not synced. Sources are connected only in the app, never through MCP. This tool returns no review text.
+
+## Freshness
+
+Computed when you call from the last synced data. data.asOf says how far this source's data goes; freshness.lastSync is the oldest sync among connected sources.

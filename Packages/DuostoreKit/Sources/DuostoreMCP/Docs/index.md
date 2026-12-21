@@ -5,10 +5,11 @@ Duostore shows App Store and Google Play metrics and reviews that are stored on 
 ## Tools
 
 - read_doc: read this index, or one tool's document with its docHash.
-- list_sources: every data source, its state and its last sync.
+- list_sources: when to use: what is connected, when it last synced, and what each source offers to get_source_report.
 - list_apps: the apps, the stores each is on and its release status.
-- get_overview: headline numbers and items needing attention for a date range and store.
-- get_app_metrics: one app's funnel, release health, traffic sources and countries.
+- get_overview: when to use: the combined headline numbers and attention items, the same as the menu bar; each figure says which stores and sources it covers.
+- get_app_metrics: when to use: one app across the sources that have data for it (funnel, release health, traffic sources, countries).
+- get_source_report: when to use: one source's own figures (App Store Connect, Google Play, RevenueCat, AdMob or Firebase Analytics), never combined with another source.
 - list_reviews: reviews by app, store, stars and reply state, newest first, paged.
 - list_saved_replies: the saved reply templates.
 - reply_to_review: send a reply to a review. Off unless the owner turns it on.

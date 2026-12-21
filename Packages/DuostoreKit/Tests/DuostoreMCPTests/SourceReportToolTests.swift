@@ -1,0 +1,133 @@
+import DuostoreCore
+import DuostoreDemo
+@testable import DuostoreMCP
+import Foundation
+import Testing
+
+struct SourceReportToolTests {
+    @Test func sourceReportReturnsFiguresInOfferOrder() async throws {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob"])
+        #expect(!outcome.isError, "\(outcome.text)")
+        let data = try #require(json(outcome)["data"])
+        let figures = try #require(data["figures"]?.arrayValue)
+        #expect(figures.map { $0["id"]?.stringValue } == ["earnings", "impressions"])
+        #expect(figures.allSatisfy { $0["estimated"] == .bool(true) })
+        #expect(data["daily"] == nil)
+        #expect(data["source"]?.stringValue == "adMob")
+        #expect(data["scope"]?.stringValue == "perApp")
+        #expect(data["filters"] == ["range": "30D", "appId": .null, "store": .null])
+        #expect(data["supportedFilters"] == ["range", "app", "store"])
+        #expect(data["rows"]?.arrayValue?.isEmpty == false)
+        #expect(data["notes"]?.arrayValue != nil)
+    }
+
+    @Test func dailyTrueAddsSeries() async throws {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "daily": true])
+        let earnings = try #require(json(outcome)["data"]?["daily"]?["earnings"]?.arrayValue)
+        #expect(!earnings.isEmpty)
+    }
+
+    @Test func revenueCatStoreFilterIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "revenueCat", "store": "googlePlay"])
+        #expect(outcome.isError)
+        #expect(outcome.text.contains("does not support the `store` filter"))
+    }
+
+    @Test func revenueCatAcceptsStoreAllAsNoFilter() async throws {
+        let outcome = await Harness().call("get_source_report", ["source": "revenueCat", "store": "all"])
+        #expect(!outcome.isError, "\(outcome.text)")
+        let data = try #require(json(outcome)["data"])
+        #expect(data["filters"] == ["range": .null, "appId": .null, "store": .null])
+        #expect(data["supportedFilters"] == [])
+        #expect(data["scope"]?.stringValue == "project")
+    }
+
+    @Test func unknownSourceIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "stripe"])
+        #expect(outcome.isError)
+        #expect(outcome.text.contains("must be one of"))
+    }
+
+    @Test func missingSourceIsRefused() async {
+        let outcome = await Harness().call("get_source_report", [:])
+        #expect(outcome.isError)
+        #expect(outcome.text.contains("`source` is required"))
+    }
+
+    @Test func invalidDailyIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "daily": "yes"])
+        #expect(outcome.isError)
+        #expect(outcome.text == "Parameter `daily` must be true or false.")
+    }
+
+    @Test func unknownAppIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "appId": "nope"])
+        #expect(outcome.isError)
+        #expect(outcome.text == "Unknown app.")
+    }
+
+    @Test func appFilterIsEchoed() async throws {
+        let harness = Harness()
+        let app = try #require(try await harness.repositories.apps.apps().first).id.rawValue
+        let outcome = await harness.call(
+            "get_source_report", ["source": "appStoreConnect", "appId": .string(app), "range": "7D"]
+        )
+        #expect(!outcome.isError, "\(outcome.text)")
+        let data = try #require(json(outcome)["data"])
+        #expect(data["filters"] == ["range": "7D", "appId": .string(app), "store": .null])
+    }
+
+    @Test func listSourcesCarriesOffers() async throws {
+        let body = try await json(Harness().call("list_sources"))
+        let sources = try #require(body["data"]?["sources"]?.arrayValue)
+        #expect(!sources.isEmpty)
+        for source in sources {
+            #expect(source["offers"]?["filters"]?.arrayValue != nil, "\(source["kind"]?.stringValue ?? "")")
+            #expect(source["offers"]?["scope"]?.stringValue != nil)
+            #expect(source["offers"]?["figures"]?.arrayValue?.isEmpty == false)
+            #expect(source["offers"]?["estimated"]?.arrayValue != nil)
+            #expect(source["offers"]?["daily"]?.arrayValue != nil)
+        }
+        let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })
+        #expect(revenueCat["offers"]?["filters"] == [])
+    }
+
+    @Test func overviewKPIsCarryCovers() async throws {
+        let data = try #require(try await json(Harness().call("get_overview"))["data"])
+        let kpis = try #require(data["kpis"]?.arrayValue)
+        #expect(!kpis.isEmpty)
+        for kpi in kpis {
+            #expect(kpi["covers"]?["stores"]?.arrayValue != nil)
+            #expect(kpi["covers"]?["sources"]?.arrayValue != nil)
+            for key in ["title", "value", "deltaFraction", "note", "spark"] {
+                #expect(kpi[key] != nil, "kpi lost \(key)")
+            }
+        }
+        for key in ["kpis", "pulse", "attention", "subscriptions", "usage", "ads", "googlePlaySales", "currency"] {
+            #expect(data[key] != nil, "overview lost \(key)")
+        }
+    }
+
+    @Test func emptyScenarioReportSaysNoData() async {
+        let outcome = await Harness(.empty).call("get_source_report", ["source": "adMob"])
+        #expect(outcome.isError)
+        #expect(outcome.text.hasPrefix("No data from"))
+    }
+
+    @Test func sourceReportWithoutDocHashIsRefused() async {
+        let outcome = await Harness().router.call(
+            "get_source_report", arguments: ["source": "adMob"], client: nil
+        )
+        #expect(outcome.isError)
+        #expect(outcome.text == "Read the doc first: read_doc(topic: \"get_source_report\")")
+    }
+
+    @Test func docsSayWhenToUse() throws {
+        let docs = DocRegistry()
+        for name in ["get_source_report", "get_overview", "get_app_metrics", "list_sources"] {
+            let text = try #require(docs.document(for: name), "missing document for \(name)").text
+            let lines = text.split(separator: "\n")
+            #expect(lines.contains { $0.hasPrefix("When to use:") }, "\(name) must say when to use it")
+        }
+    }
+}

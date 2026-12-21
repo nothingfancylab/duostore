@@ -1,5 +1,7 @@
 # get_app_metrics
 
+When to use: one app across the sources that have data for it. For one source's own figures over all its apps use get_source_report.
+
 One app's funnel, release health, traffic sources and countries.
 
 ## Parameters

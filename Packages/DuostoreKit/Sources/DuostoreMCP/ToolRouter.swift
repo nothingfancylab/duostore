@@ -150,14 +150,22 @@ public struct ToolRouter: Sendable {
     private func run(_ name: String, _ args: Arguments) async throws -> ToolResult {
         switch name {
         case "read_doc": try readDoc(args)
+        case "reply_to_review": try await replyToReview(args)
+        case "request_analytics_reports": try await requestAnalyticsReports()
+        default: try await read(name, args)
+        }
+    }
+
+    /// The tools that read the repositories.
+    private func read(_ name: String, _ args: Arguments) async throws -> ToolResult {
+        switch name {
         case "list_sources": try await listSources()
         case "list_apps": try await listApps()
         case "get_overview": try await getOverview(args)
         case "get_app_metrics": try await getAppMetrics(args)
+        case "get_source_report": try await getSourceReport(args)
         case "list_reviews": try await listReviews(args)
         case "list_saved_replies": try await listSavedReplies()
-        case "reply_to_review": try await replyToReview(args)
-        case "request_analytics_reports": try await requestAnalyticsReports()
         default: throw ToolFailure(Message.cannotRead)
         }
     }

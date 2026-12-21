@@ -1,3 +1,4 @@
+import DuostoreCore
 import Foundation
 
 /// One tool as the server lists it.
@@ -33,6 +34,15 @@ public enum ToolCatalog {
         tool("get_app_metrics", "One app's funnel, release health, traffic sources and countries.",
              properties: ["appId": string("An app id from list_apps."), "range": rangeProperty, "store": storeProperty],
              required: ["appId"]),
+        tool("get_source_report", "One source's own figures, never combined with another source's.",
+             properties: [
+                 "source": enumeration(SourceKind.allCases.map(\.rawValue), "The source, as list_sources names it."),
+                 "range": rangeProperty,
+                 "appId": string("Only this app, an id from list_apps."),
+                 "store": storeProperty,
+                 "daily": boolean("Add a daily series per figure. Default false.")
+             ],
+             required: ["source"]),
         tool("list_reviews", "List reviews by app, store, stars and reply state, newest first, paged.",
              properties: [
                  "appId": string("Only this app."), "store": storeProperty, "stars": starsProperty,
@@ -99,6 +109,10 @@ public enum ToolCatalog {
 
     private static func enumeration(_ values: [String], _ description: String) -> JSONValue {
         ["type": "string", "enum": .array(values.map { .string($0) }), "description": .string(description)]
+    }
+
+    private static func boolean(_ description: String) -> JSONValue {
+        ["type": "boolean", "description": .string(description)]
     }
 
     /// No `minimum` or `maximum`: the router clamps instead of rejecting, so the schema must not promise a rejection.

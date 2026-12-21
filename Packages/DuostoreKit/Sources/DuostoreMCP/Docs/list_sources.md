@@ -1,5 +1,7 @@
 # list_sources
 
+When to use: what is connected, when it last synced, and what each source offers to get_source_report.
+
 Lists every data source Duostore knows, so you can tell "no data" from "not connected".
 
 ## Parameters
@@ -10,7 +12,8 @@ Lists every data source Duostore knows, so you can tell "no data" from "not conn
 
 data.sources, one entry per source: kind, name, group, state ("synced", "cached", "needsAction" or "notConnected"),
 stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of the apps it covers, as list_apps gives them: a Google Play app that is also an App Store app has the
-App Store app's id) and analytics.
+App Store app's id), analytics and offers.
+offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "app", "store"; "app" is get_source_report's appId parameter), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series)}. RevenueCat's filters are [] because its figures are for the whole project.
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
 apps, the state that needs the owner first, in the same shape as get_app_metrics' data.analytics without
 impressions and coverage.

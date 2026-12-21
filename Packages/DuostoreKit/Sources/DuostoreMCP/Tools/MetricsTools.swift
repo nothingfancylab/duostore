@@ -65,7 +65,8 @@ extension ToolRouter {
             "value": Encode.availability(kpi.value) { .string($0) },
             "deltaFraction": kpi.delta?.fraction.map { Encode.number($0) } ?? .null,
             "note": .string(kpi.sub),
-            "spark": Encode.days(kpi.spark)
+            "spark": Encode.days(kpi.spark),
+            "covers": Encode.coverage(kpi.covers)
         ]
     }
 

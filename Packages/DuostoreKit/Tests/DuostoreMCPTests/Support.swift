@@ -7,7 +7,7 @@ import Foundation
 let fixedNow = Date(timeIntervalSince1970: 1_796_119_200)
 
 let allToolNames = [
-    "read_doc", "list_sources", "list_apps", "get_overview", "get_app_metrics",
+    "read_doc", "list_sources", "list_apps", "get_overview", "get_app_metrics", "get_source_report",
     "list_reviews", "list_saved_replies", "reply_to_review", "request_analytics_reports"
 ]
 

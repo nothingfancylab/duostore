@@ -31,7 +31,8 @@ extension ToolRouter {
                 "lastSync": source.lastSync.map { Encode.date($0) } ?? .null,
                 "detail": .optional(source.detail),
                 "apps": .array(source.apps.map { .string($0.rawValue) }),
-                "analytics": source.analytics.map(Encode.analytics) ?? .null
+                "analytics": source.analytics.map(Encode.analytics) ?? .null,
+                "offers": Encode.offer(SourceOffer.of(source.kind))
             ]
         }
         return ToolResult(data: ["sources": .array(rows)], summary: plural(rows.count, "source"))

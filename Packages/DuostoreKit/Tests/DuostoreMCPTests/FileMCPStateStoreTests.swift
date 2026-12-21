@@ -16,7 +16,7 @@ struct FileMCPStateStoreTests {
         #expect(state == .defaults)
         #expect(!state.isServerOn)
         #expect(state.clients.isEmpty)
-        #expect(state.toolSwitches.count == 8)
+        #expect(state.toolSwitches.count == 9)
         #expect(state.toolSwitches["request_analytics_reports"] == false)
         #expect(state.toolSwitches["reply_to_review"] == false)
         #expect(state.toolSwitches["list_apps"] == true)

@@ -75,7 +75,7 @@ struct LiveMCPRepositoryTests {
         let repository = rig.repository
         let state = rig.state
         let tools = try await repository.tools()
-        #expect(tools.count == 8)
+        #expect(tools.count == 9)
         #expect(tools.first { $0.name == "request_analytics_reports" }?.isOn == false)
         #expect(tools.first { $0.name == "request_analytics_reports" }?.writes == true)
         #expect(!tools.contains { $0.name == "read_doc" })

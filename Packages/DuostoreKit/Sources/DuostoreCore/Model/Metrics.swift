@@ -46,6 +46,19 @@ public struct Delta: Hashable, Sendable {
     }
 }
 
+/// The stores and sources a figure draws on.
+public struct Coverage: Hashable, Sendable {
+    public let stores: [Store]
+    public let sources: [SourceKind]
+
+    public init(stores: [Store], sources: [SourceKind]) {
+        self.stores = stores
+        self.sources = sources
+    }
+
+    public static let none = Coverage(stores: [], sources: [])
+}
+
 public struct KPI: Equatable, Sendable {
     public let title: String
     public let value: Availability<String>
@@ -53,6 +66,7 @@ public struct KPI: Equatable, Sendable {
     public let sub: String
     public let spark: [DayValue]
     public let provenance: Provenance
+    public let covers: Coverage
 
     public init(
         title: String,
@@ -60,7 +74,8 @@ public struct KPI: Equatable, Sendable {
         delta: Delta?,
         sub: String,
         spark: [DayValue],
-        provenance: Provenance
+        provenance: Provenance,
+        covers: Coverage = .none
     ) {
         self.title = title
         self.value = value
@@ -68,6 +83,7 @@ public struct KPI: Equatable, Sendable {
         self.sub = sub
         self.spark = spark
         self.provenance = provenance
+        self.covers = covers
     }
 }
 

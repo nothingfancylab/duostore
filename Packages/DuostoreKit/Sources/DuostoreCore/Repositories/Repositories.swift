@@ -11,6 +11,14 @@ public protocol MetricsRepository: Sendable {
     func product(_ id: AppID, _ query: MetricQuery) async throws -> ProductSnapshot
     /// The currency money is shown in and the day of the rates used.
     func currency() async throws -> CurrencyInfo
+    /// One source's own figures; throws `SourceReportError`.
+    func sourceReport(_ query: SourceReportQuery) async throws -> SourceReport
+}
+
+public extension MetricsRepository {
+    func sourceReport(_: SourceReportQuery) async throws -> SourceReport {
+        throw SourceReportError.unavailable
+    }
 }
 
 public protocol ReviewsRepository: Sendable {

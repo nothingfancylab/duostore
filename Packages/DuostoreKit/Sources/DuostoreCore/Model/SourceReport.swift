@@ -1,0 +1,192 @@
+import Foundation
+
+/// A filter a source report may accept.
+public enum ReportFilter: String, CaseIterable, Sendable {
+    case range, app, store
+}
+
+/// What a report's rows stand for.
+public enum ReportScope: String, Sendable {
+    case perApp, perStream, project
+}
+
+public enum FigureUnit: String, Sendable {
+    case count, money, rating
+}
+
+public struct ReportFigure: Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let unit: FigureUnit
+    /// Money is in the display currency.
+    public let value: Availability<Double>
+    /// The display currency; money only.
+    public let currency: String?
+    /// The amount in the source's own currency; nil when the source mixes currencies or the figure is not money.
+    public let original: Money?
+    public let estimated: Bool
+
+    public init(
+        id: String,
+        title: String,
+        unit: FigureUnit,
+        value: Availability<Double>,
+        currency: String? = nil,
+        original: Money? = nil,
+        estimated: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.unit = unit
+        self.value = value
+        self.currency = currency
+        self.original = original
+        self.estimated = estimated
+    }
+}
+
+public struct ReportSeries: Equatable, Sendable {
+    public let figureID: String
+    public let days: [DayValue]
+
+    public init(figureID: String, days: [DayValue]) {
+        self.figureID = figureID
+        self.days = days
+    }
+}
+
+public struct ReportRow: Equatable, Sendable {
+    /// Nil when the row matches no Duostore app.
+    public let app: AppID?
+    /// The source's own id: App Store Connect app id, Google Play package, AdMob app id or Firebase stream id.
+    public let sourceID: String
+    public let name: String
+    public let store: Store?
+    public let figures: [ReportFigure]
+
+    public init(app: AppID?, sourceID: String, name: String, store: Store?, figures: [ReportFigure]) {
+        self.app = app
+        self.sourceID = sourceID
+        self.name = name
+        self.store = store
+        self.figures = figures
+    }
+}
+
+public struct SourceReportQuery: Hashable, Sendable {
+    public let source: SourceKind
+    public let range: DateRangePreset?
+    public let app: AppID?
+    public let store: Store?
+    public let now: Date
+
+    public init(source: SourceKind, range: DateRangePreset?, app: AppID?, store: Store?, now: Date) {
+        self.source = source
+        self.range = range
+        self.app = app
+        self.store = store
+        self.now = now
+    }
+
+    public var effectiveRange: DateRangePreset {
+        range ?? .last30Days
+    }
+
+    /// Throws `SourceReportError.unsupportedFilter` for the first filter (range, app, store) the source lacks.
+    public func validated() throws -> SourceReportQuery {
+        let supported = SourceOffer.of(source).filters
+        let given: [(ReportFilter, Bool)] = [
+            (.range, range != nil), (.app, app != nil), (.store, store != nil)
+        ]
+        for (filter, isSet) in given where isSet && !supported.contains(filter) {
+            throw SourceReportError.unsupportedFilter(source: source, filter: filter, supported: supported)
+        }
+        return self
+    }
+}
+
+public struct SourceReport: Equatable, Sendable {
+    public let source: SourceKind
+    public let query: SourceReportQuery
+    public let scope: ReportScope
+    public let asOf: Date?
+    public let figures: [ReportFigure]
+    public let daily: [ReportSeries]
+    public let rows: [ReportRow]
+    public let notes: [String]
+
+    public init(
+        source: SourceKind,
+        query: SourceReportQuery,
+        scope: ReportScope,
+        asOf: Date?,
+        figures: [ReportFigure],
+        daily: [ReportSeries],
+        rows: [ReportRow],
+        notes: [String]
+    ) {
+        self.source = source
+        self.query = query
+        self.scope = scope
+        self.asOf = asOf
+        self.figures = figures
+        self.daily = daily
+        self.rows = rows
+        self.notes = notes
+    }
+}
+
+/// What a source's report offers: its filters, scope and figure ids.
+public struct SourceOffer: Equatable, Sendable {
+    public let source: SourceKind
+    public let filters: [ReportFilter]
+    public let scope: ReportScope
+    /// In display order.
+    public let figures: [String]
+    public let estimated: [String]
+    /// The figure ids that have a daily series.
+    public let daily: [String]
+
+    public static func of(_ kind: SourceKind) -> SourceOffer {
+        switch kind {
+        case .appStoreConnect:
+            SourceOffer(source: kind, filters: [.range, .app], scope: .perApp,
+                        figures: ["netRevenue", "downloads", "rating"], estimated: [],
+                        daily: ["netRevenue", "downloads"])
+        case .googlePlay:
+            SourceOffer(source: kind, filters: [.range, .app], scope: .perApp,
+                        figures: ["earnings", "estimatedSales"], estimated: ["estimatedSales"],
+                        daily: ["earnings", "estimatedSales"])
+        case .revenueCat:
+            SourceOffer(source: kind, filters: [], scope: .project,
+                        figures: ["active_subscriptions", "active_trials", "mrr", "revenue"], estimated: [],
+                        daily: [])
+        case .adMob:
+            SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perApp,
+                        figures: ["earnings", "impressions"], estimated: ["earnings", "impressions"],
+                        daily: ["earnings", "impressions"])
+        case .firebaseAnalytics:
+            SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perStream,
+                        figures: ["activeUsers", "newUsers", "sessions"], estimated: [],
+                        daily: ["activeUsers", "newUsers", "sessions"])
+        }
+    }
+}
+
+public enum SourceReportError: Error, Equatable, Sendable {
+    case unsupportedFilter(source: SourceKind, filter: ReportFilter, supported: [ReportFilter])
+    case noData(SourceKind)
+    case unavailable
+
+    public var message: String {
+        switch self {
+        case let .unsupportedFilter(source, filter, supported):
+            let list = supported.isEmpty ? "none" : supported.map(\.rawValue).joined(separator: ", ")
+            return "\(source.displayName) does not support the `\(filter.rawValue)` filter. Supported: \(list)."
+        case let .noData(kind):
+            return "No data from \(kind.displayName) yet. Connect it in Duostore's Sources screen, or wait for its first sync."
+        case .unavailable:
+            return "Source reports are not available here."
+        }
+    }
+}

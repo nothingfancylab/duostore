@@ -148,6 +148,8 @@ Press `⌘N` and choose **Connect** next to a source. Each form lists its steps 
 |---|---|
 | `list_sources`, `list_apps` | Sources and apps, with sync and release state |
 | `get_overview`, `get_app_metrics` | The overview's numbers, and one app's funnel, health, traffic and countries |
+| `get_source_report` | One source's own figures, per app or stream, never combined with another source |
+| `sync_now` | Syncs every connected source now and lists them; changes nothing in any account |
 | `list_reviews`, `list_saved_replies` | Reviews by app, store, stars and reply state, and the saved replies |
 | `reply_to_review` | Posts a reply to the store. **Off by default** |
 | `request_analytics_reports` | Turns on Apple's analytics reports. **Off by default** |

@@ -8,15 +8,16 @@ import SwiftUI
 /// - `.notConnected` shows muted "Not connected" instead of the figure.
 /// - `.waiting(note)` shows a skeleton bar and the note.
 ///
-/// The header holds an optional override pill (e.g. "Only App Store · differs from top filter"),
-/// an optional store control (usually a small `Segmented`) and the `DataSourceButton`.
+/// The header holds an optional coverage badge beside the title, an optional override pill (e.g. "Only
+/// App Store · differs from top filter"), an optional store control (usually a small `Segmented`) and
+/// the `DataSourceButton`.
 struct KPITile<StoreControl: View>: View {
     private let kpi: KPI
     private let overridePill: String?
     private let coverage: String?
     private let storeControl: StoreControl
 
-    /// `coverage` ("App Store only") leads the sub line of a figure that leaves out another store.
+    /// `coverage` ("App Store") is a badge beside the title of a figure that leaves out another store.
     init(
         _ kpi: KPI, overridePill: String? = nil, coverage: String? = nil,
         @ViewBuilder storeControl: () -> StoreControl
@@ -31,13 +32,17 @@ struct KPITile<StoreControl: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             valueSection
-            Text([coverage, kpi.sub].compactMap(\.self).joined(separator: " \u{00B7} "))
+            extraLines
+            Text(kpi.sub)
                 .font(Theme.Font.sub)
                 .monospacedDigit()
                 .foregroundStyle(Theme.Color.textMuted)
                 // Wraps instead of truncating; the tile grows to fit.
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.trailing, showsTrend ? Theme.Size.sparklineWidth + 8 : 0)
+                // Keeps the sparkline below the extra lines when the sub line is a single line.
+                .frame(minHeight: showsTrend && !kpi.extras.isEmpty ? Theme.Size.sparklineHeight : 0,
+                       alignment: .topLeading)
         }
         .padding(Theme.Space.cardInsets)
         // Fills the height the row offers, so tiles in one row (sized to the tallest) line up.
@@ -59,8 +64,12 @@ struct KPITile<StoreControl: View>: View {
     /// when given, on a second line so a narrow tile never pushes the title out.
     @ViewBuilder private var header: some View {
         HStack(spacing: 8) {
-            SectionLabel(kpi.title)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // The badge moves under a title it does not fit beside, so the title is never cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { titleAndBadge }
+                VStack(alignment: .leading, spacing: 6) { titleAndBadge }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             DataSourceButton(kpi.provenance)
         }
         if overridePill != nil || StoreControl.self != EmptyView.self {
@@ -74,6 +83,31 @@ struct KPITile<StoreControl: View>: View {
                     overrideTag
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var titleAndBadge: some View {
+        SectionLabel(kpi.title)
+        if let coverage {
+            Pill(coverage, style: .neutral)
+                .help("This figure counts \(coverage) only")
+                .accessibilityLabel("\(coverage) only")
+        }
+    }
+
+    /// The estimates beside the figure, one per line at the tile's full width.
+    @ViewBuilder private var extraLines: some View {
+        if !kpi.extras.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(kpi.extras, id: \.self) { extra in
+                    Text(extra.line)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(extra.phrase)
+                }
+            }
+            .font(Theme.Font.sub)
+            .monospacedDigit()
+            .foregroundStyle(Theme.Color.textSecondary)
         }
     }
 

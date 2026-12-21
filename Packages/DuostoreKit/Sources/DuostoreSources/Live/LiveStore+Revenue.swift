@@ -103,11 +103,8 @@ extension LiveStore {
             : Format.money(Money(amount: Self.rounded(estimate.amount), currencyCode: code))
         let unlisted = current.unlisted.union(estimate.unlisted)
         let waits = parts.waitsForEarnings(ranges.current)
-        var sub = waits ? Self.waitingForEarnings
+        let sub = waits ? Self.waitingForEarnings
             : Self.unlistedNote(unlisted) ?? (parts.play == nil ? Self.revenueSub : Self.storesRevenueSub)
-        if let estimateText {
-            sub += " · + \(estimateText) Google Play sales (estimated)"
-        }
         // Google Play earnings in a range that runs past its earnings reports would make the two ranges unlike.
         // The estimate is never in the value, so it does not.
         let compared = Set(ranges.current + ranges.previous)
@@ -121,6 +118,7 @@ extension LiveStore {
                 : .value(Format.money(Money(amount: current.total, currencyCode: code))),
             delta: unlike ? nil : Delta(current: Self.double(current.total), previous: Self.double(previous.total)),
             sub: sub,
+            extras: estimateText.map { [KPIExtra(.googlePlaySales, amount: $0)] } ?? [],
             spark: zip(ranges.current, current.daily).map { DayValue(day: $0, value: Self.double($1)) },
             provenance: Provenance(rows: Self.revenueProvenance(
                 query, rates: rates, code: code, unlisted: unlisted, source: Self.revenueSource(parts)

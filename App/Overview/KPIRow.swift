@@ -2,8 +2,8 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// The four health tiles. Four across when each tile gets 250 pt, otherwise 2 × 2. At 230 pt
-/// (the store control's minimum) the tile's sparkline ran into its delta line, so the step is a little wider.
+/// The four health tiles. Four across when each tile gets 260 pt, otherwise 2 × 2: the width at which
+/// "Average rating" and its "App Store" badge fit on one line, so the figures of a row line up.
 struct KPIRow: View {
     let overview: OverviewModel
     /// False in first sync, where the tiles show what has arrived and carry no store control.
@@ -14,7 +14,7 @@ struct KPIRow: View {
     }
 
     var body: some View {
-        ColumnGrid(minimumWidth: 250) {
+        ColumnGrid(minimumWidth: 260) {
             ForEach(OverviewModel.kpiCards, id: \.self) { card in
                 tile(card)
                     .accessibilityElement(children: .contain)
@@ -63,14 +63,14 @@ struct KPIRow: View {
     }
 
     private func coverage(_ kpi: KPI, _ card: CardID) -> String? {
-        app.coverageText(for: kpi, filter: app.effectiveFilter(for: card))
+        app.coverageBadge(for: kpi, filter: app.effectiveFilter(for: card))
     }
 
-    /// A waiting tile shows its sub line as the note under the skeleton, once.
+    /// A waiting tile shows its sub line as the note under the skeleton, once, and its extras below.
     static func adapted(_ kpi: KPI) -> KPI {
         guard case .waiting = kpi.value else { return kpi }
-        return KPI(title: kpi.title, value: .waiting(kpi.sub), delta: nil, sub: "", spark: [],
-                   provenance: kpi.provenance)
+        return KPI(title: kpi.title, value: .waiting(kpi.sub), delta: nil, sub: "", extras: kpi.extras,
+                   spark: [], provenance: kpi.provenance)
     }
 
     static func identifier(_ card: CardID) -> String {

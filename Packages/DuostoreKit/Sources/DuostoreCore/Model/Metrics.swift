@@ -59,11 +59,44 @@ public struct Coverage: Hashable, Sendable {
     public static let none = Coverage(stores: [], sources: [])
 }
 
+/// An estimated amount shown beside a figure and never added into it.
+public struct KPIExtra: Hashable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        case googlePlaySales, ads
+    }
+
+    public let kind: Kind
+    /// The formatted amount: "$2.50".
+    public let amount: String
+
+    public init(_ kind: Kind, amount: String) {
+        self.kind = kind
+        self.amount = amount
+    }
+
+    /// Its own short line on a tile: "+ Google Play ≈ $2.50".
+    public var line: String {
+        switch kind {
+        case .googlePlaySales: "+ Google Play ≈ \(amount)"
+        case .ads: "+ Ads ≈ \(amount)"
+        }
+    }
+
+    /// In a sentence: "+ $2.50 Google Play sales (estimated)".
+    public var phrase: String {
+        switch kind {
+        case .googlePlaySales: "+ \(amount) Google Play sales (estimated)"
+        case .ads: "+ \(amount) ads (estimated)"
+        }
+    }
+}
+
 public struct KPI: Equatable, Sendable {
     public let title: String
     public let value: Availability<String>
     public let delta: Delta?
     public let sub: String
+    public let extras: [KPIExtra]
     public let spark: [DayValue]
     public let provenance: Provenance
     public let covers: Coverage
@@ -73,6 +106,7 @@ public struct KPI: Equatable, Sendable {
         value: Availability<String>,
         delta: Delta?,
         sub: String,
+        extras: [KPIExtra] = [],
         spark: [DayValue],
         provenance: Provenance,
         covers: Coverage = .none
@@ -81,9 +115,15 @@ public struct KPI: Equatable, Sendable {
         self.value = value
         self.delta = delta
         self.sub = sub
+        self.extras = extras
         self.spark = spark
         self.provenance = provenance
         self.covers = covers
+    }
+
+    /// The sub line and the extras as one text: "Proceeds after store fees · + $2.50 Google Play sales (estimated)".
+    public var note: String {
+        ([sub] + extras.map(\.phrase)).filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

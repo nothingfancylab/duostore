@@ -43,7 +43,7 @@ extension LiveStoreStoreReportTests {
         )))
         let overview = try await store.overview(MetricQuery(store: .all, range: .last7Days, now: Self.at(12, 2)))
         let revenue = try #require(overview.kpis.first { $0.title == "Net revenue" })
-        #expect(revenue.sub.contains("ads (estimated)"))
+        #expect(revenue.note.contains("ads (estimated)"))
         #expect(revenue.covers == Coverage(stores: [.appStore], sources: [.appStoreConnect]))
     }
 

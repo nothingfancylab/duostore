@@ -132,7 +132,8 @@ struct AdMobSyncTests {
         // The tile's value stays the store's: App Store sales are not read without a vendor number.
         #expect(tile.value == .notAvailable(from: .appStoreConnect))
         let amount = Format.money(Money(amount: 21, currencyCode: "EUR"))
-        #expect(tile.sub.hasSuffix(" · + \(amount) ads (estimated)"), "\(tile.sub)")
+        #expect(tile.extras.map(\.line) == ["+ Ads ≈ \(amount)"])
+        #expect(tile.note == "\(tile.sub) · + \(amount) ads (estimated)")
         let rows = tile.provenance.rows
         #expect(rows.contains { $0.label == "Ad revenue" && $0.text.contains("not in it") })
         #expect(rows.contains { $0.label == "Ad apps" && $0.text.hasPrefix("2 AdMob apps are not linked") })
@@ -161,6 +162,8 @@ struct AdMobSyncTests {
         #expect(!overview.isError, "\(overview.text)")
         let body = try JSONDecoder().decode(JSONValue.self, from: Data(overview.text.utf8))
         let ads = try #require(body["data"]?["ads"])
+        let note = try #require(body["data"]?["kpis"]?.arrayValue?.first?["note"]?.stringValue)
+        #expect(note.hasSuffix(" ads (estimated)"), "\(note)")
         #expect(ads["source"] == "adMob")
         #expect(ads["estimated"] == .bool(true))
         #expect(ads["earnings"]?["value"]?["currency"] == "EUR")

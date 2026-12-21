@@ -61,9 +61,9 @@ extension LiveStore {
                     + "\(count == 1 ? "it counts" : "they count") only in this estimate"
             ))
         }
-        let sub = Self.amountText(overview.total).map { "\(kpi.sub) · + \($0) ads (estimated)" } ?? kpi.sub
-        return KPI(title: kpi.title, value: kpi.value, delta: kpi.delta, sub: sub, spark: kpi.spark,
-                   provenance: Provenance(rows: kpi.provenance.rows + rows), covers: kpi.covers)
+        let ads = Self.amountText(overview.total).map { [KPIExtra(.ads, amount: $0)] } ?? []
+        return KPI(title: kpi.title, value: kpi.value, delta: kpi.delta, sub: kpi.sub, extras: kpi.extras + ads,
+                   spark: kpi.spark, provenance: Provenance(rows: kpi.provenance.rows + rows), covers: kpi.covers)
     }
 
     /// The funnel card's line about the app's ad earnings, once AdMob has synced.

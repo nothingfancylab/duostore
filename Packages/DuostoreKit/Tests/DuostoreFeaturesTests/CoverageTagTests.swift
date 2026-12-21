@@ -24,6 +24,11 @@ struct CoverageTagTests {
         #expect(CoverageTag.text(for: Self.kpi([.googlePlay]), filter: .all, apps: Self.onBoth) == "Google Play only")
     }
 
+    @Test func theBadgeIsTheStoreAlone() {
+        #expect(CoverageTag.badge(for: Self.kpi([.appStore]), filter: .all, apps: Self.onBoth) == "App Store")
+        #expect(CoverageTag.badge(for: Self.kpi([.appStore]), filter: .only(.appStore), apps: Self.onBoth) == nil)
+    }
+
     @Test func saysNothingWhenNoStoreIsLeftOut() {
         #expect(CoverageTag.text(for: Self.kpi([.appStore, .googlePlay]), filter: .all, apps: Self.onBoth) == nil)
         // Apps on one store only: there is nothing the figure leaves out.

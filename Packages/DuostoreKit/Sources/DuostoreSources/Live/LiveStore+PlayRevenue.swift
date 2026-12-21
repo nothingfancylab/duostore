@@ -11,6 +11,8 @@ extension LiveStore {
     static let playNotAllowed = "Google Play’s report files cannot be read yet. Give the service account "
         + "“View financial data, orders, and cancellation survey responses” in Play Console › Users and "
         + "permissions; Google can take up to a day to apply it."
+    static let playNoReportsAddress = "Earnings and estimated sales need the reports address: add it in Sources › "
+        + "Google Play › Edit…"
     static let playUnreadable = "Duostore could not read Google Play’s report files: their columns are not the "
         + "ones it knows. Reviews still sync."
 
@@ -38,6 +40,19 @@ extension LiveStore {
         /// Google Play alone, with no day of `days` in its earnings reports: there is no exact number yet.
         func waitsForEarnings(_ days: [Date]) -> Bool {
             appStore == nil && play != nil && !(through.map { last in days.contains { $0 <= last } } ?? false)
+        }
+
+        /// The stores whose exact proceeds are in a value over `days`: Google Play only when its earnings reports
+        /// cover one of the days.
+        func coverage(_ days: [Date]) -> Coverage {
+            var coverage: [(Store, SourceKind)] = []
+            if appStore != nil {
+                coverage.append((.appStore, .appStoreConnect))
+            }
+            if play != nil, let through, days.contains(where: { $0 <= through }) {
+                coverage.append((.googlePlay, .googlePlay))
+            }
+            return Coverage(stores: coverage.map(\.0), sources: coverage.map(\.1))
         }
 
         /// Whether `days` run past Google Play's earnings reports.
@@ -90,13 +105,17 @@ extension LiveStore {
         }
     }
 
+    /// How far Google Play's earnings reports go.
+    static func playEarningsCover(_ through: Date?) -> String {
+        through.map { "Exact, through \(CurrencyRates.dayText($0)), from Google’s monthly earnings reports" }
+            ?? "No monthly earnings report yet; Google publishes one early in the next month"
+    }
+
     /// The rows about Google Play's part: what its earnings cover, its estimate, and a store left out.
     static func playRows(_ parts: RevenueParts, estimate: String?) -> [ProvenanceRow] {
         var rows: [ProvenanceRow] = []
         if parts.play != nil {
-            rows.append(ProvenanceRow(label: "Google Play earnings", text: parts.through.map {
-                "Exact, through \(CurrencyRates.dayText($0)), from Google’s monthly earnings reports"
-            } ?? "No monthly earnings report yet; Google publishes one early in the next month"))
+            rows.append(ProvenanceRow(label: "Google Play earnings", text: playEarningsCover(parts.through)))
         }
         if let estimate {
             let after = parts.through.map { " after \(CurrencyRates.dayText($0))" } ?? ""

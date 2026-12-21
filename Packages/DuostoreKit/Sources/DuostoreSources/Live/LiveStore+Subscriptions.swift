@@ -37,7 +37,8 @@ extension LiveStore {
             title: title,
             value: active.map { .value(Format.count($0.value)) } ?? .notAvailable(from: .revenueCat),
             delta: nil, sub: trials + mrr, spark: [],
-            provenance: subscriptionProvenance(metrics)
+            provenance: subscriptionProvenance(metrics),
+            covers: active == nil ? .none : Coverage(stores: [], sources: [.revenueCat])
         )
     }
 

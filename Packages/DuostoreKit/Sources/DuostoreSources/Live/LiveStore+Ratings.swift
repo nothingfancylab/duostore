@@ -8,6 +8,8 @@ extension LiveStore {
     static let waitingForRatings = "Waiting for ratings"
     static let noRatings = "No ratings yet"
     static let ratingsSource = "App Store public lookup"
+    /// Apple's public lookup is not a connected source.
+    static let ratingCoverage = Coverage(stores: [.appStore], sources: [])
 
     /// The Average rating tile; nil when the App Store is not in the filter or has not synced.
     func ratingKPI(_ query: MetricQuery, apps: [AppSummary]) -> KPI? {
@@ -20,7 +22,7 @@ extension LiveStore {
         let rated = apps.compactMap { ratings.apps[$0.id] }
         guard let mean = Self.weightedMean(rated) else {
             return KPI(title: title, value: .value("—"), delta: nil, sub: Self.noRatings, spark: [],
-                       provenance: Self.ratingProvenance(ratings))
+                       provenance: Self.ratingProvenance(ratings), covers: Self.ratingCoverage)
         }
         let count = rated.reduce(0) { $0 + $1.count }
         let storefronts = Set(rated.flatMap(\.storefronts)).count
@@ -31,7 +33,8 @@ extension LiveStore {
             sub: "\(Format.count(Double(count))) \(count == 1 ? "rating" : "ratings") in \(storefronts) "
                 + (storefronts == 1 ? "storefront" : "storefronts"),
             spark: [],
-            provenance: Self.ratingProvenance(ratings)
+            provenance: Self.ratingProvenance(ratings),
+            covers: Self.ratingCoverage
         )
     }
 

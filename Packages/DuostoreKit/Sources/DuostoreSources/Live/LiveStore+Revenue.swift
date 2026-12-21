@@ -124,7 +124,8 @@ extension LiveStore {
             spark: zip(ranges.current, current.daily).map { DayValue(day: $0, value: Self.double($1)) },
             provenance: Provenance(rows: Self.revenueProvenance(
                 query, rates: rates, code: code, unlisted: unlisted, source: Self.revenueSource(parts)
-            ).rows + Self.playRows(parts, estimate: estimateText))
+            ).rows + Self.playRows(parts, estimate: estimateText)),
+            covers: waits ? .none : parts.coverage(ranges.current)
         )
     }
 

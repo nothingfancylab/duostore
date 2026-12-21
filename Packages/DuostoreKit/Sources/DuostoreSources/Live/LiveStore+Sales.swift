@@ -90,7 +90,8 @@ extension LiveStore {
             delta: Delta(current: current, previous: previous),
             sub: "First-time downloads",
             spark: zip(ranges.current, daily).map { DayValue(day: $0, value: $1) },
-            provenance: Self.downloadsProvenance(query)
+            provenance: Self.downloadsProvenance(query),
+            covers: Coverage(stores: [.appStore], sources: [.appStoreConnect])
         )
     }
 

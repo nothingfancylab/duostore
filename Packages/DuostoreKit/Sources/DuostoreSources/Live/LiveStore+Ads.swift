@@ -63,7 +63,7 @@ extension LiveStore {
         }
         let sub = Self.amountText(overview.total).map { "\(kpi.sub) · + \($0) ads (estimated)" } ?? kpi.sub
         return KPI(title: kpi.title, value: kpi.value, delta: kpi.delta, sub: sub, spark: kpi.spark,
-                   provenance: Provenance(rows: kpi.provenance.rows + rows))
+                   provenance: Provenance(rows: kpi.provenance.rows + rows), covers: kpi.covers)
     }
 
     /// The funnel card's line about the app's ad earnings, once AdMob has synced.
@@ -84,20 +84,9 @@ extension LiveStore {
         let rows = data.days.filter { apps.contains($0.appID) && shown.contains($0.day) }
         let micros = rows.reduce(Decimal(0)) { $0 + Decimal($1.earningsMicros) }
         return AdRevenue(
-            earnings: money(micros / 1_000_000, data.currency),
+            earnings: displayMoney(micros / 1_000_000, data.currency, from: .adMob),
             impressions: rows.reduce(0) { $0 + $1.impressions }
         )
-    }
-
-    /// An amount of AdMob's currency in the display currency; waiting until rates are in hand.
-    private func money(_ amount: Decimal, _ currency: String) -> Availability<Money> {
-        let money = Money(amount: Self.rounded(amount), currencyCode: currency)
-        guard let rates, rates.lists(displayCurrency) else {
-            return currency == displayCurrency ? .value(money) : .waiting(Self.waitingForRates)
-        }
-        guard let converted = rates.convert(Money(amount: amount, currencyCode: currency), to: displayCurrency)
-        else { return .notAvailable(from: .adMob) }
-        return .value(Money(amount: Self.rounded(converted.amount), currencyCode: displayCurrency))
     }
 
     private static func amountText(_ revenue: AdRevenue) -> String? {

@@ -93,8 +93,27 @@ extension DemoWorld {
             delta: Delta(current: Double(current), previous: Double(previous)),
             sub: "After store fees",
             spark: spark(daily, window.current, scale: 100),
-            provenance: revenueProvenance(query)
+            provenance: revenueProvenance(query),
+            covers: revenueCoverage(shown, query, window)
         )
+    }
+
+    /// The stores whose exact proceeds are in the tile: Google Play only when its earnings reports cover a day of
+    /// the range, as the live tile has it. AdMob is never in it.
+    private func revenueCoverage(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> Coverage {
+        let through = Self.playEarningsThrough(now: query.now)
+        var stores: [Store] = []
+        var kinds: [SourceKind] = []
+        if shown.contains(where: { $0.isOn(.only(.appStore)) }), query.store.includes(.appStore) {
+            stores.append(.appStore)
+            kinds.append(.appStoreConnect)
+        }
+        let playCovered = window.current.contains { days[$0] <= through }
+        if shown.contains(where: { $0.isOn(.only(.googlePlay)) }), query.store.includes(.googlePlay), playCovered {
+            stores.append(.googlePlay)
+            kinds.append(.googlePlay)
+        }
+        return Coverage(stores: stores, sources: kinds)
     }
 
     private func subscribersKPI(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> KPI {
@@ -112,7 +131,8 @@ extension DemoWorld {
             delta: before.map { Delta(current: Double(today), previous: Double($0)) },
             sub: storeDataWaiting ? "From RevenueCat" : "Trial to paid \(rate)",
             spark: spark(daily, window.current),
-            provenance: subscribersProvenance(query)
+            provenance: subscribersProvenance(query),
+            covers: Coverage(stores: [], sources: [.revenueCat])
         )
     }
 
@@ -130,7 +150,8 @@ extension DemoWorld {
             delta: Delta(current: Double(current), previous: Double(previous)),
             sub: "First-time installs",
             spark: spark(daily, window.current),
-            provenance: downloadsProvenance(query)
+            provenance: downloadsProvenance(query),
+            covers: query.store.includes(.appStore) ? Coverage(stores: [.appStore], sources: [.appStoreConnect]) : .none
         )
     }
 
@@ -159,7 +180,8 @@ extension DemoWorld {
             delta: delta,
             sub: "Mean of the \(Format.count(Double(shown.count))) apps shown",
             spark: spark,
-            provenance: ratingProvenance(query)
+            provenance: ratingProvenance(query),
+            covers: current == nil ? .none : Coverage(stores: [.appStore], sources: [])
         )
     }
 

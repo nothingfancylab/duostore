@@ -42,6 +42,10 @@ extension InMemoryWorld: MetricsRepository {
     public func currency() async throws -> CurrencyInfo {
         CurrencyInfo(display: "USD", ratesDate: nil)
     }
+
+    public func sourceReport(_ query: SourceReportQuery) async throws -> SourceReport {
+        try world.sourceReport(query)
+    }
 }
 
 extension InMemoryWorld: ReviewsRepository {

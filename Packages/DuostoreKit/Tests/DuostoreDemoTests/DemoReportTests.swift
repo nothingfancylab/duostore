@@ -1,0 +1,162 @@
+import DuostoreCore
+@testable import DuostoreDemo
+import Foundation
+import Testing
+
+private let fixedNow = Date(timeIntervalSince1970: 1_796_119_200) // 2026-12-01T10:00:00Z
+private let midMonth = Date(timeIntervalSince1970: 1_797_328_800) // 2026-12-15T10:00:00Z
+
+private func metrics(_ scenario: DemoScenario, now: Date = fixedNow) -> any MetricsRepository {
+    Demo.repositories(scenario, now: now).metrics
+}
+
+private func query(
+    _ source: SourceKind, range: DateRangePreset? = nil, app: String? = nil, store: Store? = nil,
+    now: Date = fixedNow
+) -> SourceReportQuery {
+    SourceReportQuery(source: source, range: range, app: app.map { AppID(rawValue: $0) }, store: store, now: now)
+}
+
+private func number(_ figure: ReportFigure?) throws -> Double {
+    guard case let .value(value)? = figure?.value else {
+        Issue.record("Expected a value, got \(String(describing: figure))")
+        return .nan
+    }
+    return value
+}
+
+struct DemoReportTests {
+    @Test func sampleHasAReportForEveryConnectedSource() async throws {
+        for kind in SourceKind.allCases {
+            let report = try await metrics(.sample).sourceReport(query(kind))
+            #expect(report.source == kind)
+            #expect(report.figures.map(\.id) == SourceOffer.of(kind).figures)
+            #expect(report.scope == SourceOffer.of(kind).scope)
+            #expect(report.daily.map(\.figureID) == SourceOffer.of(kind).daily)
+            #expect(report.figures.filter(\.estimated).map(\.id) == SourceOffer.of(kind).estimated)
+            for figure in report.figures {
+                #expect(try number(figure) >= 0)
+            }
+        }
+    }
+
+    @Test func emptyScenarioHasNoData() async {
+        for kind in SourceKind.allCases {
+            await #expect(throws: SourceReportError.noData(kind)) {
+                try await metrics(.empty).sourceReport(query(kind))
+            }
+        }
+    }
+
+    @Test func firstSyncFollowsTheSourceRows() async throws {
+        let repository = metrics(.firstSync)
+        await #expect(throws: SourceReportError.noData(.adMob)) {
+            try await repository.sourceReport(query(.adMob))
+        }
+        let revenueCat = try await repository.sourceReport(query(.revenueCat))
+        #expect(try number(revenueCat.figures.first) > 0)
+        for kind in [SourceKind.appStoreConnect, .googlePlay, .firebaseAnalytics] {
+            let report = try await repository.sourceReport(query(kind))
+            for figure in report.figures {
+                #expect(figure.value == .waiting("Waiting for the first sync"))
+            }
+        }
+    }
+
+    @Test func demoAppStoreReportMatchesTheDemoTile() async throws {
+        let repository = metrics(.sample)
+        let tiles = try await repository.overview(MetricQuery(store: .only(.appStore), range: .last30Days,
+                                                              now: fixedNow)).kpis
+        let report = try await repository.sourceReport(query(.appStoreConnect, range: .last30Days))
+        let revenue = try number(report.figures.first { $0.id == "netRevenue" })
+        let cents = Decimal(Int((revenue * 100).rounded())) / 100
+        #expect(tiles[0].value == .value(Format.money(Money(amount: cents, currencyCode: "USD"))))
+        let downloads = try number(report.figures.first { $0.id == "downloads" })
+        #expect(tiles[2].value == .value(Format.count(downloads)))
+        let rating = try number(report.figures.first { $0.id == "rating" })
+        #expect(tiles[3].value == .value(Format.rating(rating) + " ★"))
+        #expect(report.figures.first?.original == nil)
+        #expect(report.rows.count == 6)
+    }
+
+    @Test func demoGooglePlaySplitsAtTheEndOfLastMonth() async throws {
+        let report = try await metrics(.sample, now: midMonth)
+            .sourceReport(query(.googlePlay, range: .last30Days, now: midMonth))
+        let earnings = try number(report.figures.first)
+        let estimate = try number(report.figures.last)
+        #expect(earnings > 0)
+        #expect(estimate > 0)
+        #expect(report.figures.last?.estimated == true)
+        #expect(report.figures.first?.original?.currencyCode == "USD")
+        let days = try #require(report.daily.first { $0.figureID == "earnings" }).days
+        let through = DemoWorld.playEarningsThrough(now: midMonth)
+        #expect(days.filter { $0.day > through }.allSatisfy { $0.value == 0 })
+    }
+
+    @Test func demoRevenueCatAddsUpTheSubscriptionSeries() async throws {
+        let report = try await metrics(.sample).sourceReport(query(.revenueCat))
+        let subscriptions = try number(report.figures.first)
+        #expect(subscriptions > 0)
+        #expect(try abs(number(report.figures[2]) - subscriptions * 4.99) < 0.01)
+        #expect(report.rows.isEmpty)
+    }
+
+    @Test func demoAdMobHasAnUnmatchedRow() async throws {
+        let report = try await metrics(.sample).sourceReport(query(.adMob))
+        let unmatched = report.rows.filter { $0.app == nil }
+        #expect(unmatched.map(\.name) == ["Old Prototype"])
+        #expect(report.rows.count == 13 + 1)
+        let filtered = try await metrics(.sample).sourceReport(query(.adMob, app: "mapwren"))
+        #expect(filtered.rows.map(\.name) == ["Mapwren"])
+        #expect(try number(filtered.figures.first) < number(report.figures.first))
+        let none = try await metrics(.sample).sourceReport(query(.adMob, app: "mapwren", store: .appStore))
+        #expect(none.figures.first?.value == .notAvailable(from: .adMob))
+    }
+
+    @Test func demoFirebaseHasOneStreamPerAppAndStore() async throws {
+        let report = try await metrics(.sample).sourceReport(query(.firebaseAnalytics))
+        #expect(report.rows.count == 13)
+        #expect(report.rows.allSatisfy { $0.app != nil })
+    }
+
+    @Test func filtersAndAppsAreChecked() async throws {
+        await #expect(throws: SourceReportError.self) {
+            try await metrics(.sample).sourceReport(query(.revenueCat, range: .last7Days))
+        }
+        await #expect(throws: RepositoryError.unknownApp(AppID(rawValue: "nope"))) {
+            try await metrics(.sample).sourceReport(query(.adMob, app: "nope"))
+        }
+        let absent = try await metrics(.sample).sourceReport(query(.appStoreConnect, app: "mapwren"))
+        #expect(absent.rows.isEmpty)
+        #expect(absent.figures.first?.value == .notAvailable(from: .appStoreConnect))
+    }
+
+    @Test func demoReportsAreDeterministic() async throws {
+        for kind in SourceKind.allCases {
+            let range: DateRangePreset? = SourceOffer.of(kind).filters.contains(.range) ? .last7Days : nil
+            let first = try await metrics(.sample).sourceReport(query(kind, range: range))
+            let second = try await metrics(.sample).sourceReport(query(kind, range: range))
+            #expect(first == second)
+        }
+    }
+
+    @Test func overviewTilesSayWhichSourcesTheyDrawOn() async throws {
+        let all = try await metrics(.sample, now: midMonth).overview(
+            MetricQuery(store: .all, range: .last30Days, now: midMonth)
+        ).kpis
+        #expect(all[0].covers == Coverage(stores: [.appStore, .googlePlay], sources: [.appStoreConnect, .googlePlay]))
+        #expect(all[1].covers == Coverage(stores: [], sources: [.revenueCat]))
+        #expect(all[2].covers == Coverage(stores: [.appStore], sources: [.appStoreConnect]))
+        #expect(all[3].covers == Coverage(stores: [.appStore], sources: []))
+        let play = try await metrics(.sample, now: midMonth).overview(
+            MetricQuery(store: .only(.googlePlay), range: .last7Days, now: midMonth)
+        ).kpis
+        #expect(play[0].covers == .none)
+        #expect(play[2].covers == .none)
+        let waiting = try await metrics(.firstSync).overview(
+            MetricQuery(store: .all, range: .last30Days, now: fixedNow)
+        ).kpis
+        #expect(waiting[0].covers == .none)
+        #expect(waiting[1].covers == Coverage(stores: [], sources: [.revenueCat]))
+    }
+}

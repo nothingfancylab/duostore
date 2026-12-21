@@ -37,6 +37,13 @@ struct ASCSales {
     let state: SalesState
 }
 
+extension UTCDays {
+    /// The newest day whose data can no longer come late: `lateDays` before yesterday.
+    static func settled(_ now: Date, lateDays: Int) -> Date {
+        start(of: now).addingTimeInterval(-86400 * Double(lateDays + 1))
+    }
+}
+
 extension ASCConnector {
     /// Days of sales kept: the longest range shown (30 days or a month) and the one before it.
     static let salesDayCount = 62

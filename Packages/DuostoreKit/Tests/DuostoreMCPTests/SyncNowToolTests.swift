@@ -105,6 +105,16 @@ struct SyncNowToolTests {
                                 activity: ActivityLog(now: { fixedNow }), isSampleData: true, now: { fixedNow })
         #expect(router.syncTimeout == .seconds(45))
     }
+
+    /// The app's server gives up on a request later than `sync_now` answers, so "running" gets out.
+    @Test func theServerWaitsLongerThanSyncNow() async {
+        let router = Rig(sources: HeldSources()).router
+        let tokens = TokenStore(store: InMemoryMCPStateStore(), now: { fixedNow })
+        let server = MCPHTTPServer(router: router, tokens: tokens, version: "1")
+        let deadline = await server.requestDeadline
+        #expect(deadline > router.syncTimeout)
+        #expect(deadline < .seconds(60))
+    }
 }
 
 /// A router over the sample data with `sources` swapped in.

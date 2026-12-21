@@ -91,6 +91,7 @@ struct FirebaseAnalyticsConnectorTests {
         #expect(data.days.count == 62 * 3)
         #expect(data.days.first?.day == UTCDays.start(of: clock.now).addingTimeInterval(-62 * 86400))
         #expect(data.versions.count == 4)
+        #expect(snapshot.settledThrough == UTCDays.start(of: clock.now).addingTimeInterval(-4 * 86400))
         let reports = transport.requests.filter { $0.url?.path == Fixtures.reportPath }
         #expect(reports.map(Fixtures.startDate) == ["2026-09-30", "7daysAgo"])
         #expect(Fixtures.body(reports[0])["dimensions"] as? [[String: String]]

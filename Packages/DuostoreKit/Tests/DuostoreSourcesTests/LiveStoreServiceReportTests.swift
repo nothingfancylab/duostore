@@ -109,6 +109,50 @@ struct LiveStoreServiceReportTests {
         #expect(report.notes == [LiveStore.wholeProject])
     }
 
+    @Test func revenueInAnUnlistedCurrencySaysWhyItHasNoValue() async throws {
+        let store = try await store()
+        await store.replace(.revenueCat, with: SourceSnapshot(subscriptions: RevenueCatMetrics(
+            projectID: "proj0001", projectName: "Sample project", currency: "XTS",
+            metrics: [RevenueCatMetric(id: "mrr", name: "MRR", value: 40, period: "P0D", updatedAt: nil)]
+        )))
+        let report = try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil))
+        #expect(try figure(report.figures, "mrr").value == .notAvailable(from: .revenueCat))
+        #expect(try report.notes == [LiveStore.wholeProject, #require(LiveStore.unlistedNote(["XTS"]))])
+    }
+
+    @Test func adEarningsInAnUnlistedCurrencySayWhyTheyHaveNoValue() async throws {
+        let store = try await store()
+        await store.replace(.adMob, with: SourceSnapshot(adMob: AdMobData(
+            currency: "XTS", timeZone: "America/Los_Angeles",
+            apps: [AdMobApp(appID: Self.kilnAd, name: "Kiln", platform: "IOS", storeID: Self.kiln.rawValue)],
+            days: [AdMobDayRow(day: Self.day(11, 30), appID: Self.kilnAd, earningsMicros: 1_000_000, impressions: 5)]
+        )))
+        let report = try await store.sourceReport(query(.adMob, Self.day(12, 2)))
+        #expect(try figure(report.figures, "earnings").value == .notAvailable(from: .adMob))
+        #expect(try figure(report.figures, "impressions").value == .value(5))
+        #expect(try report.notes == [#require(LiveStore.unlistedNote(["XTS"]))])
+    }
+
+    /// A quiet week is not old data: the days read count, not only the days with a row.
+    @Test func asOfIsTheNewestDayThatIsFinalWhenNoLaterDayHasARow() async throws {
+        let store = try await store()
+        let row = AdMobDayRow(day: Self.day(11, 3), appID: Self.kilnAd, earningsMicros: 1, impressions: 1)
+        for (rows, expected) in [([], Self.day(11, 28)), ([row], Self.day(11, 28))] {
+            await store.replace(.adMob, with: SourceSnapshot(adMob: AdMobData(
+                currency: "USD", timeZone: "America/Los_Angeles", apps: [], days: rows
+            ), settledThrough: Self.day(11, 28)))
+            await store.replace(.firebaseAnalytics, with: SourceSnapshot(
+                firebase: FirebaseAnalyticsData(streams: [], days: [], versions: []), settledThrough: Self.day(11, 28)
+            ))
+            await store.replace(.appStoreConnect, with: SourceSnapshot(
+                salesState: .loaded, settledThrough: Self.day(11, 28)
+            ))
+            for source in [SourceKind.adMob, .firebaseAnalytics, .appStoreConnect] {
+                #expect(try await store.sourceReport(query(source, Self.day(12, 2))).asOf == expected, "\(source)")
+            }
+        }
+    }
+
     @Test func revenueCatReportRefusesAStoreFilter() async throws {
         let store = try await revenueCatStore()
         await #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [])) {

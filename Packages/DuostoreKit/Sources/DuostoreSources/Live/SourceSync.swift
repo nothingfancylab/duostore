@@ -56,6 +56,8 @@ public actor SourceSync {
     private var running: (id: Int, task: Task<String?, Never>)?
     private var syncCounter = 0
     private var timer: Task<Void, Never>?
+    /// Set by `stop()`: a caller whose sync it cancelled does not start another.
+    private(set) var isStopped = false
     private var listeners: [Int: AsyncStream<Void>.Continuation] = [:]
     private var listenerCounter = 0
     /// Reviews with a reply on its way, so the same review is never answered twice at once.
@@ -112,6 +114,7 @@ public actor SourceSync {
     /// deleted.
     public func start() async {
         guard timer == nil else { return }
+        isStopped = false
         for kind in SourceKind.allCases {
             guard let type = connectorTypes[kind] else { continue }
             do {
@@ -136,14 +139,15 @@ public actor SourceSync {
                     return
                 }
                 guard !Task.isCancelled else { return }
-                _ = await self?.sync()
+                await self?.sync()
             }
         }
-        _ = await sync()
+        await sync()
     }
 
     /// Cancels the timer and any sync. Data and connections stay as they are.
     public func stop() {
+        isStopped = true
         timer?.cancel()
         timer = nil
         running?.task.cancel()
@@ -197,11 +201,20 @@ public actor SourceSync {
 
     // MARK: - Sync
 
-    /// Joins the running sync or starts one. Returns the first failure's sentence, nil when all went well
-    /// (or the sync was cancelled).
-    func sync() async -> String? {
+    /// How a sync ended.
+    struct SyncEnd {
+        /// The first failure's sentence; nil when there was none.
+        let failure: String?
+        /// Dropped before its end, by a changed connection or `stop()`: it may have read nothing.
+        let isCancelled: Bool
+    }
+
+    /// Joins the running sync or starts one.
+    @discardableResult
+    func sync() async -> SyncEnd {
         if let running {
-            return await running.task.value
+            let failure = await running.task.value
+            return SyncEnd(failure: failure, isCancelled: running.task.isCancelled)
         }
         syncCounter += 1
         let id = syncCounter
@@ -212,7 +225,7 @@ public actor SourceSync {
         if running?.id == id {
             running = nil
         }
-        return result
+        return SyncEnd(failure: result, isCancelled: task.isCancelled)
     }
 
     private func syncAll() async -> String? {

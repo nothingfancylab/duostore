@@ -164,6 +164,7 @@ struct ASCConnectorSalesTests {
         let connector = try connector(transport)
         let first = try await connector.fetch { _ in }
         #expect(first.salesState == .loaded)
+        #expect(first.settledThrough == Self.yesterday.addingTimeInterval(-3 * 86400))
         #expect(salesRequests(transport) == 62)
 
         // The two days that had no report are asked again; the yesterday one now has a report.

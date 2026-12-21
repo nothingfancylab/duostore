@@ -35,6 +35,8 @@ All notable changes to this project are documented here. The format is based on 
 - Over MCP, `get_source_report` gives one source's own figures (App Store Connect, Google Play, RevenueCat, AdMob or Firebase Analytics), per app or data stream and with an optional daily series, never combined with another source; `list_sources` says what each source offers it; each `get_overview` headline figure says which stores and sources it covers (`covers`); and `sync_now` syncs every connected source before reading, answering "running" if the sync takes longer than 45 seconds. Both new tools only read, are on by default and need their document read first, like every other tool.
 - A headline tile that leaves out a store your apps are on now says so, on the overview and in the menu bar panel: "App Store only" beside Downloads and Average rating when your apps are on Google Play too.
 - Every MCP tool refuses a parameter it does not take and names the ones it does, so a misspelt filter never returns numbers for all apps. Days in daily series are calendar days ("2026-12-01"), not times.
+- `sync_now` answers "running" after 45 seconds instead of failing at 30, and never says "done" for a sync that a changed connection cut short.
+- In `get_source_report`, `asOf` counts quiet days as read, an amount in a currency without a rate says why it has no value for every source, and active users on the 1st of the month are "waiting" instead of 0.
 
 ### Removed
 

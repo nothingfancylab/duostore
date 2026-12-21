@@ -29,7 +29,8 @@ public actor MCPHTTPServer: MCPServerControl {
     private let portRange: ClosedRange<Int>
     private let serverName: String
     private let version: String
-    private let requestDeadline: Duration
+    /// When a request that was never answered is given up.
+    let requestDeadline: Duration
     private var running: Running?
     /// Tried first: clients are set up with one address.
     private var preferredPort: Int?
@@ -46,7 +47,7 @@ public actor MCPHTTPServer: MCPServerControl {
     ) {
         self.init(
             router: router, tokens: tokens, broker: broker, portRange: portRange, serverName: serverName,
-            version: version, requestDeadline: .seconds(30)
+            version: version, requestDeadline: ToolRouter.syncWait + .seconds(10)
         )
     }
 

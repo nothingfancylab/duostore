@@ -57,7 +57,7 @@ public extension SourceSync {
         await store.fence(kind, through: stale)
         await persist(kind)
         emit()
-        Task { _ = await self.sync() }
+        Task { await self.sync() }
     }
 
     private func storedSecret(_ kind: SourceKind) throws -> Data {

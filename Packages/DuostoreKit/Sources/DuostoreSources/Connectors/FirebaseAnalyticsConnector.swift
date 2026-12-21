@@ -129,7 +129,10 @@ public struct FirebaseAnalyticsConnector: SourceConnector {
             dimensions: Self.versionDimensions, metrics: ["activeUsers"]
         ).map { AnalyticsVersionRow(streamID: $0.dimensions[0], version: $0.dimensions[1], activeUsers: $0.metrics[0]) }
         progress(1)
-        return SourceSnapshot(firebase: FirebaseAnalyticsData(streams: streams, days: days, versions: versions))
+        return SourceSnapshot(
+            firebase: FirebaseAnalyticsData(streams: streams, days: days, versions: versions),
+            settledThrough: UTCDays.settled(now(), lateDays: Self.lateDays)
+        )
     }
 
     /// The last `dayCount` days ending yesterday: one report from the oldest day not read yet. The newest

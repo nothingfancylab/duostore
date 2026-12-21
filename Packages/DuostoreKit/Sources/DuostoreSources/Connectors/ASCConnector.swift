@@ -132,6 +132,7 @@ public struct ASCConnector: SourceConnector {
             let sales = try await sales(vendorNumber: vendorNumber, apps: apps) { progress(share + share * $0) }
             snapshot.sales = sales.entries
             snapshot.salesState = sales.state
+            snapshot.settledThrough = UTCDays.settled(now(), lateDays: Self.lateReportDays)
         }
         snapshot.analytics = try await analytics(apps: apps)
         return snapshot

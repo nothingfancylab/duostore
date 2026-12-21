@@ -186,6 +186,8 @@ struct AdMobConnectorTests {
         #expect(data.currency == "EUR")
         #expect(data.apps.map(\.storeID) == ["6400000201", "com.example.play", nil])
         #expect(data.days.count == 2)
+        // The newest 3 days can still change; Nov 27 is final even without a row.
+        #expect(first.settledThrough == FirebaseAnalyticsConnector.day("20261127"))
         let range = try reportRange(transport.requests.last)
         // 62 days ending yesterday (Nov 30 in Los Angeles at 02:00 there).
         #expect(range.start == ["year": 2026, "month": 9, "day": 30])

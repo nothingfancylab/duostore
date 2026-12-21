@@ -8,6 +8,7 @@ import Foundation
 extension LiveStore {
     static let streamsNotRead = "Firebase Analytics could not read the property’s data streams, so no stream is "
         + "matched to an app"
+    static let noDayYet = "No day of this range is over yet"
     static let streamsAddedUp = "Active users are a daily average per stream; streams are added together."
 
     /// A report's figures and their daily series.
@@ -55,10 +56,12 @@ extension LiveStore {
         let period = metrics.metric("revenue")?.periodDays.flatMap { days in
             days > 0 ? "Revenue is gross revenue over the last \(days) days." : nil
         }
+        let hasMoney = figures.contains { $0.original != nil }
+        let unlistedNote = hasMoney ? Self.unlistedNote(unlisted(metrics.currency)) : nil
         return SourceReport(
             source: .revenueCat, query: query, scope: .project,
             asOf: metrics.metrics.compactMap(\.updatedAt).max(),
-            figures: figures, daily: [], rows: [], notes: [Self.wholeProject] + (period.map { [$0] } ?? [])
+            figures: figures, daily: [], rows: [], notes: [Self.wholeProject, period, unlistedNote].compactMap(\.self)
         )
     }
 
@@ -66,7 +69,7 @@ extension LiveStore {
 
     /// One row per AdMob app over the range's days; the totals are those of the kept rows, as `adsOverview`
     /// gives them. Every figure is AdMob's estimate.
-    func adMobReport(_ data: AdMobData, _ query: SourceReportQuery) -> SourceReport {
+    func adMobReport(_ data: AdMobData, _ snapshot: SourceSnapshot, _ query: SourceReportQuery) -> SourceReport {
         let days = DayRanges(query.effectiveRange, now: query.now).current
         let rows = data.apps.compactMap { app -> DuostoreCore.ReportRow? in
             let store = Self.reportStore(ofPlatform: app.platform), matched = matchedApp(app)
@@ -77,8 +80,9 @@ extension LiveStore {
         let total = adMobFigures(data, apps: Self.keepsNothing(query, rowCount: rows.count)
             ? nil : Set(rows.map(\.sourceID)), days)
         return SourceReport(
-            source: .adMob, query: query, scope: .perApp, asOf: data.days.map(\.day).max(),
-            figures: total.figures, daily: total.daily, rows: rows, notes: []
+            source: .adMob, query: query, scope: .perApp, asOf: Self.lastDay(data.days.map(\.day), snapshot),
+            figures: total.figures, daily: total.daily, rows: rows,
+            notes: rows.isEmpty ? [] : Self.unlistedNote(unlisted(data.currency)).map { [$0] } ?? []
         )
     }
 
@@ -124,14 +128,17 @@ extension LiveStore {
 
     /// One row per data stream over the range's days. A stream's active users are the mean of its daily active
     /// users; the total adds the streams' means together, and the daily series adds the streams' days.
-    func firebaseReport(_ data: FirebaseAnalyticsData, _ query: SourceReportQuery) -> SourceReport {
+    func firebaseReport(
+        _ data: FirebaseAnalyticsData, _ snapshot: SourceSnapshot, _ query: SourceReportQuery
+    ) -> SourceReport {
         let days = DayRanges(query.effectiveRange, now: query.now).current
         let kept = (data.streams ?? Self.streamsFromRows(data.days)).map { usage($0, data, days: days) }.filter {
             Self.keeps(query, store: Self.reportStore(ofPlatform: $0.platform), app: $0.app)
         }
         let total = usageFigures(Self.keepsNothing(query, rowCount: kept.count) ? nil : kept, data.days, days)
         return SourceReport(
-            source: .firebaseAnalytics, query: query, scope: .perStream, asOf: data.days.map(\.day).max(),
+            source: .firebaseAnalytics, query: query, scope: .perStream,
+            asOf: Self.lastDay(data.days.map(\.day), snapshot),
             figures: total.figures, daily: total.daily,
             rows: kept.map { usage in
                 DuostoreCore.ReportRow(app: usage.app, sourceID: usage.streamID, name: usage.name,
@@ -154,9 +161,11 @@ extension LiveStore {
             let daily = { (value: (AnalyticsUsersRow) -> Double) in
                 days.map { day in DayValue(day: day, value: (byDay[day] ?? []).reduce(0) { $0 + value($1) }) }
             }
-            values = (.value(streams.reduce(0) { $0 + ($1.averageActiveUsers ?? 0) }),
-                      .value(streams.reduce(0) { $0 + $1.newUsers }),
-                      .value(streams.reduce(0) { $0 + $1.sessions }))
+            // On the 1st "this month" has no day yet: a mean of no days is not zero users.
+            values = (days.isEmpty ? .waiting(Self.noDayYet)
+                : .value(streams.reduce(0) { $0 + ($1.averageActiveUsers ?? 0) }),
+                .value(streams.reduce(0) { $0 + $1.newUsers }),
+                .value(streams.reduce(0) { $0 + $1.sessions }))
             series = (daily(\.activeUsers), daily(\.newUsers), daily(\.sessions))
         }
         return Figures(

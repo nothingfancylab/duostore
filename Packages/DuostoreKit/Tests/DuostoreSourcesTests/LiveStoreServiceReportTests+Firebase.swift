@@ -5,6 +5,16 @@ import Testing
 
 /// The Firebase Analytics source report: one row per data stream, active users a daily mean.
 extension LiveStoreServiceReportTests {
+    @Test func onTheFirstOfTheMonthActiveUsersWaitInsteadOfBeingZero() async throws {
+        let store = try await firebaseStore()
+        let report = try await store.sourceReport(query(.firebaseAnalytics, Self.day(12, 1), .thisMonth))
+        #expect(try figure(report.figures, "activeUsers").value == .waiting(LiveStore.noDayYet))
+        #expect(!report.rows.isEmpty)
+        for row in report.rows {
+            #expect(try figure(row.figures, "activeUsers").value == .waiting(LiveStore.noDayYet))
+        }
+    }
+
     /// "This month" on Dec 4 is Dec 1 – 3.
     private func firebaseStore(streamsRead: Bool = true) async throws -> LiveStore {
         let store = try await store()

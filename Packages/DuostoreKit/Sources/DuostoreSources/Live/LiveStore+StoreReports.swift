@@ -22,7 +22,7 @@ extension LiveStore {
         let total = appStoreFigures(snapshot, ids: query.app != nil && apps.isEmpty ? nil : apps.map(\.id), days)
         return SourceReport(
             source: .appStoreConnect, query: query, scope: .perApp,
-            asOf: snapshot.salesState == .loaded ? snapshot.sales.map(\.day).max() : nil,
+            asOf: snapshot.salesState == .loaded ? Self.lastDay(snapshot.sales.map(\.day), snapshot) : nil,
             figures: total.figures, daily: total.daily,
             rows: apps.map { app in
                 DuostoreCore.ReportRow(

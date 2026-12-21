@@ -45,7 +45,7 @@ extension DemoWorld {
         let absent = Availability<Double>.notAvailable(from: .appStoreConnect)
         var revenue = absent, downloads = absent, rating = absent
         var series: [ReportSeries] = []
-        if let kept, storeDataWaiting {
+        if kept != nil, storeDataWaiting {
             let waiting = Availability<Double>.waiting(Self.reportWaitingNote)
             (revenue, downloads, rating) = (waiting, waiting, waiting)
         } else if let kept {
@@ -92,7 +92,7 @@ extension DemoWorld {
         var earnings = Availability<Double>.notAvailable(from: .googlePlay)
         var estimate = earnings
         var series: [ReportSeries] = []
-        if let kept, storeDataWaiting {
+        if kept != nil, storeDataWaiting {
             earnings = .waiting(Self.reportWaitingNote)
             estimate = earnings
         } else if let kept {

@@ -30,10 +30,10 @@ extension LiveStore {
             return revenueCatReport(metrics, query)
         case .adMob:
             guard let data = snapshot.adMob else { throw SourceReportError.noData(.adMob) }
-            return adMobReport(data, query)
+            return adMobReport(data, snapshot, query)
         case .firebaseAnalytics:
             guard let data = snapshot.firebase else { throw SourceReportError.noData(.firebaseAnalytics) }
-            return firebaseReport(data, query)
+            return firebaseReport(data, snapshot, query)
         }
     }
 
@@ -57,15 +57,25 @@ extension LiveStore {
         return (value, Money(amount: Self.rounded(amount), currencyCode: currency))
     }
 
+    /// `currency` when rates are in hand but do not list it, so its amounts have no value; empty otherwise.
+    func unlisted(_ currency: String) -> Set<String> {
+        if case .notAvailable = displayMoney(1, currency, from: .appStoreConnect) { return [currency] }
+        return []
+    }
+
+    /// The last day a source's data covers: the newest day with a row, or the newest one that is final
+    /// without any, so a quiet week does not read as old data.
+    static func lastDay(_ days: [Date], _ snapshot: SourceSnapshot) -> Date? {
+        (days + [snapshot.settledThrough].compactMap(\.self)).max()
+    }
+
     /// The proceeds of `entries`. In one currency, as `reportMoney` gives them; in several, converted per
     /// currency as net revenue is, without an original amount.
     func reportAmount(_ entries: [SalesEntry], from source: SourceKind) -> ReportAmount {
         let currencies = Set(entries.filter { $0.proceeds != 0 }.map(\.currency))
         if currencies.count == 1, let currency = currencies.first {
             let (value, original) = reportMoney(entries.reduce(0) { $0 + $1.proceeds }, currency, from: source)
-            // Converted to nothing only when the rates do not list the currency: the note then says so.
-            let isUnlisted = value == .notAvailable(from: source)
-            return ReportAmount(value: value, original: original, unlisted: isUnlisted ? [currency] : [])
+            return ReportAmount(value: value, original: original, unlisted: unlisted(currency))
         }
         guard let rates, rates.lists(displayCurrency) else {
             return ReportAmount(value: currencies.isEmpty ? .value(0) : .waiting(Self.waitingForRates))

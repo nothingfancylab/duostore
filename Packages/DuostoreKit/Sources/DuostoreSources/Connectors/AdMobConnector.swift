@@ -126,7 +126,8 @@ public struct AdMobConnector: SourceConnector {
         progress(1)
         return SourceSnapshot(adMob: AdMobData(
             currency: account.currency, timeZone: account.timeZone, apps: apps, days: days
-        ))
+        ), settledThrough: Self.yesterday(now(), in: account.timeZone)
+            .addingTimeInterval(-86400 * Double(Self.lateDays)))
     }
 
     /// The entered account, or the sign-in's only one.

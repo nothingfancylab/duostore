@@ -52,6 +52,46 @@ struct SourceSyncFlowTests {
         #expect(transport.inner.unscriptedRequests.isEmpty)
     }
 
+    /// A changed connection drops the running sync; whoever waits for it gets the end of the next one, never
+    /// "done" for a sync that read nothing.
+    @Test func aRefreshOutlivesASyncDroppedByAChangedConnection() async throws {
+        try secrets.save(Support.secret(), account: Support.account)
+        let transport = HoldingTransport()
+        let apps = Support.apps(1)
+        transport.hold(path: "/v1/apps")
+        let sync = make(transport)
+        let starting = Task { await sync.start() }
+        #expect(await Support.eventually { transport.isHolding })
+        let refresh = Task { try await sync.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+
+        // Another source is disconnected: the held sync is dropped, and a new one asks for the apps again.
+        try await sync.disconnect(.googlePlay)
+        Support.scriptSync(transport.inner, apps)
+        Support.scriptSync(transport.inner, apps)
+        transport.release()
+        try await refresh.value
+        await starting.value
+        #expect(await Support.row(sync)?.state == .synced)
+        #expect(try await sync.store.apps().count == 1)
+        await sync.stop()
+    }
+
+    @Test func aRefreshEndedByStopIsNotDone() async throws {
+        try secrets.save(Support.secret(), account: Support.account)
+        let transport = HoldingTransport()
+        transport.hold(path: "/v1/apps")
+        let sync = make(transport)
+        let starting = Task { await sync.start() }
+        #expect(await Support.eventually { transport.isHolding })
+        let refresh = Task { try await sync.refresh() }
+        try await Task.sleep(for: .milliseconds(50))
+        await sync.stop()
+        transport.release()
+        await #expect(throws: CancellationError.self) { try await refresh.value }
+        await starting.value
+    }
+
     /// Review focus 2.
     @Test func aRateLimitKeepsTheLastGoodDataAndWaits() async throws {
         try secrets.save(Support.secret(), account: Support.account)

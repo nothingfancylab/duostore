@@ -22,12 +22,17 @@ extension SourceSync: SourcesRepository {
         return rows
     }
 
-    /// Syncs every connected source, joining a sync that is already running. Throws `SourceFailure`
+    /// Syncs every connected source, joining a sync that is already running. When a changed connection drops
+    /// that sync, the one after it is joined, so a return means the sources were read. Throws `SourceFailure`
     /// with the first failure's sentence; the last good data stays.
     public func refresh() async throws {
-        guard !connections.isEmpty || !broken.isEmpty else { return }
-        if let sentence = await sync() {
-            throw SourceFailure(sentence)
+        while !connections.isEmpty || !broken.isEmpty {
+            let end = await sync()
+            if !end.isCancelled {
+                if let sentence = end.failure { throw SourceFailure(sentence) }
+                return
+            }
+            guard !isStopped else { throw CancellationError() }
         }
     }
 
@@ -100,7 +105,7 @@ extension SourceSync: ConnectionsRepository {
         snapshotStore.delete(kind)
         await store.clear(kind, through: stale)
         emit()
-        Task { _ = await self.sync() }
+        Task { await self.sync() }
     }
 
     /// Deletes the Keychain item first: if that fails nothing else changes. Then the connection and

@@ -1,8 +1,10 @@
 import Foundation
 
-/// A filter a source report may accept.
+/// A filter a source report may accept. The raw values are the MCP parameter names.
 public enum ReportFilter: String, CaseIterable, Sendable {
-    case range, app, store
+    case range
+    case app = "appId"
+    case store
 }
 
 /// What a report's rows stand for.
@@ -92,7 +94,7 @@ public struct SourceReportQuery: Hashable, Sendable {
         range ?? .last30Days
     }
 
-    /// Throws `SourceReportError.unsupportedFilter` for the first filter (range, app, store) the source lacks.
+    /// Throws `SourceReportError.unsupportedFilter` for the first filter (range, appId, store) the source lacks.
     public func validated() throws -> SourceReportQuery {
         let supported = SourceOffer.of(source).filters
         let given: [(ReportFilter, Bool)] = [

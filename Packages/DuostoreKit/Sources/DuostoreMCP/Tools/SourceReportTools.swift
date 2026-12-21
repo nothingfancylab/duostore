@@ -4,6 +4,7 @@ import Foundation
 extension ToolRouter {
     /// One source's own figures, never combined with another source's.
     func getSourceReport(_ args: Arguments) async throws -> ToolResult {
+        try args.onlyKeys(["source", "range", "appId", "store", "daily"], tool: "get_source_report")
         _ = try args.requiredString("source")
         guard let source = try SourceKind(rawValue: args.choice("source", SourceKind.allCases.map(\.rawValue))) else {
             throw ToolFailure(Message.cannotRead)

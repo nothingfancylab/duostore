@@ -6,6 +6,7 @@ struct SourceReportTests {
     @Test func offersMatchTheTable() {
         #expect(SourceOffer.of(.revenueCat).filters.isEmpty)
         #expect(SourceOffer.of(.adMob).filters == [.range, .app, .store])
+        #expect(ReportFilter.allCases.map(\.rawValue) == ["range", "appId", "store"])
         #expect(SourceOffer.of(.appStoreConnect).figures == ["netRevenue", "downloads", "rating"])
         #expect(SourceOffer.of(.googlePlay).estimated == ["estimatedSales"])
         #expect(SourceOffer.of(.firebaseAnalytics).scope == .perStream)
@@ -36,7 +37,7 @@ struct SourceReportTests {
             == "No data from AdMob yet. Connect it in Duostore's Sources screen, or wait for its first sync.")
         #expect(SourceReportError.unavailable.message == "Source reports are not available here.")
         #expect(SourceReportError.unsupportedFilter(source: .adMob, filter: .range, supported: [.app, .store]).message
-            == "AdMob does not support the `range` filter. Supported: app, store.")
+            == "AdMob does not support the `range` filter. Supported: appId, store.")
     }
 
     @Test func kpiCoverageDefaultsToNone() {

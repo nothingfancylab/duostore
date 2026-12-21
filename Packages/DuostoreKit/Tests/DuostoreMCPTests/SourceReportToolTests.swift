@@ -16,7 +16,7 @@ struct SourceReportToolTests {
         #expect(data["source"]?.stringValue == "adMob")
         #expect(data["scope"]?.stringValue == "perApp")
         #expect(data["filters"] == ["range": "30D", "appId": .null, "store": .null])
-        #expect(data["supportedFilters"] == ["range", "app", "store"])
+        #expect(data["supportedFilters"] == ["range", "appId", "store"])
         #expect(data["rows"]?.arrayValue?.isEmpty == false)
         #expect(data["notes"]?.arrayValue != nil)
     }
@@ -46,6 +46,26 @@ struct SourceReportToolTests {
         let outcome = await Harness().call("get_source_report", ["source": "stripe"])
         #expect(outcome.isError)
         #expect(outcome.text.contains("must be one of"))
+    }
+
+    @Test func unknownParameterIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "appStoreConnect", "app": "plumeroot"])
+        #expect(outcome.isError)
+        #expect(outcome.text
+            == "Parameter `app` is not used by get_source_report. Use: source, range, appId, store, daily.")
+    }
+
+    @Test func appStoreFilterNamesAppIdAsSupported() async {
+        let outcome = await Harness().call("get_source_report", ["source": "appStoreConnect", "store": "appStore"])
+        #expect(outcome.isError)
+        #expect(outcome.text.hasSuffix("Supported: range, appId."))
+    }
+
+    @Test func listSourcesOffersNameAppId() async throws {
+        let body = try await json(Harness().call("list_sources"))
+        let sources = try #require(body["data"]?["sources"]?.arrayValue)
+        let adMob = try #require(sources.first { $0["kind"]?.stringValue == "adMob" })
+        #expect(adMob["offers"]?["filters"] == ["range", "appId", "store"])
     }
 
     @Test func missingSourceIsRefused() async {

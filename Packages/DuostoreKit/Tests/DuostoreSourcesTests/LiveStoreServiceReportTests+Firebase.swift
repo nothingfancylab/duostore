@@ -78,6 +78,21 @@ extension LiveStoreServiceReportTests {
         #expect(try figure(apple.figures, "activeUsers").value == .value(20))
     }
 
+    @Test func firebaseStoreFilterThatKeepsNoStreamIsNotAvailableNotZero() async throws {
+        let store = try await store()
+        await store.replace(.firebaseAnalytics, with: SourceSnapshot(firebase: FirebaseAnalyticsData(
+            streams: [AnalyticsStream(id: "1002", name: "Ember Android", platform: "Android",
+                                      appID: "com.example.ember")],
+            days: [AnalyticsUsersRow(day: Self.day(12, 1), streamID: "1002", platform: "Android", activeUsers: 4,
+                                     newUsers: 1, sessions: 5)],
+            versions: []
+        )))
+        let report = try await store.sourceReport(query(.firebaseAnalytics, Self.day(12, 4), .thisMonth,
+                                                        store: .appStore))
+        #expect(report.rows.isEmpty)
+        #expect(report.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
+    }
+
     @Test func firebaseWithoutStreamsMatchesNoAppAndSaysWhy() async throws {
         let store = try await firebaseStore(streamsRead: false)
         let now = Self.day(12, 4)

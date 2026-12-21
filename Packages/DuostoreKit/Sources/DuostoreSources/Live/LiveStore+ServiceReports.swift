@@ -3,8 +3,8 @@ import Foundation
 
 /// The RevenueCat, AdMob and Firebase Analytics reports. RevenueCat's figures are for the whole project; AdMob's
 /// are per AdMob app and Firebase Analytics' per data stream, each row matched to a connected app when it can
-/// be. A row matched to no app counts in the totals unless an app filter is set. An app filter that keeps no
-/// row gives figures "not available from" the source, never zero.
+/// be. A row matched to no app counts in the totals unless an app filter is set. An app or store filter that keeps
+/// no row gives figures "not available from" the source, never zero.
 extension LiveStore {
     static let streamsNotRead = "Firebase Analytics could not read the property’s data streams, so no stream is "
         + "matched to an app"
@@ -23,6 +23,11 @@ extension LiveStore {
         case "android": .googlePlay
         default: nil
         }
+    }
+
+    /// Whether the query's filters keep no row: then the totals are not available, never zero.
+    private static func keepsNothing(_ query: SourceReportQuery, rowCount: Int) -> Bool {
+        rowCount == 0 && (query.app != nil || query.store != nil)
     }
 
     /// Whether a row of `store` matched to `app` is kept by the query's store and app filters.
@@ -47,10 +52,13 @@ extension LiveStore {
             let (value, original) = reportMoney(Decimal(metric.value), metrics.currency, from: .revenueCat)
             return ReportFigure(id: id, title: title, unit: unit, value: value, currency: currency, original: original)
         }
+        let period = metrics.metric("revenue")?.periodDays.flatMap { days in
+            days > 0 ? "Revenue is gross revenue over the last \(days) days." : nil
+        }
         return SourceReport(
             source: .revenueCat, query: query, scope: .project,
             asOf: metrics.metrics.compactMap(\.updatedAt).max(),
-            figures: figures, daily: [], rows: [], notes: [Self.wholeProject]
+            figures: figures, daily: [], rows: [], notes: [Self.wholeProject] + (period.map { [$0] } ?? [])
         )
     }
 
@@ -66,15 +74,15 @@ extension LiveStore {
             return DuostoreCore.ReportRow(app: matched, sourceID: app.appID, name: app.name, store: store,
                                           figures: adMobFigures(data, apps: [app.appID], days).figures)
         }
-        let total = adMobFigures(data, apps: query.app != nil && rows.isEmpty ? nil : Set(rows.map(\.sourceID)),
-                                 days)
+        let total = adMobFigures(data, apps: Self.keepsNothing(query, rowCount: rows.count)
+            ? nil : Set(rows.map(\.sourceID)), days)
         return SourceReport(
             source: .adMob, query: query, scope: .perApp, asOf: data.days.map(\.day).max(),
             figures: total.figures, daily: total.daily, rows: rows, notes: []
         )
     }
 
-    /// The estimates of the AdMob apps `apps`; not available when `apps` is nil (an app AdMob has none for).
+    /// The estimates of the AdMob apps `apps`; not available when `apps` is nil (filters that keep no app).
     private func adMobFigures(_ data: AdMobData, apps: Set<String>?, _ days: [Date]) -> Figures {
         var earnings = (value: Availability<Double>.notAvailable(from: .adMob), original: Money?.none)
         var impressions = Availability<Double>.notAvailable(from: .adMob)
@@ -121,7 +129,7 @@ extension LiveStore {
         let kept = (data.streams ?? Self.streamsFromRows(data.days)).map { usage($0, data, days: days) }.filter {
             Self.keeps(query, store: Self.reportStore(ofPlatform: $0.platform), app: $0.app)
         }
-        let total = usageFigures(query.app != nil && kept.isEmpty ? nil : kept, data.days, days)
+        let total = usageFigures(Self.keepsNothing(query, rowCount: kept.count) ? nil : kept, data.days, days)
         return SourceReport(
             source: .firebaseAnalytics, query: query, scope: .perStream, asOf: data.days.map(\.day).max(),
             figures: total.figures, daily: total.daily,
@@ -134,7 +142,7 @@ extension LiveStore {
         )
     }
 
-    /// The users of `streams`; not available when `streams` is nil (an app no stream is matched to).
+    /// The users of `streams`; not available when `streams` is nil (filters that keep no stream).
     private func usageFigures(_ streams: [StreamUsage]?, _ rows: [AnalyticsUsersRow], _ days: [Date]) -> Figures {
         let absent = Availability<Double>.notAvailable(from: .firebaseAnalytics)
         var values = (active: absent, new: absent, sessions: absent)

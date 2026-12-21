@@ -62,6 +62,11 @@ extension DemoWorld {
         }
     }
 
+    /// Whether the query's app or store filter keeps no row: then the totals are not available, never zero.
+    private func keepsNothing(_ rows: [AdRow], _ query: SourceReportQuery) -> Bool {
+        rows.isEmpty && (query.app != nil || query.store != nil)
+    }
+
     /// The rows the query's store and app filters keep.
     private func kept(_ rows: [AdRow], _ query: SourceReportQuery) -> [AdRow] {
         rows.filter { row in
@@ -96,7 +101,7 @@ extension DemoWorld {
                      countFigure("impressions", "Impressions", .value(shown.reduce(0, +)), estimated: true)],
                     [series("earnings", earned, range), series("impressions", shown, range)])
         }
-        let all = figures(query.app != nil && rows.isEmpty ? nil : rows)
+        let all = figures(keepsNothing(rows, query) ? nil : rows)
         return SourceReport(
             source: .adMob, query: query, scope: .perApp, asOf: days.last, figures: all.figures, daily: all.daily,
             rows: rows.map { row in
@@ -134,7 +139,7 @@ extension DemoWorld {
                     [series("activeUsers", active, range), series("newUsers", new, range),
                      series("sessions", sessions, range)])
         }
-        let all = figures(query.app != nil && rows.isEmpty ? nil : rows)
+        let all = figures(keepsNothing(rows, query) ? nil : rows)
         return SourceReport(
             source: .firebaseAnalytics, query: query, scope: .perStream,
             asOf: storeDataWaiting ? nil : days.last, figures: all.figures, daily: all.daily,

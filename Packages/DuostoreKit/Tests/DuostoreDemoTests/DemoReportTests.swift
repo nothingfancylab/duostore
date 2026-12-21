@@ -99,6 +99,21 @@ struct DemoReportTests {
         #expect(subscriptions > 0)
         #expect(try abs(number(report.figures[2]) - subscriptions * 4.99) < 0.01)
         #expect(report.rows.isEmpty)
+        #expect(report.notes == [
+            "RevenueCat gives these for the whole project, not per app or store",
+            "Revenue is gross revenue over the last 28 days."
+        ])
+    }
+
+    @Test func demoStoreFilterThatKeepsNoRowIsNotAvailable() throws {
+        var world = DemoWorld.make(.sample, now: fixedNow, seed: 1)
+        world.apps = world.apps.filter { !$0.isOn(.only(.googlePlay)) }
+        let ads = try world.sourceReport(query(.adMob, store: .googlePlay))
+        #expect(ads.rows.isEmpty)
+        #expect(ads.figures.map(\.value) == [.notAvailable(from: .adMob), .notAvailable(from: .adMob)])
+        let usage = try world.sourceReport(query(.firebaseAnalytics, store: .googlePlay))
+        #expect(usage.rows.isEmpty)
+        #expect(usage.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
     }
 
     @Test func demoAdMobHasAnUnmatchedRow() async throws {
@@ -146,18 +161,29 @@ struct DemoReportTests {
         ).kpis
         #expect(all[0].covers == Coverage(stores: [.appStore, .googlePlay], sources: [.appStoreConnect, .googlePlay]))
         #expect(all[1].covers == Coverage(stores: [], sources: [.revenueCat]))
-        #expect(all[2].covers == Coverage(stores: [.appStore], sources: [.appStoreConnect]))
+        // The demo tiles add every store's series the filter shows, so they cover every such store.
+        #expect(all[2].covers == Coverage(stores: [.appStore, .googlePlay], sources: [.appStoreConnect, .googlePlay]))
         #expect(all[3].covers == Coverage(stores: [.appStore, .googlePlay], sources: []))
         let play = try await metrics(.sample, now: midMonth).overview(
             MetricQuery(store: .only(.googlePlay), range: .last7Days, now: midMonth)
         ).kpis
-        #expect(play[0].covers == .none)
-        #expect(play[2].covers == .none)
+        let googlePlay = Coverage(stores: [.googlePlay], sources: [.googlePlay])
+        #expect(play[0].covers == googlePlay)
+        #expect(play[2].covers == googlePlay)
         #expect(play[3].covers == Coverage(stores: [.googlePlay], sources: []))
         let apple = try await metrics(.sample).overview(
             MetricQuery(store: .only(.appStore), range: .last7Days, now: fixedNow)
         ).kpis
+        let appStore = Coverage(stores: [.appStore], sources: [.appStoreConnect])
+        #expect(apple[0].covers == appStore)
+        #expect(apple[2].covers == appStore)
         #expect(apple[3].covers == Coverage(stores: [.appStore], sources: []))
+        // No day of this month is in a Google Play earnings report yet, but the demo tile still adds its series.
+        let thisMonth = try await metrics(.sample, now: midMonth).overview(
+            MetricQuery(store: .all, range: .thisMonth, now: midMonth)
+        ).kpis
+        #expect(thisMonth[0].covers
+            == Coverage(stores: [.appStore, .googlePlay], sources: [.appStoreConnect, .googlePlay]))
         let waiting = try await metrics(.firstSync).overview(
             MetricQuery(store: .all, range: .last30Days, now: fixedNow)
         ).kpis

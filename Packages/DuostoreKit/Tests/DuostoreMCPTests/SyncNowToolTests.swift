@@ -89,7 +89,21 @@ struct SyncNowToolTests {
             "When to use: before reading, when the data must be fresh; it fetches every connected source and "
                 + "changes nothing in any account."
         ))
-        #expect(text.contains("60 seconds"))
+        #expect(text.contains("45 seconds"))
+        #expect(text.contains(
+            "Duostore already syncs every 15 minutes; check `lastSync` in list_sources first and call sync_now only "
+                + "when the data must be newer."
+        ))
+        let index = DocRegistry().index()
+        #expect(index.contains("Returns \"running\" if it takes longer than 45 seconds."))
+    }
+
+    /// Common MCP clients give up on a request after 60 seconds, so `running` must come before that.
+    @Test func theAppWaitsAtMost45Seconds() {
+        let base = Demo.repositories(.sample, now: fixedNow)
+        let router = ToolRouter(repositories: base, docs: DocRegistry(), settings: InMemoryToolSettings(),
+                                activity: ActivityLog(now: { fixedNow }), isSampleData: true, now: { fixedNow })
+        #expect(router.syncTimeout == .seconds(45))
     }
 }
 
@@ -99,7 +113,7 @@ private struct Rig {
     let activity = ActivityLog(now: { fixedNow })
     let docs = DocRegistry()
 
-    init(sources: any SourcesRepository, syncTimeout: Duration = .seconds(60)) {
+    init(sources: any SourcesRepository, syncTimeout: Duration = .seconds(45)) {
         let base = Demo.repositories(.sample, now: fixedNow)
         let repositories = Repositories(
             apps: base.apps, metrics: base.metrics, reviews: base.reviews, sources: sources, mcp: base.mcp

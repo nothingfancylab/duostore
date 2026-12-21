@@ -44,7 +44,8 @@ public struct ToolRouter: Sendable {
     let activity: ActivityLog
     let isLive: @Sendable () -> Bool
     let now: @Sendable () -> Date
-    /// How long `sync_now` waits before it answers that the sync is still running.
+    /// How long `sync_now` waits before it answers that the sync is still running: under the 60 seconds after
+    /// which common MCP clients give up on a request.
     let syncTimeout: Duration
 
     init(
@@ -54,7 +55,7 @@ public struct ToolRouter: Sendable {
         activity: ActivityLog,
         isLive: @escaping @Sendable () -> Bool,
         now: @escaping @Sendable () -> Date,
-        syncTimeout: Duration = .seconds(60)
+        syncTimeout: Duration = .seconds(45)
     ) {
         self.repositories = repositories
         self.docs = docs

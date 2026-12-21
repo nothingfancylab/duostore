@@ -61,7 +61,9 @@ extension LiveStore {
                 let daily = Self.downloads(snapshot.sales, apps: set, days: days)
                 downloads = (.value(daily.reduce(0, +)), zip(days, daily).map { DayValue(day: $0, value: $1) })
             }
-            rating = appStoreRating(ids)
+            let mean = appStoreRating(ids)
+            rating = mean.value
+            notes += mean.note.map { [$0] } ?? []
         }
         return StoreFigures(
             figures: [
@@ -76,10 +78,14 @@ extension LiveStore {
         )
     }
 
-    /// The apps' mean rating weighted by count, as the Average rating tile has it.
-    private func appStoreRating(_ ids: [AppID]) -> Availability<Double> {
-        guard let ratings else { return .waiting(Self.waitingForRatings) }
-        return Self.weightedMean(ids.compactMap { ratings.apps[$0] }).map { .value($0) } ?? .waiting(Self.noRatings)
+    /// The apps' mean rating weighted by count, as the Average rating tile has it; not available, with a note,
+    /// when none of them has a rating.
+    private func appStoreRating(_ ids: [AppID]) -> (value: Availability<Double>, note: String?) {
+        guard let ratings else { return (.waiting(Self.waitingForRatings), nil) }
+        guard let mean = Self.weightedMean(ids.compactMap { ratings.apps[$0] }) else {
+            return (.notAvailable(from: .appStoreConnect), Self.noRatings + ".")
+        }
+        return (.value(mean), nil)
     }
 
     // MARK: - Google Play

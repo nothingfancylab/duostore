@@ -82,6 +82,8 @@ struct LiveStoreRatingsTests {
         #expect(kpi.value == .value("—"))
         #expect(kpi.sub == "No ratings yet")
         #expect(kpi.delta == nil)
+        // Nothing is counted, so the tile covers nothing.
+        #expect(kpi.covers == Coverage.none)
     }
 
     @Test func theHealthRowHasTheCurrentRatingOnly() async throws {

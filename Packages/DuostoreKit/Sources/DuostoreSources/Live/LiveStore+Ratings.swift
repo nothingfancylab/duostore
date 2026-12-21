@@ -21,8 +21,9 @@ extension LiveStore {
         }
         let rated = apps.compactMap { ratings.apps[$0.id] }
         guard let mean = Self.weightedMean(rated) else {
+            // Nothing is counted, so the tile covers nothing.
             return KPI(title: title, value: .value("—"), delta: nil, sub: Self.noRatings, spark: [],
-                       provenance: Self.ratingProvenance(ratings), covers: Self.ratingCoverage)
+                       provenance: Self.ratingProvenance(ratings))
         }
         let count = rated.reduce(0) { $0 + $1.count }
         let storefronts = Set(rated.flatMap(\.storefronts)).count

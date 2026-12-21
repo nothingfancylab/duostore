@@ -3,14 +3,16 @@ import Foundation
 
 /// One source's own report and offer as JSON.
 extension Encode {
-    /// `daily` adds `{<figureId>: [{day, value}]}`; without it the key is left out.
+    /// `daily` adds `{<figureId>: [{day, value}]}`; without it the key is left out. `asOf` is a day
+    /// ("2026-12-01") for the sources whose data is per day, and a time for RevenueCat, which gives one.
     static func sourceReport(_ report: SourceReport, daily: Bool) -> JSONValue {
         let supported = SourceOffer.of(report.source).filters
         let query = report.query
+        let figure = { (figure: ReportFigure) in Self.figure(figure, of: report.source) }
         var fields: [String: JSONValue] = [
             "source": .string(report.source.rawValue),
             "scope": .string(report.scope.rawValue),
-            "asOf": report.asOf.map(date) ?? .null,
+            "asOf": report.asOf.map(report.source == .revenueCat ? date : day) ?? .null,
             "filters": [
                 "range": supported.contains(.range) ? .string(query.effectiveRange.argumentName) : .null,
                 "appId": .optional(query.app?.rawValue),
@@ -18,7 +20,7 @@ extension Encode {
             ],
             "supportedFilters": filters(supported),
             "figures": .array(report.figures.map(figure)),
-            "rows": .array(report.rows.map(row)),
+            "rows": .array(report.rows.map { row($0, figure) }),
             "notes": .array(report.notes.map { .string($0) })
         ]
         if daily {
@@ -48,19 +50,21 @@ extension Encode {
         ]
     }
 
-    private static func figure(_ figure: ReportFigure) -> JSONValue {
-        [
+    /// Firebase Analytics' active users, a daily average, are rounded to one decimal as get_overview has them.
+    private static func figure(_ figure: ReportFigure, of source: SourceKind) -> JSONValue {
+        let isAverage = source == .firebaseAnalytics && figure.id == "activeUsers"
+        return [
             "id": .string(figure.id),
             "title": .string(figure.title),
             "unit": .string(figure.unit.rawValue),
-            "value": availability(figure.value, number),
+            "value": availability(figure.value, isAverage ? oneDecimal : number),
             "currency": .optional(figure.currency),
             "original": figure.original.map(money) ?? .null,
             "estimated": .bool(figure.estimated)
         ]
     }
 
-    private static func row(_ row: ReportRow) -> JSONValue {
+    private static func row(_ row: ReportRow, _ figure: (ReportFigure) -> JSONValue) -> JSONValue {
         [
             "appId": .optional(row.app?.rawValue),
             "sourceId": .string(row.sourceID),

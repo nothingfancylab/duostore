@@ -22,9 +22,14 @@ extension Encode {
             "platform": .string(usage.platform),
             "appId": .optional(usage.app?.rawValue),
             "activeUsersDaily": days(usage.activeUsers),
-            "activeUsersAverage": usage.averageActiveUsers.map { number(($0 * 10).rounded() / 10) } ?? .null,
+            "activeUsersAverage": usage.averageActiveUsers.map(oneDecimal) ?? .null,
             "newUsers": number(usage.newUsers),
             "sessions": number(usage.sessions)
         ]
+    }
+
+    /// An average rounded to one decimal, such as 26.7.
+    static func oneDecimal(_ value: Double) -> JSONValue {
+        number((value * 10).rounded() / 10)
     }
 }

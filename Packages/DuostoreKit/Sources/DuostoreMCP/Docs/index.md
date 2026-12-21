@@ -12,7 +12,7 @@ Duostore shows App Store and Google Play metrics and reviews that are stored on 
 - get_source_report: when to use: one source's own figures (App Store Connect, Google Play, RevenueCat, AdMob or Firebase Analytics), never combined with another source.
 - list_reviews: reviews by app, store, stars and reply state, newest first, paged.
 - list_saved_replies: the saved reply templates.
-- sync_now: when to use: before reading, when the data must be fresh; it fetches every connected source and changes nothing in any account. Returns "running" if it takes longer than 60 seconds.
+- sync_now: when to use: before reading, when the data must be fresh; it fetches every connected source and changes nothing in any account. Returns "running" if it takes longer than 45 seconds.
 - reply_to_review: send a reply to a review. Off unless the owner turns it on.
 - request_analytics_reports: turn on Apple's analytics reports (page views, traffic) in App Store Connect. Off unless the owner turns it on.
 

@@ -8,6 +8,8 @@ extension DemoWorld {
     static let currencyCode = "USD"
     static let reportWaitingNote = "Waiting for the first sync"
     static let wholeProject = "RevenueCat gives these for the whole project, not per app or store"
+    /// The days RevenueCat's "revenue" covers, as its overview gives them ("P28D").
+    static let revenuePeriodDays = 28
 
     /// Checks the filters, then that the source is connected in this scenario, then that the app exists.
     func sourceReport(_ query: SourceReportQuery) throws -> SourceReport {
@@ -56,7 +58,7 @@ extension DemoWorld {
         let latest = days.count - 1
         let subscribers = Double(all.reduce(0) { $0 + $1.subscribers[latest] })
         let trials = Double(all.reduce(0) { $0 + $1.trials[latest] })
-        let revenueDays = max(0, days.count - 28) ..< days.count
+        let revenueDays = max(0, days.count - Self.revenuePeriodDays) ..< days.count
         let revenue = Double(all.reduce(0) { total, series in
             total + revenueDays.reduce(0) { $0 + series.revenueCents[$1] }
         })
@@ -68,7 +70,9 @@ extension DemoWorld {
                 moneyFigure("mrr", "Monthly recurring revenue", .value(subscribers * 4.99)),
                 moneyFigure("revenue", "Revenue", .value(revenue / 100))
             ],
-            daily: [], rows: [], notes: [Self.wholeProject]
+            daily: [], rows: [], notes: [
+                Self.wholeProject, "Revenue is gross revenue over the last \(Self.revenuePeriodDays) days."
+            ]
         )
     }
 }

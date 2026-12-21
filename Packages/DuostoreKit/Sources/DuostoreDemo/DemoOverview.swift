@@ -94,26 +94,22 @@ extension DemoWorld {
             sub: "After store fees",
             spark: spark(daily, window.current, scale: 100),
             provenance: revenueProvenance(query),
-            covers: revenueCoverage(shown, query, window)
+            covers: storeCoverage(shown, query.store)
         )
     }
 
-    /// The stores whose exact proceeds are in the tile: Google Play only when its earnings reports cover a day of
-    /// the range, as the live tile has it. AdMob is never in it.
-    private func revenueCoverage(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> Coverage {
-        let through = Self.playEarningsThrough(now: query.now)
-        var stores: [Store] = []
-        var kinds: [SourceKind] = []
-        if shown.contains(where: { $0.isOn(.only(.appStore)) }), query.store.includes(.appStore) {
-            stores.append(.appStore)
-            kinds.append(.appStoreConnect)
+    /// The stores whose series a tile adds, in `Store.allCases` order: those the filter includes and a shown app
+    /// is on.
+    private func shownStores(_ shown: [DemoApp], _ filter: StoreFilter) -> [Store] {
+        Store.allCases.filter { store in
+            filter.includes(store) && shown.contains { $0.isOn(.only(store)) }
         }
-        let playCovered = window.current.contains { days[$0] <= through }
-        if shown.contains(where: { $0.isOn(.only(.googlePlay)) }), query.store.includes(.googlePlay), playCovered {
-            stores.append(.googlePlay)
-            kinds.append(.googlePlay)
-        }
-        return Coverage(stores: stores, sources: kinds)
+    }
+
+    /// The shown stores and their sources: what the revenue and downloads tiles add up. AdMob is never in them.
+    private func storeCoverage(_ shown: [DemoApp], _ filter: StoreFilter) -> Coverage {
+        let stores = shownStores(shown, filter)
+        return Coverage(stores: stores, sources: stores.map { $0 == .appStore ? .appStoreConnect : .googlePlay })
     }
 
     private func subscribersKPI(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> KPI {
@@ -151,7 +147,7 @@ extension DemoWorld {
             sub: "First-time installs",
             spark: spark(daily, window.current),
             provenance: downloadsProvenance(query),
-            covers: query.store.includes(.appStore) ? Coverage(stores: [.appStore], sources: [.appStoreConnect]) : .none
+            covers: storeCoverage(shown, query.store)
         )
     }
 
@@ -159,13 +155,6 @@ extension DemoWorld {
         let values = shown.compactMap { ratingHundredths($0, filter, at: index) }
         guard !values.isEmpty else { return nil }
         return Double(values.reduce(0, +)) / Double(values.count) / 100
-    }
-
-    /// The stores whose series the rating is the mean of, in `Store.allCases` order.
-    private func ratingStores(_ shown: [DemoApp], _ filter: StoreFilter) -> [Store] {
-        Store.allCases.filter { store in
-            filter.includes(store) && shown.contains { $0.isOn(.only(store)) }
-        }
     }
 
     private func ratingKPI(_ shown: [DemoApp], _ query: MetricQuery, _ window: DayWindow) -> KPI {
@@ -188,7 +177,8 @@ extension DemoWorld {
             sub: "Mean of the \(Format.count(Double(shown.count))) apps shown",
             spark: spark,
             provenance: ratingProvenance(query),
-            covers: current == nil ? .none : Coverage(stores: ratingStores(shown, query.store), sources: [])
+            // Ratings come from no connected source, so the rating covers stores only.
+            covers: current == nil ? .none : Coverage(stores: shownStores(shown, query.store), sources: [])
         )
     }
 

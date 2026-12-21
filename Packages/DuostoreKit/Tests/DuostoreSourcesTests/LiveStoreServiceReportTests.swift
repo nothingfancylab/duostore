@@ -93,9 +93,20 @@ struct LiveStoreServiceReportTests {
         #expect(report.figures.allSatisfy { !$0.estimated })
         #expect(report.rows.isEmpty)
         #expect(report.daily.isEmpty)
-        #expect(report.notes == [LiveStore.wholeProject])
+        #expect(report.notes == [LiveStore.wholeProject, "Revenue is gross revenue over the last 28 days."])
         #expect(report.asOf == overview.updatedAt)
         #expect(report.asOf == Self.day(12, 1).addingTimeInterval(7200))
+    }
+
+    @Test func revenueCatReportWithoutARevenuePeriodHasNoPeriodNote() async throws {
+        let store = try await store()
+        await store.replace(.revenueCat, with: SourceSnapshot(subscriptions: RevenueCatMetrics(
+            projectID: "proj0001", projectName: "Sample project", currency: "USD",
+            metrics: [RevenueCatMetric(id: "active_subscriptions", name: "Active Subscriptions", value: 120,
+                                       period: "P0D", updatedAt: nil)]
+        )))
+        let report = try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil))
+        #expect(report.notes == [LiveStore.wholeProject])
     }
 
     @Test func revenueCatReportRefusesAStoreFilter() async throws {
@@ -198,6 +209,19 @@ struct LiveStoreServiceReportTests {
         let play = try await store.sourceReport(query(.adMob, Self.day(12, 2), store: .googlePlay))
         #expect(play.rows.map(\.sourceID) == [Self.emberAd, Self.pebbleAd])
         #expect(try figure(play.figures, "earnings").value == .value(7.5))
+    }
+
+    @Test func adMobStoreFilterThatKeepsNoRowIsNotAvailableNotZero() async throws {
+        let store = try await adMobStore()
+        await store.replace(.adMob, with: SourceSnapshot(adMob: AdMobData(
+            currency: "EUR", timeZone: "America/Los_Angeles",
+            apps: [AdMobApp(appID: Self.emberAd, name: "Ember", platform: "ANDROID", storeID: Self.ember.rawValue)],
+            days: [AdMobDayRow(day: Self.day(11, 29), appID: Self.emberAd, earningsMicros: 4_000_000,
+                               impressions: 200)]
+        )))
+        let report = try await store.sourceReport(query(.adMob, Self.day(12, 2), store: .appStore))
+        #expect(report.rows.isEmpty)
+        #expect(report.figures.map(\.value) == [.notAvailable(from: .adMob), .notAvailable(from: .adMob)])
     }
 
     @Test func adMobMissingRatesWaitWithOriginal() async throws {

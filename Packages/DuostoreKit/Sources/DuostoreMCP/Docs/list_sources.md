@@ -21,7 +21,8 @@ The detail of a synced Google Play source says that Google Play gives only revie
 Duostore keeps the ones it has read since the first sync; with a reports address it also says how far Google's
 monthly earnings reports go, or why the report files cannot be read.
 The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
-or store; its apps list is empty, and the figures themselves are in get_overview's data.subscriptions.
+or store; its apps list is empty, and the figures themselves are in get_source_report (source "revenueCat") and in
+get_overview's data.subscriptions.
 The detail of a synced Firebase Analytics source says that Google Analytics can still change the last 3 days and
 that Duostore reads them again at every sync; when the property's data streams could not be read it also says that
 the numbers stay for the whole property and how to fix it. Its apps list is empty; the figures are in

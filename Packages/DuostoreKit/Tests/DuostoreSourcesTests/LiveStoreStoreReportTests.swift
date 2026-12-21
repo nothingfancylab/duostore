@@ -136,6 +136,15 @@ struct LiveStoreStoreReportTests {
         #expect(report.rows.map(\.sourceID) == [Self.loom.rawValue])
     }
 
+    @Test func appStoreWithoutAnyRatingIsNotAvailableAndSaysSo() async throws {
+        let store = try await appStoreStore()
+        await store.setRatings(StoreRatings(storefronts: ["us"], apps: [:]))
+        let report = try await store.sourceReport(query(.appStoreConnect, Self.at(12, 2)))
+        #expect(try figure(report, "rating").value == .notAvailable(from: .appStoreConnect))
+        #expect(report.notes.contains("No ratings yet."))
+        #expect(report.rows.allSatisfy { $0.figures.last?.value == .notAvailable(from: .appStoreConnect) })
+    }
+
     @Test func appStoreWithoutRatesWaitsForRevenueOnly() async throws {
         let store = try await appStoreStore(rates: false)
         let report = try await store.sourceReport(query(.appStoreConnect, Self.at(12, 2)))

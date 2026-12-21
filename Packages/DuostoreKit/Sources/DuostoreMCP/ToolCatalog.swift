@@ -51,6 +51,8 @@ public enum ToolCatalog {
                  "offset": integer("Reviews to skip. Default 0. Below 0 becomes 0.")
              ]),
         tool("list_saved_replies", "List the saved reply templates.", properties: [:]),
+        tool("sync_now", "Fetch fresh data from every connected source before reading. Changes nothing in any account.",
+             properties: [:]),
         tool(
             "reply_to_review",
             "Send a reply to a review. Off by default; on live data it posts publicly on the store.",

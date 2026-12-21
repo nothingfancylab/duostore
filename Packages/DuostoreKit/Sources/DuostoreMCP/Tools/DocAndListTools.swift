@@ -20,8 +20,13 @@ extension ToolRouter {
     }
 
     func listSources() async throws -> ToolResult {
-        let sources = try await repositories.sources.sources()
-        let rows = sources.map { source -> JSONValue in
+        let rows = try await sourceRows()
+        return ToolResult(data: ["sources": .array(rows)], summary: plural(rows.count, "source"))
+    }
+
+    /// One row per source, as list_sources gives them; sync_now returns the same rows.
+    func sourceRows() async throws -> [JSONValue] {
+        try await repositories.sources.sources().map { source -> JSONValue in
             [
                 "kind": .string(source.kind.rawValue),
                 "name": .string(source.kind.displayName),
@@ -35,7 +40,6 @@ extension ToolRouter {
                 "offers": Encode.offer(SourceOffer.of(source.kind))
             ]
         }
-        return ToolResult(data: ["sources": .array(rows)], summary: plural(rows.count, "source"))
     }
 
     private static func stateName(_ state: SyncState) -> String {

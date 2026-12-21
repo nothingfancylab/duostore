@@ -17,10 +17,8 @@ struct Arguments {
     /// Refuses the first key, in name order, that `tool` does not read, so a misspelt filter is never ignored.
     func onlyKeys(_ allowed: [String], tool: String) throws {
         guard let key = members.keys.sorted().first(where: { !allowed.contains($0) && $0 != "docHash" }) else { return }
-        throw ToolFailure(
-            "Parameter `\(key)` is not used by \(tool). Use: \(allowed.joined(separator: ", ")).",
-            summary: "Unknown parameter"
-        )
+        let use = allowed.isEmpty ? "It takes no parameters." : "Use: \(allowed.joined(separator: ", "))."
+        throw ToolFailure("Parameter `\(key)` is not used by \(tool). \(use)", summary: "Unknown parameter")
     }
 
     private func present(_ key: String) -> JSONValue? {

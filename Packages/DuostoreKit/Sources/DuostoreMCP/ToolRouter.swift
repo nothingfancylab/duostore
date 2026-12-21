@@ -44,6 +44,8 @@ public struct ToolRouter: Sendable {
     let activity: ActivityLog
     let isLive: @Sendable () -> Bool
     let now: @Sendable () -> Date
+    /// How long `sync_now` waits before it answers that the sync is still running.
+    let syncTimeout: Duration
 
     init(
         repositories: Repositories,
@@ -51,7 +53,8 @@ public struct ToolRouter: Sendable {
         settings: any ToolSettings,
         activity: ActivityLog,
         isLive: @escaping @Sendable () -> Bool,
-        now: @escaping @Sendable () -> Date
+        now: @escaping @Sendable () -> Date,
+        syncTimeout: Duration = .seconds(60)
     ) {
         self.repositories = repositories
         self.docs = docs
@@ -59,6 +62,7 @@ public struct ToolRouter: Sendable {
         self.activity = activity
         self.isLive = isLive
         self.now = now
+        self.syncTimeout = syncTimeout
     }
 
     /// The app's form: data is live unless it is known to be sample data, so a mistake shows as a refusal,
@@ -152,6 +156,7 @@ public struct ToolRouter: Sendable {
         case "read_doc": try readDoc(args)
         case "reply_to_review": try await replyToReview(args)
         case "request_analytics_reports": try await requestAnalyticsReports()
+        case "sync_now": try await syncNow(args)
         default: try await read(name, args)
         }
     }

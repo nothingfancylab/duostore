@@ -59,11 +59,11 @@ private final class Occupier {
         await fixture.server.stop()
     }
 
-    @Test func toolsListShowsReadDocAndTheSevenOnTools() async throws {
+    @Test func toolsListShowsReadDocAndTheEightOnTools() async throws {
         let fixture = try await Fixture.start(18820 ... 18822)
         let reply = try await fixture.rpc("tools/list")
         let names = (reply["result"]?["tools"]?.arrayValue ?? []).compactMap { $0["name"]?.stringValue }
-        #expect(names.count == 8)
+        #expect(names.count == 9)
         #expect(names.contains("read_doc"))
         #expect(!names.contains("reply_to_review"))
         await fixture.server.stop()

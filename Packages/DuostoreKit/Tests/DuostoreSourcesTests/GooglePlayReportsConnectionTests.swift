@@ -22,7 +22,8 @@ struct GooglePlayReportsConnectionTests {
         #expect(field.kind == .text)
         #expect(field.placeholder == "gs://pubsite_prod_0123456789/sales/")
         #expect(field.help.contains("Copy Cloud Storage URI"))
-        #expect(descriptor.steps.contains { $0.contains("View financial data") })
+        // Saving the address lists the earnings files, so it needs the permission also for installs only.
+        #expect(descriptor.steps.contains { $0.contains("View financial data") && $0.contains("installs only") })
         #expect(descriptor.note.contains("earnings"))
     }
 

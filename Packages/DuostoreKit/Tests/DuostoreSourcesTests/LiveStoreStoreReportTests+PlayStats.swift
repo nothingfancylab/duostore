@@ -3,8 +3,8 @@ import DuostoreCore
 import Foundation
 import Testing
 
-/// Google Play's installs, ratings and crash counts in its report. The last 7 days on Dec 20 are Dec 13–19; the
-/// installs files go through Dec 16 and the crash files through Dec 15.
+/// Google Play's installs, ratings and crash counts in its report. The last 7 days on Dec 20 are Dec 13–19; both
+/// apps' installs go through Dec 16 and Kiln's crashes through Dec 15.
 extension LiveStoreStoreReportTests {
     private static let absent = Availability<Double>.notAvailable(from: .googlePlay)
     private static let notPosted = Availability<Double>.waiting("Google Play has not posted these days yet")
@@ -18,7 +18,7 @@ extension LiveStoreStoreReportTests {
     }
 
     private static func rating(_ app: AppID, _ day: Date, _ key: String, _ total: Double?) -> PlayRatingRow {
-        PlayRatingRow(day: day, app: app, key: key, daily: nil, total: total)
+        PlayRatingRow(day: day, app: app, key: key, total: total)
     }
 
     private static let countryInstalls = [
@@ -42,13 +42,9 @@ extension LiveStoreStoreReportTests {
                 installs(kilnPackage, day(12, 16), "212", [6, 2, 53, 6]),
                 installs(emberPackage, day(12, 16), "9", [5, 1, 21, 5])
             ]),
-            ratings: PlayStatsTable(apps: [kilnPackage], rows: [
-                rating(kilnPackage, day(12, 15), "", 4.4), rating(kilnPackage, day(12, 14), "", 4.1),
-                rating(kilnPackage, day(12, 16), "", nil)
-            ]),
+            ratings: PlayStatsTable(apps: [kilnPackage], rows: [rating(kilnPackage, day(12, 15), "", 4.4)]),
             countryRatings: PlayStatsTable(apps: [emberPackage, kilnPackage], rows: [
-                rating(kilnPackage, day(12, 14), "DE", 4.6), rating(kilnPackage, day(12, 15), "DE", 4.7),
-                rating(emberPackage, day(12, 15), "DE", 2)
+                rating(emberPackage, day(12, 15), "DE", 2), rating(kilnPackage, day(12, 15), "DE", 4.7)
             ]),
             crashes: PlayStatsTable(apps: [kilnPackage], rows: [
                 PlayCrashRow(day: day(12, 10), app: kilnPackage, version: "212", crashes: 50, anrs: 50),
@@ -56,6 +52,18 @@ extension LiveStoreStoreReportTests {
                 PlayCrashRow(day: day(12, 15), app: kilnPackage, version: "210", crashes: 1, anrs: 0)
             ])
         )
+    }
+
+    /// Ember's installs go only through Dec 14, Kiln's through Dec 16.
+    private static func emberBehind() -> PlayStats {
+        var stats = stats()
+        stats.installs.rows.removeAll { $0.app == emberPackage && $0.day > day(12, 14) }
+        return stats
+    }
+
+    private static func behindNote(_ day: String) -> String {
+        "Google Play has posted some apps only through an earlier day (\(day)), so totals and the newest days are "
+            + "lower than they will be."
     }
 
     private func statsReport(
@@ -138,7 +146,7 @@ extension LiveStoreStoreReportTests {
     }
 
     @Test func aSnapshotWithoutStatisticsWaitsForTheNextSync() async throws {
-        let report = try await statsReport(nil, breakdown: .version)
+        let report = try await statsReport(nil, app: Self.kiln, breakdown: .version)
         #expect(values(report.figures, Self.statsIDs).allSatisfy { $0 == .waiting("Waiting for the next sync") })
         #expect(report.breakdown == BreakdownTable(.version, unread: .waiting("Waiting for the next sync")))
     }
@@ -188,11 +196,92 @@ extension LiveStoreStoreReportTests {
         #expect(!none.notes.contains(installsNote) && !none.notes.contains(crashNote))
     }
 
-    @Test func anAppWithAFileAndNoRowInTheRangeIsZero() async throws {
+    @Test func noInstallsFileAtAllSaysWhatToCheck() async throws {
+        let several = "Google Play has no installs file for these apps. If they have installs, check that the service "
+            + "account has “View app information” for all apps."
+        let one = "Google Play has no installs file for this app. If it has installs, check that the service account "
+            + "has “View app information” for all apps."
+        #expect(try await statsReport(PlayStats()).notes.filter { $0 == several }.count == 1)
+        #expect(try await statsReport(PlayStats(), app: Self.kiln).notes.contains(one))
+        let hint = { (report: SourceReport) in report.notes.contains { $0.contains("no installs file for th") } }
+        #expect(try await !hint(statsReport()))
+        // Files that were not read have their own sentence.
+        for state in [ReadState.notAllowed, .unreadable] {
+            #expect(try await !hint(statsReport(PlayStats(installsState: state))))
+        }
+    }
+
+    // MARK: - Apps posted through different days
+
+    @Test func eachAppGoesThroughItsOwnLastPostedDay() async throws {
+        let report = try await statsReport(Self.emberBehind())
+        let ids = ["installs", "uninstalls", "userInstalls", "activeDevices"]
+        #expect(values(report.rows[0].figures, ids) == [.value(11), .value(3), .value(10), .value(53)])
+        #expect(values(report.rows[1].figures, ids) == [.value(4), .value(1), .value(4), .value(20)])
+        // The active devices of Kiln on Dec 16 and of Ember on Dec 14.
+        #expect(values(report.figures, ids) == [.value(15), .value(4), .value(14), .value(73)])
+        #expect(try series(report, "installs") == [
+            DayValue(day: Self.day(12, 13), value: 7), DayValue(day: Self.day(12, 14), value: 4),
+            DayValue(day: Self.day(12, 15), value: 0), DayValue(day: Self.day(12, 16), value: 4)
+        ])
+        #expect(try series(report, "activeDevices").last == DayValue(day: Self.day(12, 16), value: 53))
+        #expect(report.notes.contains("Installs are read through Dec 16, 2026; Google posts them 3 to 7 days late."))
+        #expect(report.notes.filter { $0 == Self.behindNote("Dec 14, 2026") }.count == 1)
+        #expect(try await !statsReport().notes.contains { $0.hasPrefix("Google Play has posted some apps only") })
+
+        let countries = try #require(try await statsReport(Self.emberBehind(), breakdown: .country).breakdown)
+        #expect(values(countries.rows[0].figures, ids) == [.value(12), .value(4), .value(11), .value(62)])
+    }
+
+    @Test func anAppThatIsBehindEndsOnItsOwnDay() async throws {
+        let report = try await statsReport(Self.emberBehind(), app: Self.emberPackage, breakdown: .country)
+        #expect(try figure(report, "installs").value == .value(4))
+        #expect(try figure(report, "activeDevices").value == .value(20))
+        #expect(try series(report, "installs") == [
+            DayValue(day: Self.day(12, 13), value: 0), DayValue(day: Self.day(12, 14), value: 4)
+        ])
+        #expect(try #require(report.breakdown).rows[0].figures.prefix(4).map(\.value)
+            == [.value(4), .value(1), .value(4), .value(20)])
+        #expect(report.notes.contains("Installs are read through Dec 14, 2026; Google posts them 3 to 7 days late."))
+        #expect(!report.notes.contains { $0.hasPrefix("Google Play has posted some apps only") })
+        let noMoney = try await playStore(sales: GooglePlaySales(state: .notAllowed), stats: Self.emberBehind())
+            .sourceReport(SourceReportQuery(source: .googlePlay, range: .last7Days, app: Self.emberPackage,
+                                            store: nil, breakdown: nil, now: Self.at(12, 20)))
+        #expect(noMoney.asOf == Self.day(12, 14))
+    }
+
+    @Test func anAppWhoseDaysOfTheRangeAreNotPostedWaits() async throws {
+        // Dec 15–21 on Dec 22: Ember's last day is before it.
+        let report = try await statsReport(Self.emberBehind(), now: Self.at(12, 22))
+        #expect(values(report.rows[1].figures, ["installs", "uninstalls", "activeDevices"])
+            .allSatisfy { $0 == Self.notPosted })
+        #expect(values(report.figures, ["installs", "activeDevices"]) == [.value(4), .value(53)])
+
+        // A file without any row.
         var stats = Self.stats()
         stats.installs.rows.removeAll { $0.app == Self.emberPackage }
-        let row = try await statsReport(stats).rows[1]
-        #expect(values(row.figures, ["installs", "uninstalls", "activeDevices"]) == [.value(0), .value(0), Self.absent])
+        let all = try await statsReport(stats)
+        #expect(values(all.rows[1].figures, ["installs", "uninstalls", "userInstalls", "activeDevices"])
+            .allSatisfy { $0 == Self.notPosted })
+        #expect(try figure(all, "installs").value == .value(11))
+        let ember = try await statsReport(stats, app: Self.emberPackage, breakdown: .country)
+        #expect(try figure(ember, "installs").value == Self.notPosted)
+        #expect(try series(ember, "installs").isEmpty)
+        #expect(ember.breakdown == BreakdownTable(.country, unread: .waiting(LiveStore.playDaysNotPosted)))
+        #expect(!ember.notes.contains { $0.hasPrefix("Installs are read through") })
+    }
+
+    @Test func crashesGoThroughEachAppsOwnDayToo() async throws {
+        var stats = Self.stats()
+        stats.crashes.apps.append(Self.emberPackage)
+        stats.crashes.rows.append(
+            PlayCrashRow(day: Self.day(12, 13), app: Self.emberPackage, version: "9", crashes: 2, anrs: 0)
+        )
+        let report = try await statsReport(stats)
+        #expect(try figure(report, "crashes").value == .value(6))
+        #expect(report.notes.filter { $0 == Self.behindNote("Dec 13, 2026") }.count == 1)
+        let ember = try await statsReport(stats, app: Self.emberPackage)
+        #expect(try series(ember, "crashes") == [DayValue(day: Self.day(12, 13), value: 2)])
     }
 
     @Test func aMissingColumnTakesOnlyItsOwnFigure() async throws {
@@ -207,7 +296,7 @@ extension LiveStoreStoreReportTests {
 
     // MARK: - Rating
 
-    @Test func playRatingIsTheOverviewFilesNewestForOneApp() async throws {
+    @Test func playRatingIsTheOverviewFilesForOneApp() async throws {
         let note = "Google Play's files give no overall rating here; the country breakdown has each country's."
         let kiln = try await statsReport(app: Self.kiln)
         #expect(try figure(kiln, "rating").value == .value(4.4))
@@ -250,5 +339,14 @@ extension LiveStoreStoreReportTests {
             == [.value(5), .value(1), .value(4), Self.absent, Self.absent, Self.absent])
         #expect(table.rows[2].figures.map(\.value)
             == [Self.absent, Self.absent, Self.absent, Self.absent, .value(1), .value(0)])
+    }
+
+    @Test func playVersionsAreForOneApp() async throws {
+        let note = "Version codes belong to one app; choose one with appId for the version breakdown."
+        let all = try await statsReport(breakdown: .version)
+        #expect(all.breakdown == BreakdownTable(.version, unread: .notAvailable(from: .googlePlay)))
+        #expect(all.notes.filter { $0 == note }.count == 1)
+        #expect(try await !statsReport(app: Self.kiln, breakdown: .version).notes.contains(note))
+        #expect(try await !statsReport(breakdown: .country).notes.contains(note))
     }
 }

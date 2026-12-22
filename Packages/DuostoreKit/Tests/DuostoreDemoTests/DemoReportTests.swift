@@ -325,7 +325,7 @@ struct DemoGooglePlayReportTests {
             .version: ["installs", "uninstalls", "userInstalls", "activeDevices", "crashes", "anrs"]
         ]
         for app in [nil, "mapwren"] {
-            for breakdown in SourceOffer.of(.googlePlay).breakdowns {
+            for breakdown in SourceOffer.of(.googlePlay).breakdowns where app != nil || breakdown != .version {
                 let report = try await metrics(.sample).sourceReport(query(.googlePlay, app: app, breakdown: breakdown))
                 let table = try #require(report.breakdown)
                 #expect(table.breakdown == breakdown && table.rows.count > 1)
@@ -351,5 +351,14 @@ struct DemoGooglePlayReportTests {
         }
         let one = try await metrics(.sample).sourceReport(query(.googlePlay, app: "mapwren"))
         #expect(try (1 ... 5).contains(number(one.figures.first { $0.id == "rating" })))
+    }
+
+    @Test func demoGooglePlayVersionsAreForOneApp() async throws {
+        let note = "Version codes belong to one app; choose one with appId for the version breakdown."
+        let all = try await metrics(.sample).sourceReport(query(.googlePlay, breakdown: .version))
+        #expect(all.breakdown == BreakdownTable(.version, unread: .notAvailable(from: .googlePlay)))
+        #expect(all.notes.filter { $0 == note }.count == 1)
+        let one = try await metrics(.sample).sourceReport(query(.googlePlay, app: "mapwren", breakdown: .version))
+        #expect(!one.notes.contains(note))
     }
 }

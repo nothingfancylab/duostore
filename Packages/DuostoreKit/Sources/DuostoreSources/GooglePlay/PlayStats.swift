@@ -28,20 +28,19 @@ public struct PlayStatsRow: Equatable, Codable, Sendable {
     }
 }
 
-/// One day of one app's average rating, overall or in one country.
+/// One app's average rating on a day, overall or in one country.
 public struct PlayRatingRow: Equatable, Codable, Sendable {
     public let day: Date
     public let app: AppID
     /// A country code; empty in an overview file.
     public let key: String
-    public let daily: Double?
+    /// Google's "Total Average Rating"; nil when the file gives none for the day.
     public let total: Double?
 
-    public init(day: Date, app: AppID, key: String, daily: Double?, total: Double?) {
+    public init(day: Date, app: AppID, key: String, total: Double?) {
         self.day = day
         self.app = app
         self.key = key
-        self.daily = daily
         self.total = total
     }
 }
@@ -82,8 +81,9 @@ public struct PlayStats: Equatable, Codable, Sendable {
     public var installs: PlayStatsTable<PlayStatsRow>
     /// The same installs per app version.
     public var versionInstalls: PlayStatsTable<PlayStatsRow>
-    /// The overall rating, for apps with an overview file.
+    /// The newest overall rating of each app with an overview file.
     public var ratings: PlayStatsTable<PlayRatingRow>
+    /// The newest rating of each app and country.
     public var countryRatings: PlayStatsTable<PlayRatingRow>
     public var crashes: PlayStatsTable<PlayCrashRow>
     public var installsState: ReadState
@@ -139,8 +139,7 @@ enum PlayStatsRows {
     static func ratings(_ table: PlayReportTable, app: AppID, perCountry: Bool) throws -> [PlayRatingRow] {
         let total = "Total Average Rating"
         return try rows(table, dimension: perCountry ? dimension(table) : nil, required: [total]) { day, key, line in
-            PlayRatingRow(day: day, app: app, key: key, daily: number(table, "Daily Average Rating", line),
-                          total: number(table, total, line))
+            PlayRatingRow(day: day, app: app, key: key, total: number(table, total, line))
         }
     }
 

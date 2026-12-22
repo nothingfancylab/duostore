@@ -373,7 +373,8 @@ extension LiveStoreStoreReportTests {
         let report = try await playStore(sales: nil).sourceReport(query(.googlePlay, Self.at(12, 6)))
         #expect(report.figures.map(\.id) == SourceOffer.of(.googlePlay).figures)
         #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
-        #expect(report.notes == [LiveStore.playNoReportsAddress])
+        #expect(report.notes == ["Earnings, estimated sales, installs, ratings and crash counts need the reports "
+                + "address: add it in Sources › Google Play › Edit…"])
         #expect(report.asOf == nil)
     }
 }

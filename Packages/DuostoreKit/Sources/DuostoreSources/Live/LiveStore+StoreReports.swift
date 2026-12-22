@@ -109,7 +109,7 @@ extension LiveStore {
         }
         return SourceReport(
             source: .googlePlay, query: query, scope: .perApp,
-            asOf: Self.playAsOf(sales) ?? stats.installsThrough,
+            asOf: Self.playAsOf(sales) ?? stats.installsThrough(ids),
             figures: total.figures + stats.figures(ids), daily: total.daily + stats.daily(ids),
             rows: packages.map { app in
                 let shown = shownID(app.id)
@@ -121,7 +121,7 @@ extension LiveStore {
                     figures: playFigures(sales, ids: [app.id], days).figures + stats.figures([app.id])
                 )
             },
-            notes: [note] + total.notes + stats.notes(ids),
+            notes: [note] + total.notes + stats.notes(ids, query.breakdown),
             breakdown: query.breakdown.map { stats.breakdown($0, ids) }
         )
     }

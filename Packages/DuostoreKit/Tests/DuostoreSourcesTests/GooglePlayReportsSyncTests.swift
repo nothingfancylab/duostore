@@ -171,8 +171,8 @@ struct GooglePlayReportsSyncTests {
         let notes = GooglePlayConnector.notes(for: snapshot)
         #expect(notes.count == 2)
         #expect(notes.first?.hasPrefix("Earnings read through Nov 30, 2026.") == true)
-        #expect(notes.last == "Google Play did not let Duostore read installs and ratings. In Play Console › Users and "
-            + "permissions, give the service account “View app information” for all apps.")
+        #expect(notes.last == "Google Play did not let Duostore read installs, ratings and crash counts. In Play "
+            + "Console › Users and permissions, give the service account “View app information” for all apps.")
     }
 
     @Test func withoutAReportsAddressNoReportIsAskedFor() async throws {

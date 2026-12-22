@@ -11,8 +11,8 @@ extension LiveStore {
     static let playNotAllowed = "Google Play’s report files cannot be read yet. Give the service account "
         + "“View financial data, orders, and cancellation survey responses” in Play Console › Users and "
         + "permissions; Google can take up to a day to apply it."
-    static let playNoReportsAddress = "Earnings and estimated sales need the reports address: add it in Sources › "
-        + "Google Play › Edit…"
+    static let playNoReportsAddress = "Earnings, estimated sales, installs, ratings and crash counts need the reports "
+        + "address: add it in Sources › Google Play › Edit…"
     static let playUnreadable = "Duostore could not read Google Play’s report files: their columns are not the "
         + "ones it knows. Reviews still sync."
 

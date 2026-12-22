@@ -44,17 +44,21 @@ enum PlayStatsFixtures {
         "stats/\(kind)/\(kind)_\(package)_\(month)_\(dimension).csv"
     }
 
-    /// A Cloud Storage list with each name's generation.
-    static func listing(_ files: [(name: String, generation: String)]) -> Data {
+    /// A Cloud Storage list with each name's generation, if it has one.
+    static func listing(_ files: [(name: String, generation: String?)]) -> Data {
         GooglePlayFixtures.data([
-            "items": files.map { ["name": $0.name, "size": "100", "generation": $0.generation] }
+            "items": files.map { file in
+                ["name": file.name, "size": "100"].merging(
+                    file.generation.map { ["generation": $0] } ?? [:], uniquingKeysWith: { first, _ in first }
+                )
+            }
         ])
     }
 
     /// Lists `names` for one kind and package; every one has the generation `generation`.
     static func scriptListing(
         _ transport: ScriptedTransport, _ kind: String, _ names: [String] = [], package: String = "com.example.app",
-        generation: String = "1"
+        generation: String? = "1"
     ) {
         transport.enqueue(path: listPath, query: ["prefix": "stats/\(kind)/\(kind)_\(package)_"],
                           body: listing(names.map { ($0, generation) }))

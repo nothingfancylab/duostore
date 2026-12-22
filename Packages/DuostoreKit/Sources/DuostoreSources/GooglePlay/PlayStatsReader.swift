@@ -46,12 +46,12 @@ struct PlayStatsReader: Sendable {
             let files = try await files("ratings", [.overview, .country], months)
             await ratingFiles.keep(only: files.map(\.object))
             return try await (
-                table(files, .overview, ratingFiles, since: since) {
+                Self.newest(table(files, .overview, ratingFiles, since: since) {
                     try PlayStatsRows.ratings($0, app: $1, perCountry: false)
-                },
-                table(files, .country, ratingFiles, since: since) {
+                }),
+                Self.newest(table(files, .country, ratingFiles, since: since) {
                     try PlayStatsRows.ratings($0, app: $1, perCountry: true)
-                }
+                })
             )
         }
         stats.ratingsState = ratingsState
@@ -65,6 +65,15 @@ struct PlayStatsReader: Sendable {
         stats.crashesState = crashesState
         if let crashes { stats.crashes = crashes }
         return stats
+    }
+
+    /// Only the newest rating of each app and country; days without one do not count.
+    private static func newest(_ table: PlayStatsTable<PlayRatingRow>) -> PlayStatsTable<PlayRatingRow> {
+        let rated = table.rows.filter { $0.total != nil }
+        let newest = Dictionary(grouping: rated) { [$0.app.rawValue, $0.key] }
+            .compactMapValues { rows in rows.max { $0.day < $1.day } }
+        let rows = newest.sorted { $0.key.lexicographicallyPrecedes($1.key) }.map(\.value)
+        return PlayStatsTable(apps: table.apps, rows: rows)
     }
 
     /// The listed files of a kind, by package and month. Google lists by prefix, so another package's files can be

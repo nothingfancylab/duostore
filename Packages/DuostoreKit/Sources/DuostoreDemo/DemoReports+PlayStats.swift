@@ -6,6 +6,8 @@ import Foundation
 /// breakdown splits each count by fixed shares, so its rows add up to the totals.
 extension DemoWorld {
     static let playDaysNotPosted = "Google Play has not posted these days yet"
+    private static let playVersionsOfOneApp = "Version codes belong to one app; choose one with appId for the version "
+        + "breakdown."
     /// How many days the installs are behind.
     private static let playDaysLate = 4
 
@@ -63,16 +65,19 @@ extension DemoWorld {
         let hundredths = apps.count == 1 ? ratingHundredths(apps[0], .only(.googlePlay), at: end - 1) : nil
         let rating = hundredths.map { Double($0) / 100 }
         let isRead = kept != nil && !storeDataWaiting
+        // Two apps' version codes have nothing to do with each other.
+        let mixesVersions = breakdown == .version && apps.count > 1
+        let readNote = "Installs are read through \(Self.dayText(days[end - 1])); Google posts them 3 to 7 days late."
         return PlayStats(
             figures: Self.installCounts.map(figure) + [Self.ratingFigure(rating, missing: isRead ? nil : missing)]
                 + Self.crashCounts.map(figure),
             daily: missing != nil ? [] : all.map { id, _ in
                 ReportSeries(figureID: id, days: spark(daily[id] ?? [], posted))
             },
-            notes: isRead ? ["Installs are read through \(Self.dayText(days[end - 1])); Google posts them 3 to 7 days "
-                + "late."] : [],
+            notes: (isRead ? [readNote] : []) + (mixesVersions ? [Self.playVersionsOfOneApp] : []),
             breakdown: breakdown.map { breakdown in
-                missingPlayStats(kept, posted).map { BreakdownTable(breakdown, unread: $0) }
+                if mixesVersions { return BreakdownTable(breakdown, unread: .notAvailable(from: .googlePlay)) }
+                return missingPlayStats(kept, posted).map { BreakdownTable(breakdown, unread: $0) }
                     ?? playBreakdown(breakdown, total, rating)
             }
         )

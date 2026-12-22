@@ -68,8 +68,8 @@ struct PlayStatsRowsTests {
         let rows = try ratings([Fixtures.ratingsHeader(nil), "2026-12-01,com.example.app,4.50,4.21",
                                 "2026-12-02,com.example.app,,"])
         #expect(try rows == [
-            PlayRatingRow(day: Self.day("2026-12-01"), app: Self.app, key: "", daily: 4.5, total: 4.21),
-            PlayRatingRow(day: Self.day("2026-12-02"), app: Self.app, key: "", daily: nil, total: nil)
+            PlayRatingRow(day: Self.day("2026-12-01"), app: Self.app, key: "", total: 4.21),
+            PlayRatingRow(day: Self.day("2026-12-02"), app: Self.app, key: "", total: nil)
         ])
         let countries = try ratings([Fixtures.ratingsHeader("Country"), "2026-12-01,com.example.app,JP,,3.9"],
                                     perCountry: true)
@@ -167,6 +167,34 @@ struct PlayStatsReaderTests {
         #expect(stats.countryRatings.rows.map(\.total) == [4.1])
         #expect(stats.crashes.rows.map(\.crashes) == [3])
         #expect(transport.unscriptedRequests.isEmpty)
+    }
+
+    @Test func onlyTheNewestRatingOfAnAppAndCountryIsKept() async throws {
+        let transport = ScriptedTransport(), reader = try reader(transport)
+        let files = [
+            (Fixtures.name("ratings", 202_611, "country"), ["2026-11-29,com.example.app,FR,5,3.5",
+                                                            "2026-11-30,com.example.app,DE,5,4.9"]),
+            (Fixtures.name("ratings", 202_612, "country"), ["2026-12-15,com.example.app,DE,5,4.2",
+                                                            "2026-12-14,com.example.app,DE,5,4.1",
+                                                            "2026-12-16,com.example.app,DE,,",
+                                                            "2026-12-14,com.example.app,JP,,"])
+        ]
+        let overview = Fixtures.name("ratings", 202_612, "overview")
+        Fixtures.scriptListing(transport, "installs")
+        Fixtures.scriptListing(transport, "ratings", files.map(\.0) + [overview])
+        Fixtures.scriptListing(transport, "crashes")
+        for (name, lines) in files {
+            Fixtures.scriptFile(transport, name, Fixtures.csv([Fixtures.ratingsHeader("Country")] + lines))
+        }
+        Fixtures.scriptFile(transport, overview, Fixtures.csv([
+            Fixtures.ratingsHeader(nil), "2026-12-14,com.example.app,5,4.4", "2026-12-15,com.example.app,5,4.5",
+            "2026-12-16,com.example.app,,"
+        ]))
+        let stats = try await reader.read(now: Self.noon("2026-12-20"))
+        #expect(stats.ratings.rows.map(\.total) == [4.5])
+        #expect(stats.countryRatings.rows.map(\.key) == ["DE", "FR"])
+        #expect(stats.countryRatings.rows.map(\.total) == [4.2, 3.5])
+        #expect(stats.countryRatings.apps == [Self.app])
     }
 
     @Test func threeMonthsAreReadWhenThe31DaysTouchThree() async throws {
@@ -272,5 +300,35 @@ struct PlayStatsReaderTests {
         #expect(try await read("2", [name], "2026-12-20") == [3])
         #expect(downloads() == 3)
         #expect(transport.unscriptedRequests.isEmpty)
+    }
+
+    @Test func aFileThatDidNotParseIsReadAgainAtTheNextSync() async throws {
+        let transport = ScriptedTransport(), reader = try reader(transport)
+        let name = Fixtures.name("installs", 202_612, "country")
+        let unknown = Fixtures.csv(["Date,Package Name,Country,Other", "2026-12-14,com.example.app,DE,1"])
+        for body in [unknown, Self.countryFile(["2026-12-14"], installs: 4)] {
+            // The same generation both times.
+            Fixtures.scriptListing(transport, "installs", [name])
+            Fixtures.scriptListing(transport, "ratings")
+            Fixtures.scriptListing(transport, "crashes")
+            Fixtures.scriptFile(transport, name, body)
+        }
+        #expect(try await reader.read(now: Self.noon("2026-12-20")).installsState == .unreadable)
+        let stats = try await reader.read(now: Self.noon("2026-12-20"))
+        #expect(stats.installsState == .loaded)
+        #expect(stats.installs.rows.map(\.installs) == [4])
+    }
+
+    @Test func aFileWithoutAGenerationIsNotTakenFromMemory() async throws {
+        let transport = ScriptedTransport(), reader = try reader(transport)
+        let name = Fixtures.name("installs", 202_612, "country")
+        for installs in [1, 2] {
+            Fixtures.scriptListing(transport, "installs", [name], generation: nil)
+            Fixtures.scriptListing(transport, "ratings")
+            Fixtures.scriptListing(transport, "crashes")
+            Fixtures.scriptFile(transport, name, Self.countryFile(["2026-12-14"], installs: installs))
+            let stats = try await reader.read(now: Self.noon("2026-12-20"))
+            #expect(stats.installs.rows.map(\.installs) == [Double(installs)])
+        }
     }
 }

@@ -53,8 +53,9 @@ public struct GooglePlayConnector: SourceConnector {
             "In the same project, enable the Google Play Android Developer API.",
             "In Play Console › Users and permissions, invite the service account’s email and give it "
                 + "“View app information” for all apps and “Reply to reviews” for your apps.",
-            "For earnings, open the service account there and, under Account permissions, turn on “View financial "
-                + "data, orders, and cancellation survey responses”. Google can take up to a day to apply it.",
+            "To use a reports address, also for installs only, open the service account there and, under Account "
+                + "permissions, turn on “View financial data, orders, and cancellation survey responses”. Google can "
+                + "take up to a day to apply it.",
             "In Google Cloud, add a JSON key to the service account and download it."
         ],
         links: [

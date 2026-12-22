@@ -122,14 +122,6 @@ struct Arguments {
 }
 
 extension DateRangePreset {
-    var argumentName: String {
-        switch self {
-        case .last7Days: "7D"
-        case .last30Days: "30D"
-        case .thisMonth: "thisMonth"
-        }
-    }
-
     var summaryLabel: String {
         switch self {
         case .last7Days: "Last 7 days"

@@ -1,12 +1,10 @@
 import DuostoreCore
 import Foundation
 
-/// The Firebase Analytics report, and the rows it shares with the AdMob report (DemoReports+AdMob). Their numbers are
-/// invented but fixed: each app's and store's days come from a generator seeded by the app id and the store, so the
+/// The rows the AdMob (DemoReports+AdMob) and Firebase Analytics (DemoReports+Firebase) reports share. Their numbers
+/// are invented but fixed: each app's and store's days come from a generator seeded by the app id and the store, so the
 /// same world always gives the same report.
 extension DemoWorld {
-    static let streamsAddedUp = "Active users are a daily average per stream; streams are added together."
-
     /// One AdMob app or Firebase stream: the app it matches (nil for none), the store, and a value per world day.
     struct AdRow {
         let app: AppID?
@@ -24,7 +22,7 @@ extension DemoWorld {
     }
 
     /// FNV-1a, so the seed does not depend on Swift's per-run string hashing.
-    private static func seed(_ text: String) -> UInt64 {
+    static func seed(_ text: String) -> UInt64 {
         text.utf8.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x0000_0100_0000_01B3 }
     }
 
@@ -91,44 +89,5 @@ extension DemoWorld {
 
     func series(_ id: String, _ values: [Double], _ range: Range<Int>) -> ReportSeries {
         ReportSeries(figureID: id, days: zip(range, values).map { DayValue(day: days[$0], value: $1) })
-    }
-
-    // MARK: - Firebase Analytics
-
-    /// One row per data stream over the range; active users are the mean of a stream's days, streams are added.
-    func firebaseReport(_ query: SourceReportQuery, _ window: DayWindow) -> SourceReport {
-        let rows = kept(adRows(prefix: "firebase"), query)
-        let range = window.current
-        let figures = { (rows: [AdRow]?) -> (figures: [ReportFigure], daily: [ReportSeries]) in
-            guard let rows, !storeDataWaiting else {
-                let value = rows == nil
-                    ? Availability<Double>.notAvailable(from: .firebaseAnalytics)
-                    : .waiting(Self.reportWaitingNote)
-                return ([countFigure("activeUsers", "Active users", value),
-                         countFigure("newUsers", "New users", value),
-                         countFigure("sessions", "Sessions", value)], [])
-            }
-            let mean = { (row: AdRow) in
-                let values = range.map { row.activeUsers[$0] }
-                return values.reduce(0, +) / Double(max(values.count, 1))
-            }
-            let active = total(rows, \.activeUsers, range), new = total(rows, \.newUsers, range)
-            let sessions = total(rows, \.sessions, range)
-            return ([countFigure("activeUsers", "Active users", .value(rows.reduce(0) { $0 + mean($1) })),
-                     countFigure("newUsers", "New users", .value(new.reduce(0, +))),
-                     countFigure("sessions", "Sessions", .value(sessions.reduce(0, +)))],
-                    [series("activeUsers", active, range), series("newUsers", new, range),
-                     series("sessions", sessions, range)])
-        }
-        let all = figures(keepsNothing(rows, query) ? nil : rows)
-        return SourceReport(
-            source: .firebaseAnalytics, query: query, scope: .perStream,
-            asOf: storeDataWaiting ? nil : days.last, figures: all.figures, daily: all.daily,
-            rows: rows.map { row in
-                ReportRow(app: row.app, sourceID: row.sourceID, name: row.name, store: row.store,
-                          figures: figures([row]).figures)
-            },
-            notes: [Self.streamsAddedUp]
-        )
     }
 }

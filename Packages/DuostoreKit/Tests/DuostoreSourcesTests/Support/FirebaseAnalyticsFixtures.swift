@@ -31,12 +31,19 @@ enum FirebaseAnalyticsFixtures {
     }
 
     /// A report body with the headers of `dimensions` and `metrics`.
-    static func report(_ dimensions: [String], _ metrics: [String], rows: [([String], [String])]) -> Data {
+    /// A nil metric value is one Google left without a number.
+    static func report(
+        _ dimensions: [String], _ metrics: [String], rows: [([String], [String?])], metadata: [String: Any] = [:]
+    ) -> Data {
         GooglePlayFixtures.data([
+            "metadata": metadata,
             "dimensionHeaders": dimensions.map { ["name": $0] },
             "metricHeaders": metrics.map { ["name": $0, "type": "TYPE_INTEGER"] },
             "rows": rows.map { row in
-                ["dimensionValues": row.0.map { ["value": $0] }, "metricValues": row.1.map { ["value": $0] }]
+                [
+                    "dimensionValues": row.0.map { ["value": $0] },
+                    "metricValues": row.1.map { $0.map { ["value": $0] } ?? [:] }
+                ]
             },
             "rowCount": rows.count
         ])
@@ -73,8 +80,8 @@ enum FirebaseAnalyticsFixtures {
         ) }
     }
 
-    /// One whole sync: a token, the streams, the day report, the version report.
-    static func scriptSync(_ transport: ScriptedTransport, days: [String] = dayTexts(62), streams: Data? = streams()) {
+    /// A sync up to and including the version report, without the detail.
+    static func scriptUsers(_ transport: ScriptedTransport, days: [String] = dayTexts(62), streams: Data? = streams()) {
         transport.enqueue(path: GooglePlayFixtures.tokenPath, body: GooglePlayFixtures.tokenBody())
         if let streams {
             transport.enqueue(path: streamsPath, body: streams)
@@ -83,6 +90,89 @@ enum FirebaseAnalyticsFixtures {
         }
         transport.enqueue(path: reportPath, body: dayReport(days))
         transport.enqueue(path: reportPath, body: versionReport())
+    }
+
+    /// One whole sync: a token, the streams, the day report, the version report and the detail.
+    static func scriptSync(_ transport: ScriptedTransport, days: [String] = dayTexts(62), streams: Data? = streams()) {
+        scriptUsers(transport, days: days, streams: streams)
+        scriptDetail(transport)
+    }
+
+    // MARK: - The detail
+
+    static let windowMetrics = [
+        "activeUsers", "active7DayUsers", "active28DayUsers", "crashAffectedUsers", "crashFreeUsersRate"
+    ]
+    static let revenueMetrics = ["totalRevenue", "purchaseRevenue", "totalAdRevenue"]
+    static let cohortDimensions = ["cohort", "cohortNthDay"]
+
+    /// By stream: iOS 5 users with one crash, Android 4 without any. The property: 7 users.
+    static func windowReport(byStream: Bool) -> Data {
+        report(byStream ? ["streamId"] : [], windowMetrics, rows: byStream ? [
+            ([iosStream], ["5", "6", "9", "1", "0.8"]), ([androidStream], ["4", "4", "8", "0", "1"])
+        ] : [([], ["7", "8", "14", "1", "0.875"])])
+    }
+
+    static func revenueReport(metadata: [String: Any] = ["currencyCode": "USD"]) -> Data {
+        report(["date", "streamId"], revenueMetrics, rows: [
+            (["20261130", iosStream], ["3.5", "2.25", "1.25"])
+        ], metadata: metadata)
+    }
+
+    static func eventReport() -> Data {
+        report(["streamId", "eventName"], ["eventCount", "activeUsers"], rows: [
+            ([iosStream, "screen_view"], ["90", "5"]), ([androidStream, "screen_view"], ["40", "4"])
+        ])
+    }
+
+    /// `days`: the users per `cohortNthDay`, for each stream when `byStream`.
+    static func cohortReport(byStream: Bool, _ days: [(String, String)]) -> Data {
+        report(cohortDimensions + (byStream ? ["streamId"] : []), ["cohortActiveUsers"], rows: days.map { day in
+            (["first_sessions", day.0] + (byStream ? [iosStream] : []), [day.1])
+        })
+    }
+
+    static func scriptWindows(_ transport: ScriptedTransport, ranges: Int = 2) {
+        for _ in 0 ..< ranges {
+            transport.enqueue(path: reportPath, body: windowReport(byStream: true))
+            transport.enqueue(path: reportPath, body: windowReport(byStream: false))
+        }
+    }
+
+    static func scriptEvents(_ transport: ScriptedTransport, ranges: Int = 2) {
+        for _ in 0 ..< ranges {
+            transport.enqueue(path: reportPath, body: eventReport())
+        }
+    }
+
+    static func scriptRetention(_ transport: ScriptedTransport) {
+        transport.enqueue(path: reportPath, body: cohortReport(byStream: true, [("0000", "40"), ("0001", "10"),
+                                                                                ("0007", "4")]))
+        transport.enqueue(path: reportPath, body: cohortReport(byStream: false, [("0000", "50"), ("0001", "20"),
+                                                                                 ("0007", "5")]))
+    }
+
+    /// The windows, the revenue, the events and the retention. `ranges` is 2 on the 1st, when "this month" has no
+    /// day yet, and 3 on any other day.
+    static func scriptDetail(_ transport: ScriptedTransport, ranges: Int = 2) {
+        scriptWindows(transport, ranges: ranges)
+        transport.enqueue(path: reportPath, body: revenueReport())
+        scriptEvents(transport, ranges: ranges)
+        scriptRetention(transport)
+    }
+
+    /// The bodies of the reports asked for, in order.
+    static func reportBodies(_ transport: ScriptedTransport) -> [[String: Any]] {
+        transport.requests.filter { $0.url?.path == reportPath }.map(body)
+    }
+
+    static func names(_ body: [String: Any], _ field: String) -> [String] {
+        (body[field] as? [[String: String]] ?? []).compactMap { $0["name"] }
+    }
+
+    /// "2026-11-24…2026-11-30"; nil without `dateRanges`.
+    static func dates(_ body: [String: Any]) -> String? {
+        (body["dateRanges"] as? [[String: String]])?.first.map { "\($0["startDate"] ?? "")…\($0["endDate"] ?? "")" }
     }
 
     /// The JSON body of a request.

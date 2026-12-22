@@ -14,11 +14,9 @@ extension AdMobDetailRow: AdEarningRow {}
 /// requests from the detail per country, so they need a detail that could be read. A breakdown's rows come from
 /// the detail alone. Every figure is AdMob's estimate.
 extension LiveStore {
-    static let waitingForNextSync = "Waiting for the next sync"
     static let adDetailNotAllowed = "AdMob did not let Duostore read clicks, requests and breakdowns."
     static let adDetailUnreadable = "AdMob's clicks, requests and breakdowns could not be read this time. "
         + "Duostore tries again at the next sync."
-    static let unknownLabel = "Unknown"
 
     /// Summed earnings, in millionths of AdMob's currency, and impressions.
     private struct AdEarned {
@@ -67,8 +65,7 @@ extension LiveStore {
         }
         let apps = Set(rows.map(\.sourceID))
         let asOf = Self.lastDay(data.days.map(\.day), snapshot)
-        // A later day has not been read, which is not the same as a day without earnings.
-        let readDays = days.filter { day in asOf.map { day <= $0 } ?? false }
+        let readDays = Self.readDays(days, through: asOf)
         let isEmpty = Self.keepsNothing(query, rowCount: rows.count)
         let total = isEmpty
             ? adMobTotal(nil, .notAvailable(from: .adMob), readDays, data.currency)

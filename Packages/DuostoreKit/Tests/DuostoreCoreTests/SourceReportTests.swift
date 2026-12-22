@@ -15,7 +15,16 @@ struct SourceReportTests {
         #expect(ReportFilter.allCases.map(\.rawValue) == ["range", "appId", "store"])
         #expect(SourceOffer.of(.appStoreConnect).figures == ["netRevenue", "downloads", "rating"])
         #expect(SourceOffer.of(.googlePlay).estimated == ["estimatedSales"])
-        #expect(SourceOffer.of(.firebaseAnalytics).scope == .perStream)
+        let firebase = SourceOffer.of(.firebaseAnalytics)
+        #expect(firebase.scope == .perStream)
+        #expect(firebase.figures == [
+            "activeUsers", "newUsers", "sessions", "users", "users7Day", "users28Day", "crashFreeUsers",
+            "crashAffectedUsers", "retentionDay1", "retentionDay7", "revenue", "purchaseRevenue", "adRevenue"
+        ])
+        #expect(firebase.estimated.isEmpty)
+        #expect(firebase.daily == ["activeUsers", "newUsers", "sessions", "revenue", "purchaseRevenue", "adRevenue"])
+        #expect(firebase.breakdowns == [.event])
+        #expect(DateRangePreset.allCases.map(\.argumentName) == ["7D", "30D", "thisMonth"])
         #expect(SourceKind.allCases.allSatisfy { SourceOffer.of($0).source == $0 })
     }
 

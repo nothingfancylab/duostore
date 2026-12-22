@@ -3,7 +3,8 @@ import Foundation
 
 /// Firebase Analytics: the users of the Google Analytics property a Firebase project is linked to, read with a
 /// service account through the Google Analytics Data API, and the property's data streams through the Admin
-/// API, so a stream can be matched to a connected app by bundle ID or package name. Read-only.
+/// API, so a stream can be matched to a connected app by bundle ID or package name. Retention, crashes, revenue
+/// and events are in FirebaseAnalyticsConnector+Detail. Read-only.
 public struct FirebaseAnalyticsConnector: SourceConnector {
     /// Days of users kept: the longest range shown (30 days or a month) and the one before it.
     static let dayCount = 62
@@ -42,7 +43,8 @@ public struct FirebaseAnalyticsConnector: SourceConnector {
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .firebaseAnalytics),
         note: "Reads the active users, new users and sessions of the Google Analytics property your Firebase "
             + "project sends its data to, per app stream, and which app versions the last \(adoptionDays) days’ "
-            + "users had. It only reads; nothing is written to Google.",
+            + "users had. Also retention, crash-free users, revenue and events, which show over MCP. It only reads; "
+            + "nothing is written to Google.",
         steps: [
             "In Google Cloud, choose a service account of a project of yours (IAM & Admin › Service accounts), "
                 + "or create one. The one you made for Google Play works too.",
@@ -112,7 +114,7 @@ public struct FirebaseAnalyticsConnector: SourceConnector {
         _ = try await report(start: "yesterday", end: "yesterday", dimensions: [], metrics: ["activeUsers"], limit: 1)
     }
 
-    /// The streams (none when the Admin API cannot be read), the days not read yet, then the versions.
+    /// The streams (none when the Admin API cannot be read), the days not read yet, the versions, then the detail.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         let streams: [AnalyticsStream]?
         do {
@@ -123,14 +125,16 @@ public struct FirebaseAnalyticsConnector: SourceConnector {
         }
         progress(0.2)
         let days = try await dayRows()
-        progress(0.8)
+        progress(0.5)
         let versions = try await report(
             start: "\(Self.adoptionDays)daysAgo", end: "yesterday",
             dimensions: Self.versionDimensions, metrics: ["activeUsers"]
         ).map { AnalyticsVersionRow(streamID: $0.dimensions[0], version: $0.dimensions[1], activeUsers: $0.metrics[0]) }
+        progress(0.6)
+        let detail = try await detail()
         progress(1)
         return SourceSnapshot(
-            firebase: FirebaseAnalyticsData(streams: streams, days: days, versions: versions),
+            firebase: FirebaseAnalyticsData(streams: streams, days: days, versions: versions, detail: detail),
             settledThrough: UTCDays.settled(now(), lateDays: Self.lateDays)
         )
     }
@@ -166,7 +170,7 @@ public struct FirebaseAnalyticsConnector: SourceConnector {
         do {
             return try await client.report(
                 property: propertyID, start: start, end: end, dimensions: dimensions, metrics: metrics, limit: limit
-            )
+            ).rows
         } catch SourceError.http(status: 400, _), SourceError.http(status: 404, _) {
             throw Self.unknownProperty(propertyID)
         }

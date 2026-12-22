@@ -13,6 +13,14 @@ public struct GoogleAnalyticsClient: Sendable {
     struct Row: Equatable {
         let dimensions: [String]
         let metrics: [Double]
+        /// The value of the report's optional metric; nil when Google gave no number.
+        var optional: Double?
+    }
+
+    struct Report: Equatable {
+        var rows: [Row] = []
+        /// The currency of the money metrics, when Google names it.
+        var currency: String?
     }
 
     private let tokens: GooglePlayTokenSource
@@ -35,17 +43,44 @@ public struct GoogleAnalyticsClient: Sendable {
     }
 
     /// Every row of one report over `start`...`end` ("YYYY-MM-DD", "yesterday" or "NdaysAgo", in the
-    /// property's time zone), page by page. A row whose values do not match the headers fails the report.
+    /// property's time zone). `optional` is one more metric, which may come without a number; money metrics are
+    /// asked for in `currency`.
     func report(
-        property: String, start: String, end: String, dimensions: [String], metrics: [String], limit: Int = pageSize
-    ) async throws -> [Row] {
-        var rows: [Row] = []
+        property: String, start: String, end: String, dimensions: [String], metrics: [String],
+        optional: String? = nil, currency: String? = nil, limit: Int = pageSize
+    ) async throws -> Report {
+        try await pages(property, GARunReportRequest(
+            dateRanges: [.init(startDate: start, endDate: end)], currencyCode: currency,
+            dimensions: dimensions.map { .init(name: $0) },
+            metrics: (metrics + [optional].compactMap(\.self)).map { .init(name: $0) }
+        ), hasOptional: optional != nil, limit: limit)
+    }
+
+    /// The users whose first session was on `first`...`last` ("YYYY-MM-DD"), by how many of them were active on
+    /// each of the days 0 to 7 after it (`cohortNthDay`, "0000" to "0007"). `dimensions` must include `cohort`.
+    func cohort(property: String, first: String, last: String, dimensions: [String]) async throws -> [Row] {
+        let cohort = GARunReportRequest.Cohort(
+            name: "first_sessions", dimension: "firstSessionDate", dateRange: .init(startDate: first, endDate: last)
+        )
+        return try await pages(property, GARunReportRequest(
+            cohortSpec: .init(
+                cohorts: [cohort],
+                cohortsRange: .init(granularity: "DAILY", startOffset: 0, endOffset: 7)
+            ),
+            dimensions: dimensions.map { .init(name: $0) }, metrics: [.init(name: "cohortActiveUsers")]
+        ), hasOptional: false, limit: Self.pageSize).rows
+    }
+
+    /// Every page of one report. A row whose values do not match the headers fails it, and so does a restriction
+    /// on one of its metrics: Google does not say what value a restricted metric then has.
+    private func pages(
+        _ property: String, _ report: GARunReportRequest, hasOptional: Bool, limit: Int
+    ) async throws -> Report {
+        let dimensions = report.dimensions.map(\.name), metrics = report.metrics.map(\.name)
+        var body = report, result = Report()
         for page in 0 ..< Self.maxPages {
-            let body = GARunReportRequest(
-                dateRanges: [.init(startDate: start, endDate: end)],
-                dimensions: dimensions.map { .init(name: $0) }, metrics: metrics.map { .init(name: $0) },
-                limit: String(limit), offset: String(page * limit)
-            )
+            body.limit = String(limit)
+            body.offset = String(page * limit)
             var request = try URLRequest(url: url(dataURL, "/v1beta/properties/\(property):runReport", property))
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -55,12 +90,18 @@ public struct GoogleAnalyticsClient: Sendable {
                   (response.dimensionHeaders ?? []).map(\.name) == dimensions,
                   (response.metricHeaders ?? []).map(\.name) == metrics
             else { throw SourceError.badResponse }
+            guard !(response.metadata?.restrictedMetrics ?? []).contains(where: metrics.contains) else {
+                throw SourceError.forbidden
+            }
+            result.currency = response.metadata?.currencyCode ?? result.currency
             let pageRows = response.rows ?? []
             for row in pageRows {
-                try rows.append(Self.row(row, dimensions: dimensions.count, metrics: metrics.count))
+                try result.rows.append(Self.row(
+                    row, dimensions: dimensions.count, metrics: metrics.count, hasOptional: hasOptional
+                ))
             }
-            guard limit == Self.pageSize, pageRows.count == limit, rows.count < response.rowCount ?? 0 else {
-                return rows
+            guard limit == Self.pageSize, pageRows.count == limit, result.rows.count < response.rowCount ?? 0 else {
+                return result
             }
         }
         throw SourceError.badResponse
@@ -125,13 +166,15 @@ public struct GoogleAnalyticsClient: Sendable {
         }
     }
 
-    private static func row(_ row: GARow, dimensions: Int, metrics: Int) throws -> Row {
+    /// `metrics` counts the optional one, which is the last.
+    private static func row(_ row: GARow, dimensions: Int, metrics: Int, hasOptional: Bool) throws -> Row {
         let names = (row.dimensionValues ?? []).map { $0.value ?? "" }
-        let values = (row.metricValues ?? []).map { $0.value.flatMap(Double.init) }
+        var values = (row.metricValues ?? []).map { $0.value.flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } }
         guard names.count == dimensions, values.count == metrics else { throw SourceError.badResponse }
-        let numbers = values.compactMap(\.self).filter(\.isFinite)
-        guard numbers.count == metrics else { throw SourceError.badResponse }
-        return Row(dimensions: names, metrics: numbers)
+        let optional = hasOptional ? values.removeLast() : nil
+        let numbers = values.compactMap(\.self)
+        guard numbers.count == values.count else { throw SourceError.badResponse }
+        return Row(dimensions: names, metrics: numbers, optional: optional)
     }
 }
 
@@ -147,12 +190,32 @@ struct GARunReportRequest: Encodable {
         let name: String
     }
 
-    let dateRanges: [DateRange]
+    struct Cohort: Encodable {
+        let name: String
+        let dimension: String
+        let dateRange: DateRange
+    }
+
+    struct CohortsRange: Encodable {
+        let granularity: String
+        let startOffset: Int
+        let endOffset: Int
+    }
+
+    struct CohortSpec: Encodable {
+        let cohorts: [Cohort]
+        let cohortsRange: CohortsRange
+    }
+
+    /// Nil, and then left out, for a cohort report, which has its dates in `cohortSpec`.
+    var dateRanges: [DateRange]?
+    var cohortSpec: CohortSpec?
+    var currencyCode: String?
     let dimensions: [Name]
     let metrics: [Name]
     /// int64 values are strings in Google's JSON.
-    let limit: String
-    let offset: String
+    var limit = ""
+    var offset = ""
 }
 
 struct GARunReportResponse: Decodable {
@@ -164,6 +227,25 @@ struct GARunReportResponse: Decodable {
     let metricHeaders: [Header]?
     let rows: [GARow]?
     let rowCount: Int?
+    let metadata: GAReportMetadata?
+}
+
+struct GAReportMetadata: Decodable {
+    struct Restrictions: Decodable {
+        let activeMetricRestrictions: [Restriction]?
+    }
+
+    struct Restriction: Decodable {
+        let metricName: String?
+    }
+
+    let currencyCode: String?
+    let schemaRestrictionResponse: Restrictions?
+
+    /// The metrics the account may not see.
+    var restrictedMetrics: [String] {
+        (schemaRestrictionResponse?.activeMetricRestrictions ?? []).compactMap(\.metricName)
+    }
 }
 
 struct GARow: Decodable {

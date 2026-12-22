@@ -49,6 +49,15 @@ public enum DateRangePreset: String, CaseIterable, Hashable, Sendable {
         case .thisMonth: "This month"
         }
     }
+
+    /// The name used over MCP and in stored data.
+    public var argumentName: String {
+        switch self {
+        case .last7Days: "7D"
+        case .last30Days: "30D"
+        case .thisMonth: "thisMonth"
+        }
+    }
 }
 
 public struct AppID: Hashable, Codable, Sendable {

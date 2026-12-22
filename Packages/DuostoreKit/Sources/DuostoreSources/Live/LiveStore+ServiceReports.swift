@@ -1,16 +1,15 @@
 import DuostoreCore
 import Foundation
 
-/// The RevenueCat and Firebase Analytics reports, and what they share with the AdMob report
-/// (LiveStore+AdMobReport). RevenueCat's figures are for the whole project; AdMob's are per AdMob app and Firebase
-/// Analytics' per data stream, each row matched to a connected app when it can be. A row matched to no app counts
+/// The RevenueCat report, and what the AdMob (LiveStore+AdMobReport) and Firebase Analytics
+/// (LiveStore+FirebaseReport) reports share. RevenueCat's figures are for the whole project; AdMob's are per AdMob
+/// app and Firebase Analytics' per data stream, each row matched to a connected app when it can be. A row matched to no
+/// app counts
 /// in the totals unless an app filter is set. An app or store filter that keeps no row gives figures "not available
 /// from" the source, never zero.
 extension LiveStore {
-    static let streamsNotRead = "Firebase Analytics could not read the property’s data streams, so no stream is "
-        + "matched to an app"
-    static let noDayYet = "No day of this range is over yet"
-    static let streamsAddedUp = "Active users are a daily average per stream; streams are added together."
+    static let waitingForNextSync = "Waiting for the next sync"
+    static let unknownLabel = "Unknown"
 
     /// A report's figures and their daily series.
     struct Figures {
@@ -35,6 +34,12 @@ extension LiveStore {
     /// Whether a row of `store` matched to `app` is kept by the query's store and app filters.
     static func keeps(_ query: SourceReportQuery, store: Store?, app: AppID?) -> Bool {
         (query.store.map { $0 == store } ?? true) && (query.app.map { $0 == app } ?? true)
+    }
+
+    /// The range's days up to `asOf`. A later day has not been read, which is not the same as a day of zero, so a
+    /// daily series leaves it out.
+    static func readDays(_ days: [Date], through asOf: Date?) -> [Date] {
+        days.filter { day in asOf.map { day <= $0 } ?? false }
     }
 
     // MARK: - RevenueCat
@@ -63,62 +68,6 @@ extension LiveStore {
             source: .revenueCat, query: query, scope: .project,
             asOf: metrics.metrics.compactMap(\.updatedAt).max(),
             figures: figures, daily: [], rows: [], notes: [Self.wholeProject, period, unlistedNote].compactMap(\.self)
-        )
-    }
-
-    // MARK: - Firebase Analytics
-
-    /// One row per data stream over the range's days. A stream's active users are the mean of its daily active
-    /// users; the total adds the streams' means together, and the daily series adds the streams' days.
-    func firebaseReport(
-        _ data: FirebaseAnalyticsData, _ snapshot: SourceSnapshot, _ query: SourceReportQuery
-    ) -> SourceReport {
-        let days = DayRanges(query.effectiveRange, now: query.now).current
-        let kept = (data.streams ?? Self.streamsFromRows(data.days)).map { usage($0, data, days: days) }.filter {
-            Self.keeps(query, store: Self.reportStore(ofPlatform: $0.platform), app: $0.app)
-        }
-        let total = usageFigures(Self.keepsNothing(query, rowCount: kept.count) ? nil : kept, data.days, days)
-        return SourceReport(
-            source: .firebaseAnalytics, query: query, scope: .perStream,
-            asOf: Self.lastDay(data.days.map(\.day), snapshot),
-            figures: total.figures, daily: total.daily,
-            rows: kept.map { usage in
-                DuostoreCore.ReportRow(app: usage.app, sourceID: usage.streamID, name: usage.name,
-                                       store: Self.reportStore(ofPlatform: usage.platform),
-                                       figures: usageFigures([usage], data.days, days).figures)
-            },
-            notes: [Self.streamsAddedUp] + (data.streams == nil ? [Self.streamsNotRead] : [])
-        )
-    }
-
-    /// The users of `streams`; not available when `streams` is nil (filters that keep no stream).
-    private func usageFigures(_ streams: [StreamUsage]?, _ rows: [AnalyticsUsersRow], _ days: [Date]) -> Figures {
-        let absent = Availability<Double>.notAvailable(from: .firebaseAnalytics)
-        var values = (active: absent, new: absent, sessions: absent)
-        var series = (active: [DayValue](), new: [DayValue](), sessions: [DayValue]())
-        if let streams {
-            let ids = Set(streams.map(\.streamID)), shown = Set(days)
-            let byDay = Dictionary(grouping: rows.filter { ids.contains($0.streamID) && shown.contains($0.day) },
-                                   by: \.day)
-            let daily = { (value: (AnalyticsUsersRow) -> Double) in
-                days.map { day in DayValue(day: day, value: (byDay[day] ?? []).reduce(0) { $0 + value($1) }) }
-            }
-            // On the 1st "this month" has no day yet: a mean of no days is not zero users.
-            values = (days.isEmpty ? .waiting(Self.noDayYet)
-                : .value(streams.reduce(0) { $0 + ($1.averageActiveUsers ?? 0) }),
-                .value(streams.reduce(0) { $0 + $1.newUsers }),
-                .value(streams.reduce(0) { $0 + $1.sessions }))
-            series = (daily(\.activeUsers), daily(\.newUsers), daily(\.sessions))
-        }
-        return Figures(
-            figures: [
-                ReportFigure(id: "activeUsers", title: "Active users", unit: .count, value: values.active),
-                ReportFigure(id: "newUsers", title: "New users", unit: .count, value: values.new),
-                ReportFigure(id: "sessions", title: "Sessions", unit: .count, value: values.sessions)
-            ],
-            daily: [ReportSeries(figureID: "activeUsers", days: series.active),
-                    ReportSeries(figureID: "newUsers", days: series.new),
-                    ReportSeries(figureID: "sessions", days: series.sessions)]
         )
     }
 }

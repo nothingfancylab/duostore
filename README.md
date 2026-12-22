@@ -74,7 +74,7 @@
 | **App Store Connect** | Apps, version status, reviews and replies, downloads, net revenue, ratings, page views and traffic sources | [Guide](docs/connect/app-store-connect.md) |
 | **Google Play** | Reviews and replies | [Guide](docs/connect/google-play.md) |
 | **RevenueCat** | Active subscriptions, trials, MRR, 28-day revenue | [Guide](docs/connect/revenuecat.md) |
-| **Firebase Analytics** | Active users, new users and sessions per stream, version adoption | [Guide](docs/connect/firebase-analytics.md) |
+| **Firebase Analytics** | Active users, new users and sessions per stream, version adoption; retention, crash-free users, revenue and events over MCP | [Guide](docs/connect/firebase-analytics.md) |
 | **AdMob** | Estimated ad earnings, impressions, clicks and ad requests, by country, ad unit and format over MCP | [Guide](docs/connect/admob.md) |
 
 ## ✦ Screens
@@ -167,7 +167,7 @@ Closing the window does not quit Duostore. It keeps running in the menu bar, so 
 | App Store Connect: apps, version status, reviews and replies, downloads, net revenue, ratings, page views and traffic sources | A signed and notarized download on the Releases page, and updates from inside the app |
 | Google Play: reviews and replies, earnings in net revenue | Google Play version status, downloads and ratings |
 | RevenueCat: subscriptions, trials, MRR and revenue | Apple Search Ads and Google Ads: ad spend, installs and conversions |
-| Firebase Analytics: active users, new users, sessions and version adoption | Crashes: Firebase Crashlytics has no public API, so crash data waits for another source |
+| Firebase Analytics: active users, new users, sessions and version adoption; retention, crash-free users, revenue and events over MCP | Crash reports: Firebase Crashlytics has no public API, so the crashes themselves wait for another source |
 | AdMob: estimated ad earnings beside net revenue | |
 | One display currency, an app on both stores shown once, sample data, everything kept on this Mac | |
 | MCP: same data as the screens, sign-in you allow, tokens, a switch per tool, replies (off by default) | |

@@ -93,7 +93,7 @@ struct FirebaseAnalyticsConnectorTests {
         #expect(data.versions.count == 4)
         #expect(snapshot.settledThrough == UTCDays.start(of: clock.now).addingTimeInterval(-4 * 86400))
         let reports = transport.requests.filter { $0.url?.path == Fixtures.reportPath }
-        #expect(reports.map(Fixtures.startDate) == ["2026-09-30", "7daysAgo"])
+        #expect(reports.prefix(2).map(Fixtures.startDate) == ["2026-09-30", "7daysAgo"])
         #expect(Fixtures.body(reports[0])["dimensions"] as? [[String: String]]
             == [["name": "date"], ["name": "streamId"], ["name": "platform"]])
         #expect(transport.unscriptedRequests.isEmpty)
@@ -124,9 +124,11 @@ struct FirebaseAnalyticsConnectorTests {
         transport.enqueue(path: Fixtures.streamsPath, body: Fixtures.streams())
         transport.enqueue(path: Fixtures.reportPath, body: Fixtures.dayReport(Fixtures.dayTexts(3), active: 500))
         transport.enqueue(path: Fixtures.reportPath, body: Fixtures.versionReport())
+        Fixtures.scriptDetail(transport)
+        let before = transport.requests.count
         let snapshot = try await connector.fetch { _ in }
-        let reports = transport.requests.filter { $0.url?.path == Fixtures.reportPath }
-        #expect(reports.compactMap(Fixtures.startDate).suffix(2) == ["2026-11-28", "7daysAgo"])
+        let reports = transport.requests.dropFirst(before).filter { $0.url?.path == Fixtures.reportPath }
+        #expect(reports.compactMap(Fixtures.startDate).prefix(2) == ["2026-11-28", "7daysAgo"])
         let newest = try #require(snapshot.firebase?.days.last)
         #expect(newest.activeUsers == 500)
         #expect(snapshot.firebase?.days.count == 62 * 3)

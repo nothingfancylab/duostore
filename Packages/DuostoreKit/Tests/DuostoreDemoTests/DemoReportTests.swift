@@ -115,7 +115,8 @@ struct DemoReportTests {
         #expect(ads.figures.map(\.value) == Array(repeating: .notAvailable(from: .adMob), count: 7))
         let usage = try world.sourceReport(query(.firebaseAnalytics, store: .googlePlay))
         #expect(usage.rows.isEmpty)
-        #expect(usage.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
+        #expect(usage.figures.map(\.id) == SourceOffer.of(.firebaseAnalytics).figures)
+        #expect(usage.figures.allSatisfy { $0.value == .notAvailable(from: .firebaseAnalytics) })
     }
 
     @Test func demoAdMobHasAnUnmatchedRow() async throws {
@@ -169,6 +170,68 @@ struct DemoReportTests {
         let report = try await metrics(.sample).sourceReport(query(.firebaseAnalytics))
         #expect(report.rows.count == 13)
         #expect(report.rows.allSatisfy { $0.app != nil })
+    }
+
+    @Test func demoFirebaseUsersAreNeverAddedUp() async throws {
+        let ids = ["users", "users7Day", "users28Day", "crashFreeUsers", "crashAffectedUsers", "retentionDay1",
+                   "retentionDay7"]
+        let value = { (figures: [ReportFigure], id: String) in try number(figures.first { $0.id == id }) }
+        let all = try await metrics(.sample).sourceReport(query(.firebaseAnalytics))
+        for id in ["users", "users7Day", "users28Day"] {
+            let rows = try all.rows.map { try value($0.figures, id) }
+            #expect(try value(all.figures, id) < rows.reduce(0, +))
+            #expect(try value(all.figures, id) >= #require(rows.max()))
+        }
+        for figures in [all.figures] + all.rows.map(\.figures) {
+            #expect(try value(figures, "users7Day") <= value(figures, "users28Day"))
+            #expect(try value(figures, "users28Day") <= value(figures, "users"))
+            #expect(try value(figures, "retentionDay7") < value(figures, "retentionDay1"))
+            let affected = try value(figures, "crashAffectedUsers") / value(figures, "users")
+            #expect(try abs(value(figures, "crashFreeUsers") - (1 - affected)) < 0.000001)
+        }
+
+        // One stream has its own figures; several have none together.
+        let one = try await metrics(.sample).sourceReport(query(.firebaseAnalytics, app: "mapwren"))
+        #expect(one.rows.count == 1 && one.figures == one.rows[0].figures)
+        let several = try await metrics(.sample).sourceReport(query(.firebaseAnalytics, store: .appStore))
+        for id in ids {
+            #expect(several.figures.first { $0.id == id }?.value == .notAvailable(from: .firebaseAnalytics), "\(id)")
+        }
+        let note = "Distinct users of several streams cannot be added up; see each stream's row."
+        #expect(several.notes.contains(note) && !all.notes.contains(note) && !one.notes.contains(note))
+    }
+
+    @Test func demoFirebaseRevenueAddsUp() async throws {
+        let report = try await metrics(.sample).sourceReport(query(.firebaseAnalytics, range: .last7Days))
+        let value = { (id: String) in try number(report.figures.first { $0.id == id }) }
+        #expect(try abs(value("revenue") - value("purchaseRevenue") - value("adRevenue")) < 0.001)
+        for id in ["revenue", "purchaseRevenue", "adRevenue"] {
+            let rows = try report.rows.reduce(0) { sum, row in
+                try sum + number(row.figures.first { $0.id == id })
+            }
+            #expect(try value(id) > 0 && abs(value(id) - rows) < 0.001)
+            let days = try #require(report.daily.first { $0.figureID == id }).days
+            #expect(try abs(value(id) - days.reduce(0) { $0 + $1.value }) < 0.001)
+        }
+    }
+
+    @Test func demoFirebaseEventsFollowTheFilters() async throws {
+        let all = try await metrics(.sample).sourceReport(query(.firebaseAnalytics, breakdown: .event))
+        let table = try #require(all.breakdown)
+        #expect(table.breakdown == .event && table.rows.count > 1)
+        let counts = try table.rows.map { try number($0.figures.first) }
+        #expect(counts == counts.sorted(by: >))
+        #expect(table.rows.allSatisfy { $0.figures.map(\.id) == ["eventCount", "users"] })
+        #expect(table.rows.allSatisfy { $0.figures[1].value == .notAvailable(from: .firebaseAnalytics) })
+        let one = try await metrics(.sample)
+            .sourceReport(query(.firebaseAnalytics, app: "mapwren", breakdown: .event))
+        let users = try number(one.figures.first { $0.id == "users" })
+        for row in try #require(one.breakdown).rows {
+            #expect(try number(row.figures[1]) <= users)
+            #expect(try number(row.figures[1]) <= number(row.figures[0]))
+        }
+        let waiting = try await metrics(.firstSync).sourceReport(query(.firebaseAnalytics, breakdown: .event))
+        #expect(waiting.breakdown == BreakdownTable(.event, unread: .waiting("Waiting for the first sync")))
     }
 
     @Test func filtersAndAppsAreChecked() async throws {

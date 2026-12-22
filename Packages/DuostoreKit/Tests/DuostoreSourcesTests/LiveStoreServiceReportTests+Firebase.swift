@@ -58,9 +58,10 @@ extension LiveStoreServiceReportTests {
         #expect(try series(report, "activeUsers") == [20, 24, 34])
         #expect(try series(report, "newUsers") == [2, 3, 4])
         #expect(try series(report, "sessions") == [21, 25, 35])
-        #expect(report.notes == ["Active users are a daily average per stream; streams are added together."])
+        #expect(report.notes == ["Active users are a daily average per stream; streams are added together.",
+                                 LiveStore.revenueOverlaps])
         #expect(report.asOf == Self.day(12, 3))
-        #expect(report.figures.allSatisfy { $0.unit == .count && !$0.estimated })
+        #expect(report.figures.prefix(3).allSatisfy { $0.unit == .count && !$0.estimated })
 
         let usage = try #require(await store.usageOverview(MetricQuery(store: .all, range: .thisMonth, now: now)))
         #expect(report.rows.map(\.sourceID) == usage.streams.map(\.streamID))
@@ -100,7 +101,7 @@ extension LiveStoreServiceReportTests {
         let report = try await store.sourceReport(query(.firebaseAnalytics, Self.day(12, 4), .thisMonth,
                                                         store: .appStore))
         #expect(report.rows.isEmpty)
-        #expect(report.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
+        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .firebaseAnalytics) })
     }
 
     @Test func firebaseWithoutStreamsMatchesNoAppAndSaysWhy() async throws {
@@ -114,6 +115,6 @@ extension LiveStoreServiceReportTests {
 
         let kiln = try await store.sourceReport(query(.firebaseAnalytics, now, .thisMonth, app: Self.kiln))
         #expect(kiln.rows.isEmpty)
-        #expect(kiln.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
+        #expect(kiln.figures.allSatisfy { $0.value == .notAvailable(from: .firebaseAnalytics) })
     }
 }

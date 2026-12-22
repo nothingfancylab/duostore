@@ -223,6 +223,8 @@ public struct SourceOffer: Equatable, Sendable {
         "earnings", "impressions", "clicks", "adRequests", "matchRate", "clickRate", "rpm"
     ]
 
+    private static let firebaseRevenue = ["revenue", "purchaseRevenue", "adRevenue"]
+
     public static func of(_ kind: SourceKind) -> SourceOffer {
         switch kind {
         case .appStoreConnect:
@@ -244,8 +246,11 @@ public struct SourceOffer: Equatable, Sendable {
                         breakdowns: [.country, .adUnit, .format])
         case .firebaseAnalytics:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perStream,
-                        figures: ["activeUsers", "newUsers", "sessions"], estimated: [],
-                        daily: ["activeUsers", "newUsers", "sessions"], breakdowns: [])
+                        figures: ["activeUsers", "newUsers", "sessions", "users", "users7Day", "users28Day",
+                                  "crashFreeUsers", "crashAffectedUsers", "retentionDay1", "retentionDay7"]
+                            + firebaseRevenue,
+                        estimated: [], daily: ["activeUsers", "newUsers", "sessions"] + firebaseRevenue,
+                        breakdowns: [.event])
         }
     }
 }

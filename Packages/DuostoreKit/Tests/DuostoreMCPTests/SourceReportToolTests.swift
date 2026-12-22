@@ -86,6 +86,30 @@ struct SourceReportToolTests {
         }
     }
 
+    @Test func firebaseIsSplitByEvent() async throws {
+        let outcome = await Harness().call("get_source_report", ["source": "firebaseAnalytics", "breakdown": "event"])
+        #expect(!outcome.isError, "\(outcome.text)")
+        let data = try #require(json(outcome)["data"])
+        #expect(data["figures"]?.arrayValue?.map { $0["id"]?.stringValue } == SourceOffer.of(.firebaseAnalytics)
+            .figures)
+        #expect(data["breakdown"]?["by"] == "event")
+        #expect(data["breakdown"]?["figures"]?.arrayValue?.map { $0["id"]?.stringValue } == ["eventCount", "users"])
+    }
+
+    /// The document's table says for each source what `SourceOffer` offers.
+    @Test func theDocumentListsEveryOfferedFigure() throws {
+        let text = try #require(DocRegistry().document(for: "get_source_report")).text
+        for source in SourceKind.allCases {
+            let offer = SourceOffer.of(source)
+            let row = try #require(text.split(separator: "\n").first { $0.hasPrefix("| \(source.rawValue) |") })
+            let cells = row.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+            #expect(cells[3] == offer.figures.joined(separator: ", "), "\(source)")
+            #expect(cells[5] == (offer.daily.isEmpty ? "none" : offer.daily.joined(separator: ", ")), "\(source)")
+            let breakdowns = offer.breakdowns.map(\.rawValue).joined(separator: ", ")
+            #expect(cells[6] == (breakdowns.isEmpty ? "none" : breakdowns), "\(source)")
+        }
+    }
+
     @Test func appStoreFilterNamesAppIdAsSupported() async {
         let outcome = await Harness().call("get_source_report", ["source": "appStoreConnect", "store": "appStore"])
         #expect(outcome.isError)
@@ -139,8 +163,8 @@ struct SourceReportToolTests {
             #expect(source["offers"]?["figures"]?.arrayValue?.isEmpty == false)
             #expect(source["offers"]?["estimated"]?.arrayValue != nil)
             #expect(source["offers"]?["daily"]?.arrayValue != nil)
-            let isAdMob = source["kind"]?.stringValue == "adMob"
-            #expect(source["offers"]?["breakdowns"]?.arrayValue?.isEmpty == !isAdMob)
+            let hasBreakdowns = ["adMob", "firebaseAnalytics"].contains(source["kind"]?.stringValue)
+            #expect(source["offers"]?["breakdowns"]?.arrayValue?.isEmpty == !hasBreakdowns)
         }
         let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })
         #expect(revenueCat["offers"]?["filters"] == [])

@@ -120,13 +120,22 @@ struct LiveStoreAnalyticsTests {
         #expect(!playOnly.attention.contains { $0.id == "analytics-off" })
     }
 
+    @Test func combinedWaitingIsTheOldestKnownRequestInAnyOrder() {
+        let undated = AnalyticsState.waiting(requested: nil)
+        let older = AnalyticsState.waiting(requested: Self.day(11, 20))
+        let newer = AnalyticsState.waiting(requested: Self.day(11, 30))
+        #expect(AnalyticsState.combined([undated, newer]) == newer)
+        #expect(AnalyticsState.combined([newer, undated]) == newer)
+        #expect(AnalyticsState.combined([older, newer]) == older)
+        #expect(AnalyticsState.combined([newer, older]) == older)
+        #expect(AnalyticsState.combined([undated]) == undated)
+    }
+
     @Test func combinedStateShowsWhatNeedsThePersonFirst() {
         let loaded = AnalyticsState.loaded(through: Self.day(11, 30))
         #expect(AnalyticsState.combined([]) == nil)
         #expect(AnalyticsState.combined([loaded, .notRequested, .stopped]) == .notRequested)
         #expect(AnalyticsState.combined([.waiting(requested: nil), loaded]) == loaded)
-        #expect(AnalyticsState.combined([.waiting(requested: nil), .waiting(requested: Self.day(11, 30))])
-            == .waiting(requested: nil))
         #expect(AnalyticsState.combined([loaded, .waiting(requested: nil), .unreadable]) == .unreadable)
         #expect(AnalyticsState.combined([loaded, .loaded(through: Self.day(11, 20))]) == .loaded(through: Self.day(
             11,

@@ -76,7 +76,8 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
     public static let needsAdmin = "This key cannot turn on analytics reports. It needs the Admin role."
 
     /// The states of several apps as one, for a source row: the one that needs the person first, then
-    /// loaded as soon as one app has data. Waiting only when no app has any.
+    /// loaded as soon as one app has data. Waiting only when no app has any, since the oldest known request
+    /// day. The order of `states` does not matter.
     public static func combined(_ states: [AnalyticsState]) -> AnalyticsState? {
         guard !states.isEmpty else { return nil }
         let blockers: [AnalyticsState] = [.notAllowed, .notRequested, .stopped, .unreadable]
@@ -91,8 +92,18 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
                 nil
             }
         }
+        if let oldest = days.min() {
+            return .loaded(through: oldest)
+        }
         // Without a loaded app, every state left is waiting.
-        return days.min().map { .loaded(through: $0) } ?? states.first
+        let requests = states.compactMap { state -> Date? in
+            if case let .waiting(requested) = state {
+                requested
+            } else {
+                nil
+            }
+        }
+        return .waiting(requested: requests.min())
     }
 
     /// True when a request made on the UTC day `requested` is more than 3 UTC days old.

@@ -37,6 +37,7 @@ All notable changes to this project are documented here. The format is based on 
 - Every MCP tool refuses a parameter it does not take and names the ones it does, so a misspelt filter never returns numbers for all apps. Days in daily series are calendar days ("2026-12-01"), not times.
 - `sync_now` answers "running" after 45 seconds instead of failing at 30, and never says "done" for a sync that a changed connection cut short.
 - In `get_source_report`, `asOf` counts quiet days as read, an amount in a currency without a rate says why it has no value for every source, and active users on the 1st of the month are "waiting" instead of 0.
+- One App Store app that waits for its analytics data no longer makes the whole source read as waiting: once any app has data, `list_sources` says loaded and the Sources row shows no waiting note, and a request without data for more than 3 days says that an app with very few visits may get none.
 
 ### Removed
 

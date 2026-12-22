@@ -26,7 +26,8 @@ extension ToolRouter {
 
     /// One row per source, as list_sources gives them; sync_now returns the same rows.
     func sourceRows() async throws -> [JSONValue] {
-        try await repositories.sources.sources().map { source -> JSONValue in
+        let time = now()
+        return try await repositories.sources.sources().map { source -> JSONValue in
             [
                 "kind": .string(source.kind.rawValue),
                 "name": .string(source.kind.displayName),
@@ -36,7 +37,7 @@ extension ToolRouter {
                 "lastSync": source.lastSync.map { Encode.date($0) } ?? .null,
                 "detail": .optional(source.detail),
                 "apps": .array(source.apps.map { .string($0.rawValue) }),
-                "analytics": source.analytics.map(Encode.analytics) ?? .null,
+                "analytics": source.analytics.map { Encode.analytics($0, now: time) } ?? .null,
                 "offers": Encode.offer(SourceOffer.of(source.kind))
             ]
         }

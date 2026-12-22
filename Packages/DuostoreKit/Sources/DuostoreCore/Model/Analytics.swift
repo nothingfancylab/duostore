@@ -35,11 +35,13 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
         }
     }
 
-    /// One plain sentence about the state, shown in the app and given over MCP.
-    public var sentence: String {
+    /// One plain sentence about the state at `now`, shown in the app and given over MCP.
+    public func sentence(now: Date) -> String {
         switch self {
         case .notRequested:
             Self.explanation
+        case let .waiting(requested?) where Self.isOverdue(requested, now: now):
+            "Requested on \(Self.day(requested)). Apple has sent no data yet; an app with very few visits may get none."
         case let .waiting(requested?):
             "Requested on \(Self.day(requested)). Apple delivers the first data in 1–2 days."
         case .waiting(nil):
@@ -73,25 +75,15 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
     /// What a key without the Admin role gets when it tries.
     public static let needsAdmin = "This key cannot turn on analytics reports. It needs the Admin role."
 
-    /// The states of several apps as one, for a source row: the one that needs the person first.
+    /// The states of several apps as one, for a source row: the one that needs the person first, then
+    /// loaded as soon as one app has data. Waiting only when no app has any.
     public static func combined(_ states: [AnalyticsState]) -> AnalyticsState? {
         guard !states.isEmpty else { return nil }
-        let order: [(AnalyticsState) -> Bool] = [
-            { $0 == .notAllowed }, { $0 == .notRequested }, { $0 == .stopped }, { $0 == .unreadable },
-            {
-                if case .waiting = $0 {
-                    true
-                } else {
-                    false
-                }
-            }
-        ]
-        for matches in order {
-            if let found = states.first(where: matches) {
-                return found
-            }
+        let blockers: [AnalyticsState] = [.notAllowed, .notRequested, .stopped, .unreadable]
+        if let blocker = blockers.first(where: states.contains) {
+            return blocker
         }
-        // Every app is loaded: the oldest last day, so nothing is claimed for an app that is behind.
+        // The oldest last day of the loaded apps, so nothing is claimed for an app that is behind.
         let days = states.compactMap { state -> Date? in
             if case let .loaded(through) = state {
                 through
@@ -99,7 +91,14 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
                 nil
             }
         }
-        return days.min().map { .loaded(through: $0) }
+        // Without a loaded app, every state left is waiting.
+        return days.min().map { .loaded(through: $0) } ?? states.first
+    }
+
+    /// True when a request made on the UTC day `requested` is more than 3 UTC days old.
+    private static func isOverdue(_ requested: Date, now: Date) -> Bool {
+        let days = UTCDays.calendar.dateComponents([.day], from: requested, to: UTCDays.start(of: now)).day
+        return (days ?? 0) > 3
     }
 
     /// "Dec 5, 2026", a UTC report day.

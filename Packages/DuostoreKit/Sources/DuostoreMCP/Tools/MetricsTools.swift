@@ -30,10 +30,11 @@ extension ToolRouter {
         let appId = try args.requiredString("appId")
         let range = try args.range()
         let store = try args.store()
+        let time = now()
         let snapshot: ProductSnapshot
         do {
             snapshot = try await repositories.metrics.product(
-                AppID(rawValue: appId), MetricQuery(store: store, range: range, now: now())
+                AppID(rawValue: appId), MetricQuery(store: store, range: range, now: time)
             )
         } catch RepositoryError.unknownApp {
             throw ToolFailure(Message.unknownApp)
@@ -47,7 +48,7 @@ extension ToolRouter {
             "traffic": .array(snapshot.traffic.map(Self.traffic)),
             "countries": .array(snapshot.countries.map(Self.country)),
             "reviewsWaiting": .int(snapshot.reviewsWaiting),
-            "analytics": Self.analytics(snapshot),
+            "analytics": Self.analytics(snapshot, now: time),
             "usage": snapshot.usage.map(Encode.stream) ?? .null,
             "usageStreams": .array(snapshot.usageStreams.map(Encode.stream)),
             "ads": snapshot.ads.map(Encode.adRevenue) ?? .null
@@ -161,8 +162,9 @@ extension ToolRouter {
 
     /// The analytics state, the impressions and, when the range is covered only in part, the sentence the
     /// app shows about it; null for an app without analytics reports (and for sample data).
-    private static func analytics(_ snapshot: ProductSnapshot) -> JSONValue {
-        guard let state = snapshot.analytics, case var .object(fields) = Encode.analytics(state) else { return .null }
+    private static func analytics(_ snapshot: ProductSnapshot, now: Date) -> JSONValue {
+        guard let state = snapshot.analytics, case var .object(fields) = Encode.analytics(state, now: now)
+        else { return .null }
         fields["impressions"] = snapshot.impressions.map { Encode.number($0) } ?? .null
         let coverage = snapshot.provenance["traffic"]?.rows.first { $0.label == "Coverage" }
         fields["coverage"] = coverage.map { .string($0.text) } ?? .null

@@ -30,7 +30,8 @@ data.ads is null unless AdMob is connected and one of the AdMob account's apps i
 ## Analytics reports (App Store apps)
 
 data.analytics is null for an app that is not on App Store Connect and for sample data. Otherwise it is
-{state, sentence, requested, through, canRequest, impressions, coverage}:
+{state, sentence, requested, through, canRequest, impressions, coverage}, about this app alone (list_sources
+combines all apps into one state):
 - state: "notRequested" (analytics reports are off for this app), "waiting" (requested, no data yet; requested is
   the day it was requested from this Mac, or null when Apple does not say), "loaded" (through is the last day with
   data), "stopped" (Apple stopped the request after a long time unread), "notAllowed" (the key's role cannot read

@@ -104,7 +104,8 @@ struct LiveStoreAnalyticsTests {
         #expect(product.funnel[0].value == .notAvailable(from: .appStoreConnect))
         #expect(product.funnel[1].ofPrevious == nil)
         #expect(product.analytics == .waiting(requested: nil))
-        #expect(product.provenance["traffic"]?.rows.first?.text == AnalyticsState.waiting(requested: nil).sentence)
+        #expect(product.provenance["traffic"]?.rows.first?.text == AnalyticsState.waiting(requested: nil)
+            .sentence(now: Self.now))
     }
 
     @Test func oneAttentionRowWhenAnyAppIsNotRequested() async throws {
@@ -123,7 +124,10 @@ struct LiveStoreAnalyticsTests {
         let loaded = AnalyticsState.loaded(through: Self.day(11, 30))
         #expect(AnalyticsState.combined([]) == nil)
         #expect(AnalyticsState.combined([loaded, .notRequested, .stopped]) == .notRequested)
-        #expect(AnalyticsState.combined([loaded, .waiting(requested: nil)]) == .waiting(requested: nil))
+        #expect(AnalyticsState.combined([.waiting(requested: nil), loaded]) == loaded)
+        #expect(AnalyticsState.combined([.waiting(requested: nil), .waiting(requested: Self.day(11, 30))])
+            == .waiting(requested: nil))
+        #expect(AnalyticsState.combined([loaded, .waiting(requested: nil), .unreadable]) == .unreadable)
         #expect(AnalyticsState.combined([loaded, .loaded(through: Self.day(11, 20))]) == .loaded(through: Self.day(
             11,
             20

@@ -80,7 +80,7 @@ extension LiveStore: MetricsRepository {
         if kind == .appStoreConnect {
             let funnel = Self.funnelProvenance(snapshot.salesState, query)
             provenance["funnel"] = Provenance(
-                rows: funnel.rows + Self.funnelAnalyticsRows(figures, state: analyticsState)
+                rows: funnel.rows + Self.funnelAnalyticsRows(figures, state: analyticsState, now: query.now)
             )
             provenance["health"] = ratingHealthProvenance()
             provenance["traffic"] = Self.trafficProvenance(figures, state: analyticsState, query)

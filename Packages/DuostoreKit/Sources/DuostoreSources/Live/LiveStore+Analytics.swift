@@ -104,9 +104,12 @@ extension LiveStore {
     }
 
     /// The page view rows of the funnel card's provenance.
-    static func funnelAnalyticsRows(_ figures: PageViewFigures?, state: AnalyticsState?) -> [ProvenanceRow] {
+    static func funnelAnalyticsRows(
+        _ figures: PageViewFigures?, state: AnalyticsState?, now: Date
+    ) -> [ProvenanceRow] {
         guard let figures else {
-            return [ProvenanceRow(label: "Page views", text: state?.sentence ?? "Not available from App Store Connect")]
+            let text = state?.sentence(now: now) ?? "Not available from App Store Connect"
+            return [ProvenanceRow(label: "Page views", text: text)]
         }
         return [
             ProvenanceRow(label: "Page views", text: "\(analyticsSource), event Page view"),
@@ -120,9 +123,8 @@ extension LiveStore {
         _ figures: PageViewFigures?, state: AnalyticsState?, _ query: MetricQuery
     ) -> Provenance {
         guard let figures else {
-            return Provenance(rows: [
-                ProvenanceRow(label: "Source", text: state?.sentence ?? "Not available from App Store Connect")
-            ])
+            let text = state?.sentence(now: query.now) ?? "Not available from App Store Connect"
+            return Provenance(rows: [ProvenanceRow(label: "Source", text: text)])
         }
         return Provenance(rows: [
             ProvenanceRow(label: "Source", text: "\(analyticsSource), page views by source type"),

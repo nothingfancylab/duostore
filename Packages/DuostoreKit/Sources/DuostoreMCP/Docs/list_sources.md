@@ -15,8 +15,10 @@ stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of
 App Store app's id), analytics and offers.
 offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "appId", "store", named as get_source_report's parameters), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series), breakdowns (the values get_source_report's `breakdown` accepts for this source)}. RevenueCat's filters are [] because its figures are for the whole project.
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
-apps, the state that needs the owner first, in the same shape as get_app_metrics' data.analytics without
-impressions and coverage.
+apps as one state, in the same shape as get_app_metrics' data.analytics without impressions and coverage. A
+state that needs the owner comes first ("notAllowed", "notRequested", "stopped", "unreadable"). Otherwise it is
+"loaded" as soon as one app has data, with through the oldest last day of the loaded apps, and "waiting" only
+when no app has data yet. get_app_metrics has each app's own state.
 The detail of a synced Google Play source says that Google Play gives only reviews from the last week and that
 Duostore keeps the ones it has read since the first sync; with a reports address it also says how far Google's
 monthly earnings reports go, or why the report files cannot be read.

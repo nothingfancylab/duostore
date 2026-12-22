@@ -15,7 +15,7 @@ struct AnalyticsNotice: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(state.sentence)
+            Text(state.sentence(now: app.now))
                 .font(Theme.Font.sub)
                 .foregroundStyle(Theme.Color.textMuted)
                 .fixedSize(horizontal: false, vertical: true)

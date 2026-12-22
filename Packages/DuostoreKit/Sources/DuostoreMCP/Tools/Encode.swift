@@ -82,7 +82,7 @@ enum Encode {
     }
 
     /// `{"state": "waiting", "sentence": …, "requested": day or null, "through": day or null, "canRequest": …}`.
-    static func analytics(_ state: AnalyticsState) -> JSONValue {
+    static func analytics(_ state: AnalyticsState, now: Date) -> JSONValue {
         var requested: JSONValue = .null
         var through: JSONValue = .null
         if case let .waiting(day?) = state {
@@ -93,7 +93,7 @@ enum Encode {
         }
         return [
             "state": .string(state.argumentName),
-            "sentence": .string(state.sentence),
+            "sentence": .string(state.sentence(now: now)),
             "requested": requested,
             "through": through,
             "canRequest": .bool(state.canRequest)

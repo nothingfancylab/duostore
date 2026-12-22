@@ -32,11 +32,33 @@ struct AnalyticsDisplayTests {
 
     @Test func sentencesSayWhatHappensAndWhen() {
         let day = Date(timeIntervalSince1970: 1_795_996_800) // 2026-11-30
-        #expect(AnalyticsState.waiting(requested: day).sentence
+        #expect(AnalyticsState.waiting(requested: day).sentence(now: day)
             == "Requested on Nov 30, 2026. Apple delivers the first data in 1–2 days.")
-        #expect(AnalyticsState.notRequested.sentence.contains("Admin role"))
+        #expect(AnalyticsState.notRequested.sentence(now: day).contains("Admin role"))
         #expect(AnalyticsState.notRequested.canRequest && AnalyticsState.stopped.canRequest)
         #expect(!AnalyticsState.waiting(requested: nil).canRequest)
+    }
+
+    @Test func aRequestWithoutDataForMoreThanThreeDaysSaysSo() {
+        let requested = Self.date(11, 12)
+        let early = "Requested on Nov 12, 2026. Apple delivers the first data in 1–2 days."
+        let late = "Requested on Nov 12, 2026. Apple has sent no data yet; an app with very few visits may get none."
+        let state = AnalyticsState.waiting(requested: requested)
+        #expect(state.sentence(now: Self.date(11, 13)) == early)
+        // Three UTC days after the request is not yet "more than 3 days", at any time of that day.
+        #expect(state.sentence(now: Self.date(11, 15, hour: 23)) == early)
+        #expect(state.sentence(now: Self.date(11, 16)) == late)
+        #expect(state.sentence(now: Self.date(11, 28)) == late)
+    }
+
+    /// Without a request day there is nothing to count from.
+    @Test func aRequestOfUnknownDayKeepsItsSentence() {
+        #expect(AnalyticsState.waiting(requested: nil).sentence(now: Self.date(11, 28))
+            == "Requested. Apple delivers the first data 1–2 days after the request.")
+    }
+
+    private static func date(_ month: Int, _ day: Int, hour: Int = 0) -> Date {
+        UTCDays.calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour)) ?? .distantPast
     }
 
     @Test func onSampleDataTheButtonDoesNothing() async {

@@ -61,9 +61,14 @@ extension LiveStoreStoreReportTests {
         return stats
     }
 
-    private static func behindNote(_ day: String) -> String {
-        "Google Play has posted some apps only through an earlier day (\(day)), so totals and the newest days are "
-            + "lower than they will be."
+    /// `day` is nil when an app's file has no row at all.
+    private static func behindNote(_ day: String?) -> String {
+        "Google Play has posted some apps' installs only through an earlier day\(day.map { " (\($0))" } ?? ""), so "
+            + "totals and the newest days are lower than they will be."
+    }
+
+    private static func isBehind(_ report: SourceReport) -> Bool {
+        report.notes.contains { $0.hasPrefix("Google Play has posted some apps") }
     }
 
     private func statsReport(
@@ -227,7 +232,7 @@ extension LiveStoreStoreReportTests {
         #expect(try series(report, "activeDevices").last == DayValue(day: Self.day(12, 16), value: 53))
         #expect(report.notes.contains("Installs are read through Dec 16, 2026; Google posts them 3 to 7 days late."))
         #expect(report.notes.filter { $0 == Self.behindNote("Dec 14, 2026") }.count == 1)
-        #expect(try await !statsReport().notes.contains { $0.hasPrefix("Google Play has posted some apps only") })
+        #expect(try await !Self.isBehind(statsReport()))
 
         let countries = try #require(try await statsReport(Self.emberBehind(), breakdown: .country).breakdown)
         #expect(values(countries.rows[0].figures, ids) == [.value(12), .value(4), .value(11), .value(62)])
@@ -243,7 +248,7 @@ extension LiveStoreStoreReportTests {
         #expect(try #require(report.breakdown).rows[0].figures.prefix(4).map(\.value)
             == [.value(4), .value(1), .value(4), .value(20)])
         #expect(report.notes.contains("Installs are read through Dec 14, 2026; Google posts them 3 to 7 days late."))
-        #expect(!report.notes.contains { $0.hasPrefix("Google Play has posted some apps only") })
+        #expect(!Self.isBehind(report))
         let noMoney = try await playStore(sales: GooglePlaySales(state: .notAllowed), stats: Self.emberBehind())
             .sourceReport(SourceReportQuery(source: .googlePlay, range: .last7Days, app: Self.emberPackage,
                                             store: nil, breakdown: nil, now: Self.at(12, 20)))
@@ -264,11 +269,17 @@ extension LiveStoreStoreReportTests {
         #expect(values(all.rows[1].figures, ["installs", "uninstalls", "userInstalls", "activeDevices"])
             .allSatisfy { $0 == Self.notPosted })
         #expect(try figure(all, "installs").value == .value(11))
+        // Ember is behind too, but has no last day to name.
+        #expect(all.notes.filter { $0 == Self.behindNote(nil) }.count == 1)
         let ember = try await statsReport(stats, app: Self.emberPackage, breakdown: .country)
         #expect(try figure(ember, "installs").value == Self.notPosted)
         #expect(try series(ember, "installs").isEmpty)
         #expect(ember.breakdown == BreakdownTable(.country, unread: .waiting(LiveStore.playDaysNotPosted)))
         #expect(!ember.notes.contains { $0.hasPrefix("Installs are read through") })
+        #expect(!Self.isBehind(ember))
+        // No app has a row: none is behind another.
+        stats.installs.rows = []
+        #expect(try await !Self.isBehind(statsReport(stats)))
     }
 
     @Test func crashesGoThroughEachAppsOwnDayToo() async throws {
@@ -279,7 +290,8 @@ extension LiveStoreStoreReportTests {
         )
         let report = try await statsReport(stats)
         #expect(try figure(report, "crashes").value == .value(6))
-        #expect(report.notes.filter { $0 == Self.behindNote("Dec 13, 2026") }.count == 1)
+        // A crash file can have rows only for days with crashes, so an earlier end does not mean it is behind.
+        #expect(!Self.isBehind(report))
         let ember = try await statsReport(stats, app: Self.emberPackage)
         #expect(try series(ember, "crashes") == [DayValue(day: Self.day(12, 13), value: 2)])
     }

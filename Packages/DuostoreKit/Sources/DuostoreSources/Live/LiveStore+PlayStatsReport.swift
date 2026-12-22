@@ -255,7 +255,7 @@ struct PlayStatsFigures: Sendable {
 extension PlayStatsFigures {
     /// The newest day of the installs files of `apps`; nil when they were not read or have no row.
     func installsThrough(_ apps: [AppID]) -> Date? {
-        Self.lastDays(installs, apps).max()
+        installsLastDays(apps).compactMap(\.self).max()
     }
 
     /// How far the installs go, what the totals of `apps` leave out, why a kind was not read, and why there is no
@@ -267,10 +267,7 @@ extension PlayStatsFigures {
             notes.append("Installs are read through \(CurrencyRates.dayText(day)); Google posts them 3 to 7 days "
                 + "late.")
         }
-        if let day = [Self.behind(installs, apps), Self.behind(crashes, apps)].compactMap(\.self).min() {
-            notes.append("Google Play has posted some apps only through an earlier day (\(CurrencyRates.dayText(day))), "
-                + "so totals and the newest days are lower than they will be.")
-        }
+        if let note = behindNote(apps) { notes.append(note) }
         if case let .value(posted) = installs, apps.allSatisfy({ posted.byApp[$0] == nil }) {
             notes.append(apps.count == 1
                 ? "Google Play has no installs file for this app. If it has installs, " + Self.checkPermission
@@ -285,16 +282,21 @@ extension PlayStatsFigures {
 
     private static let checkPermission = "check that the service account has “View app information” for all apps."
 
-    /// The last posted day of each of `apps` that has one.
-    private static func lastDays(_ posted: Availability<Posted<some Any>>, _ apps: [AppID]) -> [Date] {
-        guard case let .value(posted) = posted else { return [] }
-        return apps.compactMap { posted.byApp[$0]?.through }
+    /// The last posted day of each of `apps` with an installs file; nil for a file without a row.
+    private func installsLastDays(_ apps: [AppID]) -> [Date?] {
+        guard case let .value(posted) = installs else { return [] }
+        return apps.compactMap { posted.byApp[$0] }.map(\.through)
     }
 
-    /// The oldest last day of `apps`, when they do not all end on the same one.
-    private static func behind(_ posted: Availability<Posted<some Any>>, _ apps: [AppID]) -> Date? {
-        let days = Set(lastDays(posted, apps))
-        return days.count > 1 ? days.min() : nil
+    /// Says that the installs of some of `apps` end before those of others, with the oldest last day when each has
+    /// one. The crash files say nothing here: they can have rows only for days with crashes.
+    private func behindNote(_ apps: [AppID]) -> String? {
+        let days = Set(installsLastDays(apps))
+        guard days.count > 1 else { return nil }
+        let oldest = days.contains(nil) ? nil : days.compactMap(\.self).min()
+        let day = oldest.map { " (\(CurrencyRates.dayText($0)))" } ?? ""
+        return "Google Play has posted some apps' installs only through an earlier day\(day), so totals and the "
+            + "newest days are lower than they will be."
     }
 
     /// Whether some of `apps` have a file and others none.

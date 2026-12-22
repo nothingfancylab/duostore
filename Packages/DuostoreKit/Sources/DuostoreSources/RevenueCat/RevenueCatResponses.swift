@@ -1,16 +1,22 @@
 import Foundation
 
-/// RevenueCat's overview metrics for one project, as the last sync read them. Kept in the stored snapshot:
-/// only what RevenueCat returned, never the key.
+/// RevenueCat's overview metrics and daily charts for one project, as the last sync read them. Kept in the stored
+/// snapshot: only what RevenueCat returned, never the key.
 public struct RevenueCatMetrics: Equatable, Codable, Sendable {
     public let projectID: String
     /// Nil when the project id was entered, so the project list was not read.
     public let projectName: String?
-    /// The code the amounts are in, as RevenueCat said.
+    /// The code the amounts of `metrics` are in, as RevenueCat said.
     public let currency: String
     public let metrics: [RevenueCatMetric]
+    /// Nil when stored before the charts were read. Optional, so older files still read.
+    public var charts: RevenueCatCharts?
 
-    public init(projectID: String, projectName: String?, currency: String, metrics: [RevenueCatMetric]) {
+    public init(
+        projectID: String, projectName: String?, currency: String, metrics: [RevenueCatMetric],
+        charts: RevenueCatCharts? = nil
+    ) {
+        self.charts = charts
         self.projectID = projectID
         self.projectName = projectName
         self.currency = currency

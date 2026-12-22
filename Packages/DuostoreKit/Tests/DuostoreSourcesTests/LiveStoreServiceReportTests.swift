@@ -3,8 +3,8 @@ import DuostoreCore
 import Foundation
 import Testing
 
-/// The RevenueCat, AdMob and Firebase Analytics source reports, each built from its own snapshot. Display
-/// currency USD; rates: 1 EUR = 1.25 USD = 0.8 GBP.
+/// The AdMob and Firebase Analytics source reports, each built from its own snapshot. Display currency USD; rates: 1
+/// EUR = 1.25 USD = 0.8 GBP.
 struct LiveStoreServiceReportTests {
     static let kiln = AppID(rawValue: "6400000201")
     static let ember = AppID(rawValue: "com.example.ember")
@@ -55,71 +55,6 @@ struct LiveStoreServiceReportTests {
         #expect(report.scope == offer.scope)
     }
 
-    // MARK: - RevenueCat
-
-    private func revenueCatStore() async throws -> LiveStore {
-        let store = try await store()
-        let earlier = Self.day(12, 1).addingTimeInterval(3600)
-        let later = Self.day(12, 1).addingTimeInterval(7200)
-        await store.replace(.revenueCat, with: SourceSnapshot(subscriptions: RevenueCatMetrics(
-            projectID: "proj0001", projectName: "Sample project", currency: "EUR",
-            metrics: [
-                RevenueCatMetric(id: "active_subscriptions", name: "Active Subscriptions", value: 120, period: "P0D",
-                                 updatedAt: earlier),
-                RevenueCatMetric(id: "active_trials", name: "Active Trials", value: 8, period: "P0D",
-                                 updatedAt: later),
-                RevenueCatMetric(id: "mrr", name: "MRR", value: 400, period: "P0D", updatedAt: earlier),
-                RevenueCatMetric(id: "revenue", name: "Revenue", value: 1000, period: "P28D", updatedAt: earlier)
-            ]
-        )))
-        return store
-    }
-
-    @Test func revenueCatReportEqualsSubscriptionOverview() async throws {
-        let store = try await revenueCatStore()
-        let overview = try #require(await store.subscriptionOverview())
-        let report = try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil))
-
-        expectOffer(report)
-        #expect(report.figures.map(\.id) == overview.figures.map(\.id))
-        #expect(report.figures.map(\.title) == overview.figures.map(\.title))
-        #expect(report.figures.map(\.value) == overview.figures.map(\.value))
-        #expect(report.figures.map(\.currency) == overview.figures.map(\.currency))
-        // 400 EUR and 1,000 EUR at 1.25.
-        #expect(report.figures.map(\.value) == [.value(120), .value(8), .value(500), .value(1250)])
-        #expect(report.figures.map(\.unit) == [.count, .count, .money, .money])
-        #expect(try figure(report.figures, "mrr").original == Money(amount: 400, currencyCode: "EUR"))
-        #expect(try figure(report.figures, "active_trials").original == nil)
-        #expect(report.figures.allSatisfy { !$0.estimated })
-        #expect(report.rows.isEmpty)
-        #expect(report.daily.isEmpty)
-        #expect(report.notes == [LiveStore.wholeProject, "Revenue is gross revenue over the last 28 days."])
-        #expect(report.asOf == overview.updatedAt)
-        #expect(report.asOf == Self.day(12, 1).addingTimeInterval(7200))
-    }
-
-    @Test func revenueCatReportWithoutARevenuePeriodHasNoPeriodNote() async throws {
-        let store = try await store()
-        await store.replace(.revenueCat, with: SourceSnapshot(subscriptions: RevenueCatMetrics(
-            projectID: "proj0001", projectName: "Sample project", currency: "USD",
-            metrics: [RevenueCatMetric(id: "active_subscriptions", name: "Active Subscriptions", value: 120,
-                                       period: "P0D", updatedAt: nil)]
-        )))
-        let report = try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil))
-        #expect(report.notes == [LiveStore.wholeProject])
-    }
-
-    @Test func revenueInAnUnlistedCurrencySaysWhyItHasNoValue() async throws {
-        let store = try await store()
-        await store.replace(.revenueCat, with: SourceSnapshot(subscriptions: RevenueCatMetrics(
-            projectID: "proj0001", projectName: "Sample project", currency: "XTS",
-            metrics: [RevenueCatMetric(id: "mrr", name: "MRR", value: 40, period: "P0D", updatedAt: nil)]
-        )))
-        let report = try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil))
-        #expect(try figure(report.figures, "mrr").value == .notAvailable(from: .revenueCat))
-        #expect(try report.notes == [LiveStore.wholeProject, #require(LiveStore.unlistedNote(["XTS"]))])
-    }
-
     @Test func adEarningsInAnUnlistedCurrencySayWhyTheyHaveNoValue() async throws {
         let store = try await store()
         await store.replace(.adMob, with: SourceSnapshot(adMob: AdMobData(
@@ -150,13 +85,6 @@ struct LiveStoreServiceReportTests {
             for source in [SourceKind.adMob, .firebaseAnalytics, .appStoreConnect] {
                 #expect(try await store.sourceReport(query(source, Self.day(12, 2))).asOf == expected, "\(source)")
             }
-        }
-    }
-
-    @Test func revenueCatReportRefusesAStoreFilter() async throws {
-        let store = try await revenueCatStore()
-        await #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [])) {
-            try await store.sourceReport(query(.revenueCat, Self.day(12, 2), nil, store: .appStore))
         }
     }
 

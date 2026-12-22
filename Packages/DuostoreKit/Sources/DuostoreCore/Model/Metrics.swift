@@ -10,7 +10,7 @@ public struct Money: Hashable, Sendable {
     }
 }
 
-public struct DayValue: Hashable, Sendable {
+public struct DayValue: Hashable, Codable, Sendable {
     public let day: Date
     public let value: Double
 

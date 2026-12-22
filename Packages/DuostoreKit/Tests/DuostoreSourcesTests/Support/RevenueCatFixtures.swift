@@ -68,9 +68,62 @@ enum RevenueCatFixtures {
         ] as [String: Any])
     }
 
-    /// One whole read without a project id: the project list, then the overview.
-    static func scriptSync(_ transport: ScriptedTransport, _ metrics: [Metric] = metrics) {
+    /// One whole read without a project id: the project list, the overview, then the daily charts.
+    static func scriptSync(
+        _ transport: ScriptedTransport, _ metrics: [Metric] = metrics, failingCharts: [String: Int] = [:]
+    ) {
         transport.enqueue(path: projectsPath, body: projects())
         transport.enqueue(path: overviewPath(), body: overview(metrics))
+        scriptCharts(transport, failing: failingCharts)
+    }
+
+    // MARK: - Charts
+
+    /// RevenueCat's names of the charts, in the order they are read.
+    static let chartNames = ["actives", "trials", "mrr", "revenue"]
+
+    static func chartPath(_ name: String, _ project: String = project) -> String {
+        "/v2/projects/\(project)/charts/\(name)"
+    }
+
+    /// Seconds since 1970 of an hour of a day in November 2026; day 31 is December 1.
+    static func seconds(_ day: Int, hour: Int = 0) -> Int {
+        1_796_083_200 + (day - 31) * 86400 + hour * 3600
+    }
+
+    static func day(_ day: Int) -> Date {
+        Date(timeIntervalSince1970: Double(seconds(day)))
+    }
+
+    /// A value in the object layout.
+    static func point(_ day: Int, _ value: Any, measure: Int = 0, incomplete: Bool = false) -> [String: Any] {
+        ["cohort": seconds(day), "measure": measure, "value": value, "incomplete": incomplete]
+    }
+
+    static func chart(
+        _ values: [Any], currency: Any = NSNull(), measures: Any = NSNull(), resolution: String = "day"
+    ) -> Data {
+        data([
+            "object": "chart_data", "resolution": resolution, "yaxis_currency": currency, "measures": measures,
+            "values": values
+        ] as [String: Any])
+    }
+
+    /// Nov 29 and Nov 30 of each chart, both layouts.
+    static let charts: [String: Data] = [
+        "actives": chart([point(29, 338), point(30, 340)]),
+        "trials": chart([point(29, 11), point(30, 12)]),
+        "mrr": chart([[seconds(29), 1240], [seconds(30), 1250]], currency: "USD"),
+        "revenue": chart([[seconds(29), 100, 9], [seconds(30), 150.5, 12]], currency: "USD")
+    ]
+
+    /// The four charts; one named in `failing` is answered with that status.
+    static func scriptCharts(
+        _ transport: ScriptedTransport, _ project: String = project, failing: [String: Int] = [:]
+    ) {
+        for name in chartNames {
+            transport.enqueue(path: chartPath(name, project), status: failing[name] ?? 200,
+                              body: failing[name] == nil ? charts[name] ?? Data() : Data("secret detail".utf8))
+        }
     }
 }

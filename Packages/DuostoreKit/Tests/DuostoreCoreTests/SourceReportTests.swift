@@ -4,7 +4,12 @@ import Testing
 
 struct SourceReportTests {
     @Test func offersMatchTheTable() {
-        #expect(SourceOffer.of(.revenueCat).filters.isEmpty)
+        let revenueCat = SourceOffer.of(.revenueCat)
+        #expect(revenueCat.filters == [.range])
+        #expect(revenueCat.scope == .project)
+        #expect(revenueCat.figures == ["active_subscriptions", "active_trials", "mrr", "revenue", "revenueInRange"])
+        #expect(revenueCat.daily == ["active_subscriptions", "active_trials", "mrr", "revenue"])
+        #expect(revenueCat.estimated.isEmpty && revenueCat.breakdowns.isEmpty)
         let adMob = SourceOffer.of(.adMob)
         #expect(adMob.filters == [.range, .app, .store])
         #expect(adMob.figures
@@ -33,16 +38,20 @@ struct SourceReportTests {
         #expect(SourceKind.allCases.allSatisfy { SourceOffer.of($0).source == $0 })
     }
 
-    @Test func unsupportedFilterIsRefusedWithTheSupportedList() {
+    @Test func unsupportedFilterIsRefusedWithTheSupportedList() throws {
         let now = Date(timeIntervalSince1970: 0)
         let query = SourceReportQuery(source: .revenueCat, range: nil, app: nil, store: .googlePlay, now: now)
-        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [])) {
+        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [.range])) {
             try query.validated()
         }
-        #expect(SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: []).message
-            == "RevenueCat does not support the `store` filter. Supported: none.")
+        #expect(SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [.range]).message
+            == "RevenueCat does not support the `store` filter. Supported: range.")
         let range = SourceReportQuery(source: .revenueCat, range: .last7Days, app: nil, store: nil, now: now)
-        #expect(throws: SourceReportError.self) { try range.validated() }
+        #expect(try range.validated() == range)
+        let app = SourceReportQuery(source: .revenueCat, range: nil, app: AppID(rawValue: "a"), store: nil, now: now)
+        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .app, supported: [.range])) {
+            try app.validated()
+        }
     }
 
     @Test func supportedFiltersPassAndRangeDefaultsTo30Days() throws {
@@ -74,7 +83,7 @@ struct SourceReportTests {
             source: .revenueCat, range: nil, app: nil, store: .appStore, breakdown: .country,
             now: Date(timeIntervalSince1970: 0)
         )
-        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [])) {
+        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [.range])) {
             try query.validated()
         }
     }

@@ -240,9 +240,10 @@ public struct SourceOffer: Equatable, Sendable {
                                 "activeDevices", "crashes", "anrs", "crashRate", "anrRate"],
                         breakdowns: [.country, .version])
         case .revenueCat:
-            SourceOffer(source: kind, filters: [], scope: .project,
-                        figures: ["active_subscriptions", "active_trials", "mrr", "revenue"], estimated: [],
-                        daily: [], breakdowns: [])
+            SourceOffer(source: kind, filters: [.range], scope: .project,
+                        figures: ["active_subscriptions", "active_trials", "mrr", "revenue", "revenueInRange"],
+                        estimated: [], daily: ["active_subscriptions", "active_trials", "mrr", "revenue"],
+                        breakdowns: [])
         case .adMob:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perApp,
                         figures: adMobFigures, estimated: adMobFigures,

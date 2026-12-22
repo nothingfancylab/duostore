@@ -2,8 +2,8 @@ import DuostoreCore
 import Foundation
 
 /// RevenueCat: the overview metrics of one project (active subscriptions, active trials, MRR, the last 28
-/// days' revenue) from the REST API v2. Read-only: nothing is ever written to RevenueCat. RevenueCat gives
-/// these figures for the whole project, so they are not split per app or store.
+/// days' revenue) and the daily charts of the same four from the REST API v2. Read-only: nothing is ever written to
+/// RevenueCat. RevenueCat gives these figures for the whole project, so they are not split per app or store.
 public struct RevenueCatConnector: SourceConnector {
     /// A secret key is a few dozen characters; anything larger is not one.
     static let maxKeyBytes = 1024
@@ -31,13 +31,14 @@ public struct RevenueCatConnector: SourceConnector {
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .revenueCat),
         note: "Reads the overview of one RevenueCat project: active subscriptions, active trials, MRR and the "
-            + "last 28 days’ revenue. It only reads; nothing is written to RevenueCat. RevenueCat gives these for "
-            + "the whole project, not per app.",
+            + "last 28 days’ revenue, and with one more permission their daily charts. It only reads; nothing is "
+            + "written to RevenueCat. RevenueCat gives these for the whole project, not per app.",
         steps: [
             "In the RevenueCat dashboard, open your project and go to Project settings › API keys.",
             "Choose “+ New secret API key”, name it (for example “Duostore”) and choose version V2.",
-            "Give it read-only permissions: charts_metrics:overview:read (Charts & Metrics) and "
-                + "project_configuration:projects:read (Project Configuration). Nothing else is needed.",
+            "Give it read-only permissions: charts_metrics:overview:read and charts_metrics:charts:read (Charts & "
+                + "Metrics), and project_configuration:projects:read (Project Configuration). Nothing else is needed. "
+                + "charts_metrics:charts:read is for the daily charts; the connection works without it.",
             "Copy the key; it starts with sk_. Paste it below."
         ],
         links: [
@@ -61,21 +62,25 @@ public struct RevenueCatConnector: SourceConnector {
     public let account: String
     let client: RevenueCatClient
     let projectID: String?
+    private let now: @Sendable () -> Date
 
-    public init(secret: Data, transport: any HTTPTransport, now _: @escaping @Sendable () -> Date) throws {
+    public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
+        self.now = now
         let credentials = try Self.credentials(secret)
         projectID = credentials.projectID
         account = credentials.projectID.map { "Secret API key · \($0)" } ?? "Secret API key"
         client = RevenueCatClient(apiKey: credentials.apiKey, transport: transport)
     }
 
-    /// Finds the project and reads its overview, so a key without either permission is refused now.
+    /// Finds the project and reads its overview, so a key that cannot read one of them is refused now. The daily
+    /// charts are not checked: the connection works without them.
     public func test() async throws {
         _ = try await metrics()
     }
 
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
-        let metrics = try await metrics()
+        var metrics = try await metrics()
+        metrics.charts = try await charts(projectID: metrics.projectID)
         progress(1)
         return SourceSnapshot(subscriptions: metrics)
     }
@@ -103,6 +108,31 @@ public struct RevenueCatConnector: SourceConnector {
                 )
             }
         )
+    }
+
+    /// The daily charts, each read on its own. All need the same permission, so after one refusal the rest are not
+    /// asked for.
+    private func charts(projectID: String) async throws -> RevenueCatCharts {
+        let now = now()
+        var charts: [RevenueCatChart] = []
+        for name in RCChartName.allCases {
+            try Task.checkCancellation()
+            let (state, chart) = try await softRead {
+                try await client.chart(name, projectID: projectID, now: now)
+            }
+            if state == .notAllowed {
+                return RevenueCatCharts(charts: RCChartName.allCases.map {
+                    RevenueCatChart(id: $0.figureID, state: .notAllowed)
+                })
+            }
+            charts.append(chart ?? RevenueCatChart(id: name.figureID, state: state))
+        }
+        return RevenueCatCharts(charts: charts)
+    }
+
+    /// Why daily charts are missing after a good sync.
+    public static func notes(for snapshot: SourceSnapshot) -> [String] {
+        LiveStore.revenueCatChartNotes(snapshot.subscriptions?.charts)
     }
 
     private func onlyProject() async throws -> (id: String, name: String?) {

@@ -31,15 +31,27 @@ struct SourceReportToolTests {
     @Test func revenueCatStoreFilterIsRefused() async {
         let outcome = await Harness().call("get_source_report", ["source": "revenueCat", "store": "googlePlay"])
         #expect(outcome.isError)
-        #expect(outcome.text.contains("does not support the `store` filter"))
+        #expect(outcome.text == "RevenueCat does not support the `store` filter. Supported: range.")
+    }
+
+    @Test func revenueCatTakesARangeAndGivesItsDays() async throws {
+        let outcome = await Harness().call(
+            "get_source_report", ["source": "revenueCat", "range": "7D", "daily": true]
+        )
+        #expect(!outcome.isError, "\(outcome.text)")
+        let data = try #require(json(outcome)["data"])
+        #expect(data["filters"]?["range"] == "7D")
+        for id in SourceOffer.of(.revenueCat).daily {
+            #expect(data["daily"]?[id]?.arrayValue?.count == 7, "\(id)")
+        }
     }
 
     @Test func revenueCatAcceptsStoreAllAsNoFilter() async throws {
         let outcome = await Harness().call("get_source_report", ["source": "revenueCat", "store": "all"])
         #expect(!outcome.isError, "\(outcome.text)")
         let data = try #require(json(outcome)["data"])
-        #expect(data["filters"] == ["range": .null, "appId": .null, "store": .null])
-        #expect(data["supportedFilters"] == [])
+        #expect(data["filters"] == ["range": "30D", "appId": .null, "store": .null])
+        #expect(data["supportedFilters"] == ["range"])
         #expect(data["scope"]?.stringValue == "project")
     }
 
@@ -167,7 +179,7 @@ struct SourceReportToolTests {
             #expect(source["offers"]?["breakdowns"]?.arrayValue?.isEmpty == !hasBreakdowns)
         }
         let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })
-        #expect(revenueCat["offers"]?["filters"] == [])
+        #expect(revenueCat["offers"]?["filters"] == ["range"])
     }
 
     @Test func overviewKPIsCarryCovers() async throws {

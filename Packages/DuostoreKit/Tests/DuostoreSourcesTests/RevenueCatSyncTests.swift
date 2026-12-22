@@ -62,6 +62,28 @@ struct RevenueCatSyncTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
+    /// The daily charts need a permission of their own; without it everything else syncs.
+    @Test(arguments: [
+        ("actives", 403, "To read daily charts, give the RevenueCat key the permission charts_metrics:charts:read."),
+        ("trials", 500, "Some of RevenueCat's daily charts could not be read this time. Duostore tries again at the "
+            + "next sync.")
+    ])
+    func chartsThatCannotBeReadKeepTheSourceSynced(chart: String, status: Int, sentence: String) async throws {
+        let transport = ScriptedTransport()
+        Fixtures.scriptSync(transport, failingCharts: [chart: status])
+        try secrets.save(Fixtures.secret(), account: SourceKind.revenueCat.rawValue)
+        let sync = SourceSync(secrets: secrets, transport: transport, now: { [clock] in clock.now })
+        await sync.start()
+        await sync.stop()
+        let row = try #require(try await row(sync))
+        #expect(row.state == .synced)
+        #expect(row.detail == "Last pull finished without errors. "
+            + "RevenueCat gives these figures for the whole project, not per app or store. " + sentence)
+        let overview = try await sync.store.overview(query)
+        #expect(overview.kpis[1].value == .value("340"))
+        #expect(overview.attention.isEmpty)
+    }
+
     @Test func connectingIsRefusedWithRevenueCatSentences() async throws {
         let cases: [(Int, String)] = [
             (401, SourceError.unauthorized.sentence(for: .revenueCat)),
@@ -216,12 +238,31 @@ struct RevenueCatSyncTests {
         #expect(decoded.subscriptions == nil)
     }
 
+    @Test func theDailyChartsAreStoredAndASnapshotWithoutThemStillReads() async throws {
+        let snapshots = InMemorySnapshotStore()
+        _ = try await synced(ScriptedTransport(), snapshots: snapshots)
+        let metrics = try #require(snapshots.load(.revenueCat)?.snapshot.subscriptions)
+        #expect(metrics.charts?.charts.map(\.id) == ["active_subscriptions", "active_trials", "mrr", "revenue"])
+        #expect(metrics.charts?.charts.allSatisfy { $0.state == .loaded && $0.days.count == 2 } == true)
+        let file = try JSONEncoder().encode(metrics)
+        #expect(try JSONDecoder().decode(RevenueCatMetrics.self, from: file) == metrics)
+
+        var older = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+        #expect(older.removeValue(forKey: "charts") != nil)
+        let decoded = try JSONDecoder().decode(
+            RevenueCatMetrics.self, from: JSONSerialization.data(withJSONObject: older)
+        )
+        #expect(decoded.charts == nil)
+        #expect(decoded.metrics == metrics.metrics)
+    }
+
     @Test func editingChangesTheProjectAndKeepsTheKey() async throws {
         let transport = ScriptedTransport()
         let sync = try await synced(transport)
         #expect(try await sync.currentValues(.revenueCat).isEmpty)
         transport.enqueue(path: Fixtures.overviewPath("proj5e6f7g8h"), body: Fixtures.overview())
         transport.enqueue(path: Fixtures.overviewPath("proj5e6f7g8h"), body: Fixtures.overview())
+        Fixtures.scriptCharts(transport, "proj5e6f7g8h")
         try await sync.update(.revenueCat, fields: ["projectID": "proj5e6f7g8h", "apiKey": "sk_OTHERKEY0001"])
         #expect(try await sync.currentValues(.revenueCat) == ["projectID": "proj5e6f7g8h"])
         let stored = try #require(try secrets.read(account: "revenueCat"))

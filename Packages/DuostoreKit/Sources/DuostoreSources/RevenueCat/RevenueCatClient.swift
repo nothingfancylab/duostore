@@ -1,11 +1,14 @@
+import DuostoreCore
 import Foundation
 
-/// Client for RevenueCat's REST API v2: two reads, the key's projects and one project's overview metrics.
-/// It never writes. It maps HTTP statuses and decoding failures to `SourceError`; transport failures are
+/// Client for RevenueCat's REST API v2: three reads, the key's projects, one project's overview metrics and its daily
+/// charts. It never writes. It maps HTTP statuses and decoding failures to `SourceError`; transport failures are
 /// already mapped by the transport. No response body reaches an error or a log.
 struct RevenueCatClient: Sendable {
     /// The currency the amounts are asked in; the store converts them to the display currency.
     static let currency = "USD"
+    /// The longest range, so a daily series goes back as far as the range does.
+    static let chartDays = 31
 
     private let apiKey: String
     private let transport: any HTTPTransport
@@ -44,6 +47,24 @@ struct RevenueCatClient: Sendable {
             throw SourceError.badResponse
         }
         return overview
+    }
+
+    /// One daily chart: the 31 days ending yesterday (UTC), amounts in `currency`. RevenueCat does not document
+    /// whether the end date is included, so today is asked for and left out.
+    func chart(_ name: RCChartName, projectID: String, now: Date) async throws -> RevenueCatChart {
+        guard RevenueCatCredentials.isProjectID(projectID) else { throw SourceError.badResponse }
+        let today = UTCDays.start(of: now)
+        let start = today.addingTimeInterval(-Double(Self.chartDays) * 86400)
+        let text = { (day: Date) in day.formatted(.iso8601.year().month().day()) }
+        let data = try await get("/v2/projects/\(projectID)/charts/\(name.rawValue)", query: [
+            URLQueryItem(name: "start_date", value: text(start)),
+            URLQueryItem(name: "end_date", value: text(today)),
+            // RevenueCat's id of "day".
+            URLQueryItem(name: "resolution", value: "0"),
+            URLQueryItem(name: "currency", value: Self.currency)
+        ])
+        guard let chart = try? JSONDecoder().decode(RCChart.self, from: data) else { throw SourceError.badResponse }
+        return try chart.days(name, from: start, until: today)
     }
 
     /// `path` holds only checked ids, so it is used as it is.

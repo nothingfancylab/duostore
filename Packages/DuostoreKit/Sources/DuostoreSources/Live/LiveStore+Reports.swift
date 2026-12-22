@@ -3,7 +3,7 @@ import Foundation
 
 /// One report per source, built from that source's own snapshot only, never combined with another source. The
 /// App Store Connect and Google Play reports are in LiveStore+StoreReports, the RevenueCat report in
-/// LiveStore+ServiceReports, the AdMob report in LiveStore+AdMobReport and the Firebase Analytics report in
+/// LiveStore+RevenueCatReport, the AdMob report in LiveStore+AdMobReport and the Firebase Analytics report in
 /// LiveStore+FirebaseReport.
 extension LiveStore {
     /// A money amount of a report: its value in the display currency, the amount in the source's own currency

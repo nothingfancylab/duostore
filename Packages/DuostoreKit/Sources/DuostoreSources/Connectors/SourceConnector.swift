@@ -104,7 +104,8 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     public var salesState: SalesState
     /// Apple's analytics reports per app; empty for a source without them.
     public var analytics: [AppID: AppAnalytics]
-    /// RevenueCat's overview metrics for its project; nil for any other source. Optional, so a file stored
+    /// RevenueCat's overview metrics and daily charts for its project; nil for any other source. Optional, so a file
+    /// stored
     /// before it existed still reads.
     public var subscriptions: RevenueCatMetrics?
     /// Firebase Analytics' users per stream; nil for any other source. Optional, so older files still read.

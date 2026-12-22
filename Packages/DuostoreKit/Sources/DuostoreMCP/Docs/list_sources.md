@@ -13,7 +13,7 @@ Lists every data source Duostore knows, so you can tell "no data" from "not conn
 data.sources, one entry per source: kind, name, group, state ("synced", "cached", "needsAction" or "notConnected"),
 stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of the apps it covers, as list_apps gives them: a Google Play app that is also an App Store app has the
 App Store app's id), analytics and offers.
-offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "appId", "store", named as get_source_report's parameters), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series), breakdowns (the values get_source_report's `breakdown` accepts for this source: "country" and "version" for Google Play, "country", "adUnit" and "format" for AdMob, "event" for Firebase Analytics, none for the others)}. RevenueCat's filters are [] because its figures are for the whole project.
+offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "appId", "store", named as get_source_report's parameters), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series), breakdowns (the values get_source_report's `breakdown` accepts for this source: "country" and "version" for Google Play, "country", "adUnit" and "format" for AdMob, "event" for Firebase Analytics, none for the others)}. RevenueCat's only filter is range, because its figures are for the whole project.
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
 apps as one state, in the same shape as get_app_metrics' data.analytics without impressions, pageTypes and coverage. A
 state that needs the owner comes first ("notAllowed", "notRequested", "stopped", "unreadable"). Otherwise it is
@@ -25,8 +25,9 @@ monthly earnings reports go, or why the report files cannot be read, and what to
 installs, ratings or crash files. With or without a reports address it says what to enable when Google refuses the
 crash and ANR rates, or that they could not be read this time. Those figures are in get_source_report (source "googlePlay").
 The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
-or store; its apps list is empty, and the figures themselves are in get_source_report (source "revenueCat") and in
-get_overview's data.subscriptions.
+or store; when RevenueCat refuses the daily charts it also says which permission the key needs, or that some of them
+could not be read this time. Its apps list is empty. The current figures are in get_overview's data.subscriptions, and
+with their daily series and the revenue in a range in get_source_report (source "revenueCat").
 The detail of a synced Firebase Analytics source says that Google Analytics can still change the last 3 days and
 that Duostore reads them again at every sync; when the property's data streams could not be read it also says that
 the numbers stay for the whole property and how to fix it. Its apps list is empty; the figures are in

@@ -5,7 +5,7 @@ import Testing
 
 private typealias Fixtures = RevenueCatFixtures
 
-/// The RevenueCat connector on its own: the form, the key checks, the two reads and editing.
+/// The RevenueCat connector on its own: the form, the key checks, the overview read and editing.
 struct RevenueCatConnectorTests {
     private let now: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_796_119_200) }
 
@@ -26,6 +26,7 @@ struct RevenueCatConnectorTests {
         #expect(descriptor.canEdit)
         #expect(descriptor.steps.count == 4)
         #expect(descriptor.steps.joined().contains("charts_metrics:overview:read"))
+        #expect(descriptor.steps.joined().contains("charts_metrics:charts:read"))
         #expect(descriptor.links.count == 3)
         #expect(descriptor.links
             .allSatisfy { $0.url.scheme == "https" && $0.url.host()?.hasSuffix("revenuecat.com") == true })
@@ -89,8 +90,10 @@ struct RevenueCatConnectorTests {
     @Test func anEnteredProjectIsReadDirectly() async throws {
         let transport = ScriptedTransport()
         transport.enqueue(path: Fixtures.overviewPath("proj9z8y7x"), body: Fixtures.overview())
+        Fixtures.scriptCharts(transport, "proj9z8y7x")
         let snapshot = try await connector(transport, project: "proj9z8y7x").fetch { _ in }
-        #expect(transport.requests.map { $0.url?.path } == [Fixtures.overviewPath("proj9z8y7x")])
+        #expect(transport.requests.map { $0.url?.path } == [Fixtures.overviewPath("proj9z8y7x")]
+            + Fixtures.chartNames.map { Fixtures.chartPath($0, "proj9z8y7x") })
         #expect(snapshot.subscriptions?.projectID == "proj9z8y7x")
         #expect(snapshot.subscriptions?.projectName == nil)
 

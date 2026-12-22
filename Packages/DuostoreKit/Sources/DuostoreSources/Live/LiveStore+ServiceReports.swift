@@ -1,7 +1,7 @@
 import DuostoreCore
 import Foundation
 
-/// The RevenueCat report, and what the AdMob (LiveStore+AdMobReport) and Firebase Analytics
+/// What the RevenueCat (LiveStore+RevenueCatReport), AdMob (LiveStore+AdMobReport) and Firebase Analytics
 /// (LiveStore+FirebaseReport) reports share. RevenueCat's figures are for the whole project; AdMob's are per AdMob
 /// app and Firebase Analytics' per data stream, each row matched to a connected app when it can be. A row matched to
 /// no app counts in the totals unless an app filter is set. An app or store filter that keeps no row gives figures
@@ -39,34 +39,5 @@ extension LiveStore {
     /// daily series leaves it out.
     static func readDays(_ days: [Date], through asOf: Date?) -> [Date] {
         days.filter { day in asOf.map { day <= $0 } ?? false }
-    }
-
-    // MARK: - RevenueCat
-
-    /// The figures of `subscriptionOverview()`, with the amounts in RevenueCat's currency beside them.
-    func revenueCatReport(_ metrics: RevenueCatMetrics, _ query: SourceReportQuery) -> SourceReport {
-        let figures = Self.shownMetrics.map { id, isMoney in
-            let metric = metrics.metric(id)
-            let title = metric?.name ?? id
-            let unit: FigureUnit = isMoney ? .money : .count
-            let currency = isMoney ? displayCurrency : nil
-            guard let metric else {
-                return ReportFigure(id: id, title: title, unit: unit, value: .notAvailable(from: .revenueCat),
-                                    currency: currency)
-            }
-            guard isMoney else { return ReportFigure(id: id, title: title, unit: unit, value: .value(metric.value)) }
-            let (value, original) = reportMoney(Decimal(metric.value), metrics.currency, from: .revenueCat)
-            return ReportFigure(id: id, title: title, unit: unit, value: value, currency: currency, original: original)
-        }
-        let period = metrics.metric("revenue")?.periodDays.flatMap { days in
-            days > 0 ? "Revenue is gross revenue over the last \(days) days." : nil
-        }
-        let hasMoney = figures.contains { $0.original != nil }
-        let unlistedNote = hasMoney ? Self.unlistedNote(unlisted(metrics.currency)) : nil
-        return SourceReport(
-            source: .revenueCat, query: query, scope: .project,
-            asOf: metrics.metrics.compactMap(\.updatedAt).max(),
-            figures: figures, daily: [], rows: [], notes: [Self.wholeProject, period, unlistedNote].compactMap(\.self)
-        )
     }
 }

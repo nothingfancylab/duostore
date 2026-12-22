@@ -82,18 +82,6 @@ struct DemoReportTests {
         #expect(report.rows.count == 6)
     }
 
-    @Test func demoRevenueCatAddsUpTheSubscriptionSeries() async throws {
-        let report = try await metrics(.sample).sourceReport(query(.revenueCat))
-        let subscriptions = try number(report.figures.first)
-        #expect(subscriptions > 0)
-        #expect(try abs(number(report.figures[2]) - subscriptions * 4.99) < 0.01)
-        #expect(report.rows.isEmpty)
-        #expect(report.notes == [
-            "RevenueCat gives these for the whole project, not per app or store",
-            "Revenue is gross revenue over the last 28 days."
-        ])
-    }
-
     @Test func demoStoreFilterThatKeepsNoRowIsNotAvailable() throws {
         var world = DemoWorld.make(.sample, now: fixedNow, seed: 1)
         world.apps = world.apps.filter { !$0.isOn(.only(.googlePlay)) }
@@ -224,7 +212,7 @@ struct DemoReportTests {
 
     @Test func filtersAndAppsAreChecked() async throws {
         await #expect(throws: SourceReportError.self) {
-            try await metrics(.sample).sourceReport(query(.revenueCat, range: .last7Days))
+            try await metrics(.sample).sourceReport(query(.revenueCat, store: .appStore))
         }
         await #expect(throws: RepositoryError.unknownApp(AppID(rawValue: "nope"))) {
             try await metrics(.sample).sourceReport(query(.adMob, app: "nope"))

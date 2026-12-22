@@ -148,6 +148,33 @@ extension ASCConnectorAnalyticsTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
+    @Test func aRereadWhoseSecondSegmentFailsKeepsEveryStoredRow() async throws {
+        let transport = ScriptedTransport()
+        let connector = try await connector(transport, stored: [
+            "2026-11-30": [Self.oldRow("2026-11-28", 4), Self.oldRow("2026-11-29", 5)]
+        ])
+        scriptList(transport, days: ["2026-11-30"])
+        let paths = ["/files/first", "/files/second"]
+        let segments = ASCFixtures.page(data: paths.map { path in
+            [
+                "type": "analyticsReportSegments", "id": path,
+                "attributes": ["checksum": "0000", "sizeInBytes": 512, "url": AnalyticsFixtures.signedHost + path]
+            ]
+        })
+        transport.enqueue(path: AnalyticsFixtures.segmentsPath(Self.instance("2026-11-30")), body: segments)
+        transport.enqueue(path: paths[0], body: AnalyticsFixtures.file([
+            line("2026-11-29", "Page view", "App Store search", "7")
+        ]))
+        transport.enqueue(path: paths[1], body: Data(ASCFixtures.errorDetail.utf8))
+        let snapshot = try await connector.fetch { _ in }
+        let analytics = try #require(snapshot.analytics[Self.id])
+        #expect(analytics.state == .loaded(through: Self.day("2026-11-29")))
+        #expect(analytics.entries.map(\.counts) == [4, 5])
+        #expect(analytics.entries.map(\.pageType) == [nil, nil])
+        #expect(transport.requests.count { paths.contains($0.url?.path ?? "") } == 2)
+        #expect(transport.unscriptedRequests.isEmpty)
+    }
+
     @Test func beingRateLimitedDuringARereadStillFailsTheSync() async throws {
         let transport = ScriptedTransport()
         let connector = try await connector(transport, stored: ["2026-11-30": [Self.oldRow("2026-11-29", 4)]])

@@ -42,8 +42,8 @@ combines all apps into one state):
   no page view figures for the range. Each is {pageType, pageViews, sources}: pageType is Apple's "Page Type" (such
   as "Product page", "Store sheet" or "No page"), and sources is [{source, pageViews}] for that page type alone. Both
   lists are most first. The pageViews values add up to the "Store page views" funnel step. "Not given" means Apple
-  gave no page type, or the day was read by an earlier version of Duostore and Apple no longer keeps its file. The
-  page view total and the download share count every page type, so the share is not a product page conversion rate.
+  gave no page type, or the day was read by an earlier version of Duostore and Duostore has not been able to read
+  its file again. The page view total and the download share count every page type, so the share is not a product page conversion rate.
 - coverage: null, or a sentence when only part of the range is covered (Apple keeps report files 35 days and has
   data only from the request on). Then page views, impressions and traffic count only the covered days.
 

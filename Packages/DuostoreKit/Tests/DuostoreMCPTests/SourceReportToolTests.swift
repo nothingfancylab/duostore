@@ -13,6 +13,7 @@ struct SourceReportToolTests {
         #expect(figures.map { $0["id"]?.stringValue } == ["earnings", "impressions"])
         #expect(figures.allSatisfy { $0["estimated"] == .bool(true) })
         #expect(data["daily"] == nil)
+        #expect(data["breakdown"] == .null)
         #expect(data["source"]?.stringValue == "adMob")
         #expect(data["scope"]?.stringValue == "perApp")
         #expect(data["filters"] == ["range": "30D", "appId": .null, "store": .null])
@@ -52,7 +53,19 @@ struct SourceReportToolTests {
         let outcome = await Harness().call("get_source_report", ["source": "appStoreConnect", "app": "plumeroot"])
         #expect(outcome.isError)
         #expect(outcome.text
-            == "Parameter `app` is not used by get_source_report. Use: appId, daily, range, source, store.")
+            == "Parameter `app` is not used by get_source_report. Use: appId, breakdown, daily, range, source, store.")
+    }
+
+    @Test func unknownBreakdownIsRefusedWithTheAllowedValues() async {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "breakdown": "planet"])
+        #expect(outcome.isError)
+        #expect(outcome.text == "Parameter `breakdown` must be one of: country, adUnit, format, event, version.")
+    }
+
+    @Test func aBreakdownTheSourceLacksIsRefused() async {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "breakdown": "country"])
+        #expect(outcome.isError)
+        #expect(outcome.text == "AdMob has no `country` breakdown. Supported: none.")
     }
 
     @Test func appStoreFilterNamesAppIdAsSupported() async {
@@ -107,6 +120,7 @@ struct SourceReportToolTests {
             #expect(source["offers"]?["figures"]?.arrayValue?.isEmpty == false)
             #expect(source["offers"]?["estimated"]?.arrayValue != nil)
             #expect(source["offers"]?["daily"]?.arrayValue != nil)
+            #expect(source["offers"]?["breakdowns"] == [])
         }
         let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })
         #expect(revenueCat["offers"]?["filters"] == [])

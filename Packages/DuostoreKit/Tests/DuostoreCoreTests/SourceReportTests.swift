@@ -32,6 +32,46 @@ struct SourceReportTests {
         #expect(query.effectiveRange == .last30Days)
     }
 
+    @Test func aBreakdownTheSourceLacksIsRefusedByName() {
+        let query = SourceReportQuery(
+            source: .revenueCat, range: nil, app: nil, store: nil, breakdown: .country,
+            now: Date(timeIntervalSince1970: 0)
+        )
+        #expect(throws: SourceReportError.unsupportedBreakdown(
+            source: .revenueCat, breakdown: .country, supported: []
+        )) {
+            try query.validated()
+        }
+        #expect(SourceReportError.unsupportedBreakdown(source: .revenueCat, breakdown: .country, supported: []).message
+            == "RevenueCat has no `country` breakdown. Supported: none.")
+        #expect(SourceReportError.unsupportedBreakdown(
+            source: .adMob, breakdown: .event, supported: [.country, .adUnit]
+        ).message == "AdMob has no `event` breakdown. Supported: country, adUnit.")
+    }
+
+    @Test func anUnsupportedFilterIsReportedBeforeAnUnsupportedBreakdown() {
+        let query = SourceReportQuery(
+            source: .revenueCat, range: nil, app: nil, store: .appStore, breakdown: .country,
+            now: Date(timeIntervalSince1970: 0)
+        )
+        #expect(throws: SourceReportError.unsupportedFilter(source: .revenueCat, filter: .store, supported: [])) {
+            try query.validated()
+        }
+    }
+
+    @Test func aLongBreakdownKeepsTheFirstFiftyAndSaysSo() {
+        let rows = (0 ..< 120).map { BreakdownRow(key: "\($0)", label: "\($0)", figures: []) }
+        let table = BreakdownTable(.event, sorted: rows)
+        #expect(table.rows.count == 50 && table.rows.first?.key == "0")
+        #expect(table.totalRows == 120 && table.truncated)
+    }
+
+    @Test func aBreakdownThatFitsIsNotTruncated() {
+        let rows = (0 ..< 50).map { BreakdownRow(key: "\($0)", label: "\($0)", figures: []) }
+        let table = BreakdownTable(.country, sorted: rows)
+        #expect(table.rows == rows && table.totalRows == 50 && !table.truncated)
+    }
+
     @Test func otherMessagesAreExact() {
         #expect(SourceReportError.noData(.adMob).message
             == "No data from AdMob yet. Connect it in Duostore's Sources screen, or wait for its first sync.")

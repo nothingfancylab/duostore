@@ -10,7 +10,8 @@ extension ToolRouter {
         }
         let app = try args.string("appId").map { AppID(rawValue: $0) }
         let query = try SourceReportQuery(
-            source: source, range: args.optionalRange(), app: app, store: args.optionalStore(), now: now()
+            source: source, range: args.optionalRange(), app: app, store: args.optionalStore(),
+            breakdown: args.optionalBreakdown(), now: now()
         )
         let daily = try args.bool("daily", default: false)
         let report: SourceReport

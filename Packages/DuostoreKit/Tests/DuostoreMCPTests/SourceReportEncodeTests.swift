@@ -9,12 +9,40 @@ struct SourceReportEncodeTests {
     private static let now = Date(timeIntervalSince1970: 1_796_119_200) // 2026-12-01T10:00:00Z
 
     private func report(
-        _ source: SourceKind, asOf: Date?, figures: [ReportFigure] = [], rows: [ReportRow] = []
+        _ source: SourceKind, asOf: Date?, figures: [ReportFigure] = [], rows: [ReportRow] = [],
+        breakdown: BreakdownTable? = nil
     ) -> SourceReport {
         SourceReport(
             source: source, query: SourceReportQuery(source: source, range: nil, app: nil, store: nil, now: Self.now),
-            scope: SourceOffer.of(source).scope, asOf: asOf, figures: figures, daily: [], rows: rows, notes: []
+            scope: SourceOffer.of(source).scope, asOf: asOf, figures: figures, daily: [], rows: rows, notes: [],
+            breakdown: breakdown
         )
+    }
+
+    @Test func aBreakdownIsWrittenWithItsRowsAndTotal() {
+        let figure = ReportFigure(
+            id: "crashFreeUsers", title: "Crash-free users", unit: .fraction, value: .value(0.98765)
+        )
+        let rows = (0 ..< 120).map { BreakdownRow(key: "k\($0)", label: "Label \($0)", figures: [figure]) }
+        let data = Encode.sourceReport(
+            report(.adMob, asOf: nil, breakdown: BreakdownTable(.country, sorted: rows)), daily: false
+        )
+        let breakdown = data["breakdown"]
+        #expect(breakdown?["by"] == "country")
+        #expect(breakdown?["totalRows"] == 120)
+        #expect(breakdown?["truncated"] == true)
+        #expect(breakdown?["rows"]?.arrayValue?.count == 50)
+        let first = breakdown?["rows"]?.arrayValue?.first
+        #expect(first?["key"] == "k0")
+        #expect(first?["label"] == "Label 0")
+        let written = first?["figures"]?.arrayValue?.first
+        #expect(written?["id"] == "crashFreeUsers")
+        #expect(written?["unit"] == "fraction")
+        #expect(written?["value"] == ["value": 0.98765])
+    }
+
+    @Test func aReportWithoutABreakdownWritesNull() {
+        #expect(Encode.sourceReport(report(.adMob, asOf: nil), daily: false)["breakdown"] == .null)
     }
 
     @Test func dayValuedSourcesGiveAsOfAsADay() {

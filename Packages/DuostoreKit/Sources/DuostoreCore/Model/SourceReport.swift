@@ -14,6 +14,8 @@ public enum ReportScope: String, Sendable {
 
 public enum FigureUnit: String, Sendable {
     case count, money, rating
+    /// A share of one: 0.98 is 98%.
+    case fraction
 }
 
 public struct ReportFigure: Equatable, Sendable {
@@ -75,18 +77,64 @@ public struct ReportRow: Equatable, Sendable {
     }
 }
 
+/// What a report's figures can be split by. The raw values are the MCP `breakdown` values.
+public enum ReportBreakdown: String, CaseIterable, Sendable {
+    case country, adUnit, format, event, version
+}
+
+public struct BreakdownRow: Equatable, Sendable {
+    public let key: String
+    public let label: String
+    public let figures: [ReportFigure]
+
+    public init(key: String, label: String, figures: [ReportFigure]) {
+        self.key = key
+        self.label = label
+        self.figures = figures
+    }
+}
+
+public struct BreakdownTable: Equatable, Sendable {
+    public static let maxRows = 50
+
+    public let breakdown: ReportBreakdown
+    public let rows: [BreakdownRow]
+    /// How many rows there were before the cut to `maxRows`.
+    public let totalRows: Int
+
+    public var truncated: Bool {
+        totalRows > rows.count
+    }
+
+    /// `rows` must already be sorted, largest first.
+    public init(_ breakdown: ReportBreakdown, sorted rows: [BreakdownRow]) {
+        self.breakdown = breakdown
+        self.rows = Array(rows.prefix(Self.maxRows))
+        totalRows = rows.count
+    }
+}
+
 public struct SourceReportQuery: Hashable, Sendable {
     public let source: SourceKind
     public let range: DateRangePreset?
     public let app: AppID?
     public let store: Store?
+    public let breakdown: ReportBreakdown?
     public let now: Date
 
-    public init(source: SourceKind, range: DateRangePreset?, app: AppID?, store: Store?, now: Date) {
+    public init(
+        source: SourceKind,
+        range: DateRangePreset?,
+        app: AppID?,
+        store: Store?,
+        breakdown: ReportBreakdown? = nil,
+        now: Date
+    ) {
         self.source = source
         self.range = range
         self.app = app
         self.store = store
+        self.breakdown = breakdown
         self.now = now
     }
 
@@ -94,14 +142,21 @@ public struct SourceReportQuery: Hashable, Sendable {
         range ?? .last30Days
     }
 
-    /// Throws `SourceReportError.unsupportedFilter` for the first filter (range, appId, store) the source lacks.
+    /// Throws `SourceReportError.unsupportedFilter` for the first filter (range, appId, store) the source lacks,
+    /// then `unsupportedBreakdown` for a breakdown it lacks.
     public func validated() throws -> SourceReportQuery {
-        let supported = SourceOffer.of(source).filters
+        let offer = SourceOffer.of(source)
+        let supported = offer.filters
         let given: [(ReportFilter, Bool)] = [
             (.range, range != nil), (.app, app != nil), (.store, store != nil)
         ]
         for (filter, isSet) in given where isSet && !supported.contains(filter) {
             throw SourceReportError.unsupportedFilter(source: source, filter: filter, supported: supported)
+        }
+        if let breakdown, !offer.breakdowns.contains(breakdown) {
+            throw SourceReportError.unsupportedBreakdown(
+                source: source, breakdown: breakdown, supported: offer.breakdowns
+            )
         }
         return self
     }
@@ -116,6 +171,8 @@ public struct SourceReport: Equatable, Sendable {
     public let daily: [ReportSeries]
     public let rows: [ReportRow]
     public let notes: [String]
+    /// Nil when the query asked for no breakdown.
+    public let breakdown: BreakdownTable?
 
     public init(
         source: SourceKind,
@@ -125,7 +182,8 @@ public struct SourceReport: Equatable, Sendable {
         figures: [ReportFigure],
         daily: [ReportSeries],
         rows: [ReportRow],
-        notes: [String]
+        notes: [String],
+        breakdown: BreakdownTable? = nil
     ) {
         self.source = source
         self.query = query
@@ -135,10 +193,11 @@ public struct SourceReport: Equatable, Sendable {
         self.daily = daily
         self.rows = rows
         self.notes = notes
+        self.breakdown = breakdown
     }
 }
 
-/// What a source's report offers: its filters, scope and figure ids.
+/// What a source's report offers: its filters, scope, figure ids and breakdowns.
 public struct SourceOffer: Equatable, Sendable {
     public let source: SourceKind
     public let filters: [ReportFilter]
@@ -148,35 +207,37 @@ public struct SourceOffer: Equatable, Sendable {
     public let estimated: [String]
     /// The figure ids that have a daily series.
     public let daily: [String]
+    public let breakdowns: [ReportBreakdown]
 
     public static func of(_ kind: SourceKind) -> SourceOffer {
         switch kind {
         case .appStoreConnect:
             SourceOffer(source: kind, filters: [.range, .app], scope: .perApp,
                         figures: ["netRevenue", "downloads", "rating"], estimated: [],
-                        daily: ["netRevenue", "downloads"])
+                        daily: ["netRevenue", "downloads"], breakdowns: [])
         case .googlePlay:
             SourceOffer(source: kind, filters: [.range, .app], scope: .perApp,
                         figures: ["earnings", "estimatedSales"], estimated: ["estimatedSales"],
-                        daily: ["earnings", "estimatedSales"])
+                        daily: ["earnings", "estimatedSales"], breakdowns: [])
         case .revenueCat:
             SourceOffer(source: kind, filters: [], scope: .project,
                         figures: ["active_subscriptions", "active_trials", "mrr", "revenue"], estimated: [],
-                        daily: [])
+                        daily: [], breakdowns: [])
         case .adMob:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perApp,
                         figures: ["earnings", "impressions"], estimated: ["earnings", "impressions"],
-                        daily: ["earnings", "impressions"])
+                        daily: ["earnings", "impressions"], breakdowns: [])
         case .firebaseAnalytics:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perStream,
                         figures: ["activeUsers", "newUsers", "sessions"], estimated: [],
-                        daily: ["activeUsers", "newUsers", "sessions"])
+                        daily: ["activeUsers", "newUsers", "sessions"], breakdowns: [])
         }
     }
 }
 
 public enum SourceReportError: Error, Equatable, Sendable {
     case unsupportedFilter(source: SourceKind, filter: ReportFilter, supported: [ReportFilter])
+    case unsupportedBreakdown(source: SourceKind, breakdown: ReportBreakdown, supported: [ReportBreakdown])
     case noData(SourceKind)
     case unavailable
 
@@ -185,6 +246,9 @@ public enum SourceReportError: Error, Equatable, Sendable {
         case let .unsupportedFilter(source, filter, supported):
             let list = supported.isEmpty ? "none" : supported.map(\.rawValue).joined(separator: ", ")
             return "\(source.displayName) does not support the `\(filter.rawValue)` filter. Supported: \(list)."
+        case let .unsupportedBreakdown(source, breakdown, supported):
+            let list = supported.isEmpty ? "none" : supported.map(\.rawValue).joined(separator: ", ")
+            return "\(source.displayName) has no `\(breakdown.rawValue)` breakdown. Supported: \(list)."
         case let .noData(kind):
             return "No data from \(kind.displayName) yet. Connect it in Duostore's Sources screen, or wait for its first sync."
         case .unavailable:

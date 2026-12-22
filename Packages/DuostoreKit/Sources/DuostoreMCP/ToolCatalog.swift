@@ -46,6 +46,7 @@ public enum ToolCatalog {
                  "range": rangeProperty,
                  "appId": string("Only this app, an id from list_apps."),
                  "store": storeProperty,
+                 "breakdown": enumeration(ReportBreakdown.allCases.map(\.rawValue), "Also split the figures by this."),
                  "daily": boolean("Add a daily series per figure. Default false.")
              ],
              required: ["source"]),

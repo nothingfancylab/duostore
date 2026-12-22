@@ -12,10 +12,12 @@ For the combined headline numbers use get_overview; for one app across its sourc
 - range (string, optional): "7D", "30D" or "thisMonth". Default "30D". Only for sources with the `range` filter.
 - appId (string, optional): only this app, an id from list_apps. An unknown id is the error "Unknown app." Only for sources with the `appId` filter.
 - store (string, optional): "all", "appStore" or "googlePlay". "all" is the same as leaving it out and is accepted for every source. "appStore" or "googlePlay" only for sources with the `store` filter.
+- breakdown (string, optional): "country", "adUnit", "format", "event" or "version". Also splits the figures by this, in data.breakdown. No source offers a breakdown yet. Anything else is refused with "Parameter `breakdown` must be one of: …".
 - daily (boolean, optional): true adds a daily series for each figure that has one. Default false.
 
 A filter the source does not support is refused, never ignored, with an error that names the filters it does support, for example "RevenueCat does not support the `store` filter. Supported: none." Filters are named after their parameters (`range`, `appId`, `store`) in errors, in data.supportedFilters and in list_sources' offers.
-Any other parameter is refused too, for example "Parameter `app` is not used by get_source_report. Use: appId, daily, range, source, store."
+Any other parameter is refused too, for example "Parameter `app` is not used by get_source_report. Use: appId, breakdown, daily, range, source, store."
+A breakdown the source does not offer is refused too, for example "RevenueCat has no `country` breakdown. Supported: none."
 
 ## Sources
 
@@ -38,11 +40,12 @@ Any other parameter is refused too, for example "Parameter `app` is not used by 
 - data.source, data.scope ("perApp", "perStream" or "project") and data.asOf, or null: for appStoreConnect, googlePlay, adMob and firebaseAnalytics the last day the source's data covers, as "YYYY-MM-DD" (the newest day with data, or the newest day that is final without any; for googlePlay the newest day the report files give); for revenueCat the time RevenueCat computed its figures, as an ISO 8601 time.
 - data.filters: {range, appId, store}, the values used. range is null for a source without the `range` filter; appId and store are null when not given (store "all" is null).
 - data.supportedFilters: the source's filters, as in the table.
-- data.figures: the totals, each {id, title, unit ("count", "money" or "rating"), value, currency, original, estimated}.
-  value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, or for activeUsers on the 1st, when thisMonth has no day yet, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count or rating). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
+- data.figures: the totals, each {id, title, unit ("count", "money", "rating" or "fraction", a share of one: 0.98 means 98%), value, currency, original, estimated}.
+  value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, or for activeUsers on the 1st, when thisMonth has no day yet, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count, rating or fraction). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
   An appId or store filter that keeps no row gives figures that are not_available_from_source, never 0.
 - data.daily (only with daily: true): {"<figure id>": [{"day", "value"}, …]} for the figures with a daily series, day as "YYYY-MM-DD"; {} for RevenueCat.
 - data.rows: one per app (perApp) or data stream (perStream), each {appId (the list_apps id it matches, or null), sourceId (the source's own id), name, store ("appStore", "googlePlay" or null), figures (as above)}. Empty for RevenueCat.
+- data.breakdown: null unless `breakdown` was given, else {by (the breakdown), rows ([{key, label, figures (as above)}], largest first, at most 50), totalRows (how many there were), truncated (true when rows were left out)}.
 - data.notes: sentences about the numbers, such as a currency the rates do not list or RevenueCat covering the whole project.
 
 Errors: "No data from <source> yet. Connect it in Duostore's Sources screen, or wait for its first sync." when the source is not connected or has not synced. Sources are connected only in the app, never through MCP. This tool returns no review text.

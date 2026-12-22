@@ -108,6 +108,12 @@ struct Arguments {
         return store
     }
 
+    /// The breakdown, or nil when the parameter is left out.
+    func optionalBreakdown() throws -> ReportBreakdown? {
+        guard present("breakdown") != nil else { return nil }
+        return try ReportBreakdown(rawValue: choice("breakdown", ReportBreakdown.allCases.map(\.rawValue)))
+    }
+
     func bool(_ key: String, default fallback: Bool) throws -> Bool {
         guard let value = present(key) else { return fallback }
         guard let flag = value.boolValue else { throw ToolFailure("Parameter `\(key)` must be true or false.") }

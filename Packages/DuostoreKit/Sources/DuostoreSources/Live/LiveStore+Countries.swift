@@ -70,4 +70,9 @@ extension LiveStore {
     static func countryName(_ code: String) -> String {
         Locale(identifier: "en_US").localizedString(forRegionCode: code.uppercased()) ?? code
     }
+
+    /// The label of a breakdown's country; ZZ is the region code for an unknown one.
+    static func countryLabel(_ code: String) -> String {
+        code.isEmpty || code == "ZZ" ? unknownLabel : countryName(code)
+    }
 }

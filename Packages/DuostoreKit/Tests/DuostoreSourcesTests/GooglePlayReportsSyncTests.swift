@@ -6,6 +6,7 @@ import Testing
 private typealias Fixtures = GooglePlayFixtures
 private typealias Rows = PlayReportRowsTests
 private typealias Connector = GooglePlayConnector
+private typealias Stats = PlayStatsFixtures
 
 /// A Google Play sync with a reports address: which report files are read, what the snapshot keeps, and that
 /// reviews still sync when the files cannot be read.
@@ -49,7 +50,11 @@ struct GooglePlayReportsSyncTests {
         Fixtures.scriptSync(transport, ["com.example.app": [Fixtures.review("r1")]])
     }
 
-    private func scriptListings(_ transport: ScriptedTransport, earnings: [String], sales: [String]) {
+    /// The money files' listings, and unless `stats` is false those of the statistics files, all empty.
+    private func scriptListings(
+        _ transport: ScriptedTransport, earnings: [String], sales: [String], stats: Bool = true
+    ) {
+        if stats { Stats.scriptNoStats(transport) }
         transport.enqueue(path: Self.listPath, query: ["prefix": "earnings/"], body: Self.listing(earnings))
         transport.enqueue(path: Self.listPath, query: ["prefix": "sales/"], body: Self.listing(sales))
     }
@@ -124,11 +129,58 @@ struct GooglePlayReportsSyncTests {
         #expect(snapshot.reviews.count == 1)
     }
 
+    @Test func theStatisticsFilesAreReadBesideTheMoney() async throws {
+        let transport = ScriptedTransport()
+        scriptReviews(transport)
+        scriptListings(transport, earnings: [], sales: ["sales/salesreport_202612.zip"], stats: false)
+        // Refused money files leave the statistics as they are.
+        scriptFile(transport, "sales/salesreport_202612.zip", status: 403, Data())
+        let name = Stats.name("installs", 202_612, "country")
+        Stats.scriptListing(transport, "installs", [name])
+        Stats.scriptListing(transport, "ratings")
+        Stats.scriptListing(transport, "crashes")
+        Stats.scriptFile(transport, name, Stats.csv([
+            Stats.installsHeader("Country"), Stats.installsLine("2026-12-14", "DE", installs: 3)
+        ]))
+
+        let snapshot = try await connector(transport).fetch { _ in }
+
+        #expect(snapshot.googlePlaySales?.state == .notAllowed)
+        #expect(snapshot.playStats?.installsState == .loaded)
+        #expect(snapshot.playStats?.installs.rows.map(\.installs) == [3])
+        #expect(transport.unscriptedRequests.isEmpty)
+    }
+
+    @Test func refusedStatisticsKeepEarningsAndReviewsAndSayWhatToChange() async throws {
+        let transport = ScriptedTransport()
+        scriptReviews(transport)
+        scriptListings(transport, earnings: ["earnings/earnings_202611_0123456789-0.zip"], sales: [], stats: false)
+        scriptFile(transport, "earnings/earnings_202611_0123456789-0.zip", Self.earningsFile("Nov 3, 2026", "2.00"))
+        for _ in 0 ..< 3 {
+            transport.enqueue(path: Self.listPath, status: 403, body: Data())
+        }
+
+        let snapshot = try await connector(transport).fetch { _ in }
+
+        #expect(snapshot.reviews.count == 1)
+        #expect(snapshot.googlePlaySales?.state == .loaded)
+        #expect(snapshot.googlePlaySales?.earnings.map(\.proceeds) == [2])
+        let stats = try #require(snapshot.playStats)
+        #expect([stats.installsState, stats.ratingsState, stats.crashesState]
+            == [.notAllowed, .notAllowed, .notAllowed])
+        let notes = GooglePlayConnector.notes(for: snapshot)
+        #expect(notes.count == 2)
+        #expect(notes.first?.hasPrefix("Earnings read through Nov 30, 2026.") == true)
+        #expect(notes.last == "Google Play did not let Duostore read installs and ratings. In Play Console › Users and "
+            + "permissions, give the service account “View app information” for all apps.")
+    }
+
     @Test func withoutAReportsAddressNoReportIsAskedFor() async throws {
         let transport = ScriptedTransport()
         scriptReviews(transport)
         let snapshot = try await connector(transport, address: "").fetch { _ in }
         #expect(snapshot.googlePlaySales == nil)
+        #expect(snapshot.playStats == nil)
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
@@ -173,5 +225,36 @@ struct GooglePlayReportsNotesTests {
         #expect(GooglePlayConnector.notes(for: refused) == [LiveStore.playNotAllowed])
         let unknown = SourceSnapshot(googlePlaySales: GooglePlaySales(state: .unreadable))
         #expect(GooglePlayConnector.notes(for: unknown) == [LiveStore.playUnreadable])
+    }
+
+    @Test func theStatisticsNotesNameEachProblemOnce() {
+        let notes = { (installs: ReadState, ratings: ReadState, crashes: ReadState) in
+            GooglePlayConnector.notes(for: SourceSnapshot(
+                googlePlaySales: GooglePlaySales(state: .notAllowed),
+                playStats: PlayStats(installsState: installs, ratingsState: ratings, crashesState: crashes)
+            ))
+        }
+        #expect(notes(.loaded, .loaded, .loaded) == [LiveStore.playNotAllowed])
+        #expect(notes(.notAllowed, .loaded, .notAllowed) == [LiveStore.playNotAllowed, LiveStore.playStatsNotAllowed])
+        #expect(notes(.unreadable, .notAllowed, .unreadable) == [
+            LiveStore.playNotAllowed, LiveStore.playStatsNotAllowed,
+            "Duostore could not read Google Play’s installs and crash files this time. It tries again at the next sync."
+        ])
+    }
+
+    @Test func aSnapshotStoredBeforeTheStatisticsStillReads() throws {
+        let snapshot = SourceSnapshot(
+            googlePlaySales: GooglePlaySales(state: .loaded, earningsThrough: Self.through),
+            playStats: PlayStats(installs: PlayStatsTable(apps: [AppID(rawValue: "com.example.app")]))
+        )
+        let data = try JSONEncoder().encode(snapshot)
+        #expect(try JSONDecoder().decode(SourceSnapshot.self, from: data) == snapshot)
+        var stored = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(stored.removeValue(forKey: "playStats") != nil)
+        let old = try JSONDecoder().decode(
+            SourceSnapshot.self, from: JSONSerialization.data(withJSONObject: stored)
+        )
+        #expect(old.playStats == nil)
+        #expect(old.googlePlaySales == snapshot.googlePlaySales)
     }
 }

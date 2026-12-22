@@ -14,7 +14,12 @@ struct SourceReportTests {
         #expect(adMob.breakdowns == [.country, .adUnit, .format])
         #expect(ReportFilter.allCases.map(\.rawValue) == ["range", "appId", "store"])
         #expect(SourceOffer.of(.appStoreConnect).figures == ["netRevenue", "downloads", "rating"])
-        #expect(SourceOffer.of(.googlePlay).estimated == ["estimatedSales"])
+        let googlePlay = SourceOffer.of(.googlePlay)
+        #expect(googlePlay.figures == ["earnings", "estimatedSales", "installs", "uninstalls", "userInstalls",
+                                       "activeDevices", "rating", "crashes", "anrs"])
+        #expect(googlePlay.estimated == ["estimatedSales"])
+        #expect(googlePlay.daily == googlePlay.figures.filter { $0 != "rating" })
+        #expect(googlePlay.breakdowns == [.country, .version])
         let firebase = SourceOffer.of(.firebaseAnalytics)
         #expect(firebase.scope == .perStream)
         #expect(firebase.figures == [

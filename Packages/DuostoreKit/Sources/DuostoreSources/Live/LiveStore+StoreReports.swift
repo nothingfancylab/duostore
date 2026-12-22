@@ -91,12 +91,15 @@ extension LiveStore {
     // MARK: - Google Play
 
     /// Earnings for the days the monthly earnings reports cover; estimated sales for the days after, never in
-    /// the earnings. A joined package's row is shown as its App Store app.
+    /// the earnings. Installs, ratings and crash counts come from `PlayStatsFigures`. A joined package's row is
+    /// shown as its App Store app.
     func googlePlayReport(_ snapshot: SourceSnapshot, _ query: SourceReportQuery) -> SourceReport {
         let days = DayRanges(query.effectiveRange, now: query.now).current
         let packages = snapshot.apps.filter { app in query.app.map { shownID(app.id) == $0 } ?? true }
         let sales = snapshot.googlePlaySales
-        let total = playFigures(sales, ids: query.app != nil && packages.isEmpty ? nil : packages.map(\.id), days)
+        let ids = packages.map(\.id)
+        let total = playFigures(sales, ids: query.app != nil && packages.isEmpty ? nil : ids, days)
+        let stats = PlayStatsFigures(snapshot, days)
         let names = Dictionary(allApps.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let note = switch sales?.state {
         case .loaded: Self.playEarningsCover(sales?.earningsThrough)
@@ -106,8 +109,8 @@ extension LiveStore {
         }
         return SourceReport(
             source: .googlePlay, query: query, scope: .perApp,
-            asOf: Self.playAsOf(sales),
-            figures: total.figures, daily: total.daily,
+            asOf: Self.playAsOf(sales) ?? stats.installsThrough,
+            figures: total.figures + stats.figures(ids), daily: total.daily + stats.daily(ids),
             rows: packages.map { app in
                 let shown = shownID(app.id)
                 return DuostoreCore.ReportRow(
@@ -115,20 +118,21 @@ extension LiveStore {
                     sourceID: app.id.rawValue,
                     name: names[shown] ?? app.name,
                     store: .googlePlay,
-                    figures: playFigures(sales, ids: [app.id], days).figures
+                    figures: playFigures(sales, ids: [app.id], days).figures + stats.figures([app.id])
                 )
             },
-            notes: [note] + total.notes
+            notes: [note] + total.notes + stats.notes(ids),
+            breakdown: query.breakdown.map { stats.breakdown($0, ids) }
         )
     }
 
-    /// The last day the report files give: of the earnings reports or of the estimate.
+    /// The last day the money files give: of the earnings reports or of the estimate.
     private static func playAsOf(_ sales: GooglePlaySales?) -> Date? {
         guard let sales, sales.state == .loaded else { return nil }
         return ((sales.earnings + sales.estimate).map(\.day) + [sales.earningsThrough].compactMap(\.self)).max()
     }
 
-    /// The figures of the packages `ids`; not available when `ids` is nil (an app Google Play does not have) or
+    /// The money of the packages `ids`; not available when `ids` is nil (an app Google Play does not have) or
     /// the report files are not read.
     private func playFigures(_ sales: GooglePlaySales?, ids: [AppID]?, _ days: [Date]) -> StoreFigures {
         let absent = ReportAmount(value: .notAvailable(from: .googlePlay))

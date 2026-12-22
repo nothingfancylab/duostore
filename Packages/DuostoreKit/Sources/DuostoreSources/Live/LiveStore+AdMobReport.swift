@@ -199,8 +199,7 @@ extension LiveStore {
         if key.isEmpty { return unknownLabel }
         switch breakdown {
         case .country:
-            // ZZ is the region code for an unknown country.
-            return key == "ZZ" ? unknownLabel : countryName(key)
+            return countryLabel(key)
         case .adUnit:
             return unitNames[key].flatMap { $0.isEmpty ? nil : $0 } ?? key
         case .format, .event, .version:

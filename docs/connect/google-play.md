@@ -1,10 +1,10 @@
 # Connect Google Play
 
-This version reads the reviews of your Google Play apps and, if you enter a reports address, their earnings. The only thing it writes there is a reply to a review, and only when you send one. It uses a Google Cloud service account, the Google Play Android Developer API and, for earnings, the report files Google keeps for your developer account in Cloud Storage.
+This version reads the reviews of your Google Play apps and, if you enter a reports address, their earnings, installs, ratings and crash counts. The only thing it writes there is a reply to a review, and only when you send one. It uses a Google Cloud service account, the Google Play Android Developer API and, for everything but reviews, the report files Google keeps for your developer account in Cloud Storage.
 
 1. In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).
 2. Enable the Google Play Android Developer API for that project.
-3. In Play Console › Users and permissions, invite the service account's email and give it "View app information" and, to reply from Duostore, "Reply to reviews" for your apps. A new invitation can take a while to apply.
+3. In Play Console › Users and permissions, invite the service account's email and give it "View app information" for all apps (under Account permissions; Google gives the installs, ratings and crash files only then) and, to reply from Duostore, "Reply to reviews" for your apps. A new invitation can take a while to apply.
 4. In Google Cloud, add a JSON key to the service account and download it.
 5. In Duostore, press `⌘N`, choose "Connect" next to Google Play, choose the JSON key file (or paste its text) and enter the package names of your apps, separated by commas or spaces (up to 20). Google has no call that lists a developer account's apps, so the names must be typed. The form lists these steps and links to the pages.
 6. Choose "Test and Connect". Duostore asks Google for an access token, reads one review of each app to check the key and the package names, saves the key and the names in this Mac's Keychain and starts the first sync. A package name Google does not know for this account is refused by name, and nothing is saved.
@@ -23,7 +23,13 @@ Google Play writes your earnings into report files in a Cloud Storage bucket of 
 
 What syncs: Google's monthly earnings reports of the last two months or so, and its estimated sales reports for the days after the newest earnings report, for the package names you entered. Earnings are what Google pays: charges less its service fee, the taxes it withholds and refunds. Net revenue adds them for the days the earnings reports cover; a month's report arrives early in the next month. For the days after, the Net revenue tile shows "+ Google Play ≈ amount before fees" on its own line: the item prices before tax and Google's fee, never added into the value. A joined app's Google Play money counts under its App Store app. If Google does not yet let the service account read the files, reviews still sync and "Needs your attention" says what to change. Leave the field empty to read reviews only.
 
-What this version does not give: version status, downloads, ratings, crash data and the review's country are not read from Google Play; numbers show "Not available from Google Play". Payouts, holds and account notices are not read either: Google has no call for them. A reply can be sent to a review that waits for one, up to 350 characters; it is posted publicly on Google Play. A reply that is already there is changed in Play Console.
+## Installs, ratings and crash counts
+
+They come from other files in the same bucket, so they need the reports address above and "View app information" for all apps; they do not need the financial permission. Only an assistant sees them, over MCP (`get_source_report` with source `googlePlay`); the app's screens do not show them yet.
+
+What syncs: for the package names you entered, the last 31 days of installs, uninstalls, user installs and active devices per country and app version, the average rating overall and per country, and crashes and ANRs per app version. Google posts these files 3 to 7 days late, so the newest days are missing. A file is downloaded again only when Google changed it. If Google refuses the files or Duostore cannot read them, earnings and reviews still sync and the Sources row says what to change. An app without a file, or without an overall rating in the files, shows "not available", never zero.
+
+What this version does not give: version status, crash reports and the review's country are not read from Google Play. The screens show no Google Play downloads or ratings: those numbers say "Not available from Google Play". Payouts, holds and account notices are not read either: Google has no call for them. A reply can be sent to a review that waits for one, up to 350 characters; it is posted publicly on Google Play. A reply that is already there is changed in Play Console.
 
 To add or remove apps later, open Sources and choose "Edit…" on the Google Play row and change the package names or the reports address; the key stays as it is. "Test and Save" reads one review of each app, then replaces the Keychain item and syncs; if anything fails, the connection stays as it was.
 

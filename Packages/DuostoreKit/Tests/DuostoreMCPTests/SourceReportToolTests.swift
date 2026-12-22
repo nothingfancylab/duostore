@@ -163,7 +163,7 @@ struct SourceReportToolTests {
             #expect(source["offers"]?["figures"]?.arrayValue?.isEmpty == false)
             #expect(source["offers"]?["estimated"]?.arrayValue != nil)
             #expect(source["offers"]?["daily"]?.arrayValue != nil)
-            let hasBreakdowns = ["adMob", "firebaseAnalytics"].contains(source["kind"]?.stringValue)
+            let hasBreakdowns = ["googlePlay", "adMob", "firebaseAnalytics"].contains(source["kind"]?.stringValue)
             #expect(source["offers"]?["breakdowns"]?.arrayValue?.isEmpty == !hasBreakdowns)
         }
         let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })

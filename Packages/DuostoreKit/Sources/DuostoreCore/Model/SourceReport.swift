@@ -233,8 +233,12 @@ public struct SourceOffer: Equatable, Sendable {
                         daily: ["netRevenue", "downloads"], breakdowns: [])
         case .googlePlay:
             SourceOffer(source: kind, filters: [.range, .app], scope: .perApp,
-                        figures: ["earnings", "estimatedSales"], estimated: ["estimatedSales"],
-                        daily: ["earnings", "estimatedSales"], breakdowns: [])
+                        figures: ["earnings", "estimatedSales", "installs", "uninstalls", "userInstalls",
+                                  "activeDevices", "rating", "crashes", "anrs"],
+                        estimated: ["estimatedSales"],
+                        daily: ["earnings", "estimatedSales", "installs", "uninstalls", "userInstalls",
+                                "activeDevices", "crashes", "anrs"],
+                        breakdowns: [.country, .version])
         case .revenueCat:
             SourceOffer(source: kind, filters: [], scope: .project,
                         figures: ["active_subscriptions", "active_trials", "mrr", "revenue"], estimated: [],

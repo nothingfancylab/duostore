@@ -2,9 +2,9 @@ import DuostoreCore
 import Foundation
 
 /// Google Play: the reviews of the apps whose package names were entered, with replies to them, and with a
-/// reports address their earnings and estimated sales from the report files in the developer's bucket. Google
-/// has no call that lists a developer account's apps, so each app is its package name. Version status,
-/// downloads and ratings are not read in this version.
+/// reports address their earnings, estimated sales, installs, ratings and crash counts from the report files in the
+/// developer's bucket. Google has no call that lists a developer account's apps, so each app is its package name.
+/// Version status is not read in this version.
 public struct GooglePlayConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -36,7 +36,8 @@ public struct GooglePlayConnector: SourceConnector {
             ),
             SourceField(
                 id: "reportsAddress", label: "Reports address",
-                help: "To see your Google Play earnings: in Play Console › Download reports › Financial, choose "
+                help: "To see your Google Play earnings and, over MCP, installs, ratings and crash counts: in Play "
+                    + "Console › Download reports › Financial, choose "
                     + "“Copy Cloud Storage URI” next to Estimated sales reports and paste it here. Leave it empty "
                     + "to read reviews only.",
                 kind: .text, isOptional: true, placeholder: "gs://pubsite_prod_0123456789/sales/", isEditable: true
@@ -44,13 +45,14 @@ public struct GooglePlayConnector: SourceConnector {
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .googlePlay),
         note: "Reads the reviews of the apps you name and sends your replies; with the reports address, also their "
-            + "earnings and sales. Google gives only reviews written or changed in the last week, so Duostore shows "
+            + "earnings and sales and, over MCP, installs, ratings and crash counts. Google gives only reviews "
+            + "written or changed in the last week, so Duostore shows "
             + "those and keeps them from the first sync on; older ones do not appear.",
         steps: [
             "In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).",
             "In the same project, enable the Google Play Android Developer API.",
             "In Play Console › Users and permissions, invite the service account’s email and give it "
-                + "“View app information” and “Reply to reviews” for your apps.",
+                + "“View app information” for all apps and “Reply to reviews” for your apps.",
             "For earnings, open the service account there and, under Account permissions, turn on “View financial "
                 + "data, orders, and cancellation survey responses”. Google can take up to a day to apply it.",
             "In Google Cloud, add a JSON key to the service account and download it."
@@ -86,6 +88,8 @@ public struct GooglePlayConnector: SourceConnector {
     let packageNames: [String]
     /// Nil without a reports address.
     let reports: PlayReportsReader?
+    /// Nil without a reports address.
+    let stats: PlayStatsReader?
     private let now: @Sendable () -> Date
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
@@ -97,12 +101,12 @@ public struct GooglePlayConnector: SourceConnector {
         self.now = now
         let tokens = GooglePlayTokenSource(credentials: credentials, transport: transport, now: now)
         client = GooglePlayClient(tokens: tokens, transport: transport)
-        reports = credentials.reportsBucket.map { bucket in
-            PlayReportsReader(
-                client: PlayReportsClient(tokens: tokens, transport: transport, bucket: bucket),
-                packages: Set(credentials.packageNames)
-            )
+        let files = credentials.reportsBucket.map {
+            PlayReportsClient(tokens: tokens, transport: transport, bucket: $0)
         }
+        let packages = Set(credentials.packageNames)
+        reports = files.map { PlayReportsReader(client: $0, packages: packages) }
+        stats = files.map { PlayStatsReader(client: $0, packages: packages) }
     }
 
     /// One short read per app, so a package name the account cannot see is refused by name; with a reports
@@ -136,15 +140,22 @@ public struct GooglePlayConnector: SourceConnector {
             snapshot.reviews += try await reviews(package, max: Self.reviewsPerApp).map { Self.review($0, app: id) }
             progress(Double(index + 1) / steps)
         }
-        if let reports {
+        if let reports, let stats {
             snapshot.googlePlaySales = try await reports.read(now: now())
+            // Another permission lets these files be read, so they are read whatever became of the money.
+            snapshot.playStats = try await stats.read(now: now())
             progress(1)
         }
         return snapshot
     }
 
-    /// How far the earnings reports go, or why the report files cannot be read; nothing without a reports address.
+    /// How far the earnings reports go, or why they or the statistics files cannot be read; nothing without a
+    /// reports address.
     public static func notes(for snapshot: SourceSnapshot) -> [String] {
+        moneyNotes(snapshot) + LiveStore.playStatsNotes(snapshot.playStats)
+    }
+
+    private static func moneyNotes(_ snapshot: SourceSnapshot) -> [String] {
         guard let sales = snapshot.googlePlaySales else { return [] }
         switch sales.state {
         case .loaded:

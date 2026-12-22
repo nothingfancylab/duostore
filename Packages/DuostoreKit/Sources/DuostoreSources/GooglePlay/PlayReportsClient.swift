@@ -4,12 +4,14 @@ import Foundation
 struct PlayReportObject: Equatable, Sendable {
     let name: String
     let size: Int
+    /// Changes whenever the file's content does; nil when Google gives none.
+    var generation: String?
 }
 
 /// Reads Google Play's report files from the developer's Cloud Storage bucket with the Cloud Storage JSON API:
-/// lists objects by prefix and downloads one. Play Console lets the service account read the bucket once it
-/// has "View financial data"; the token carries the `devstorage.read_only` scope. Nothing here writes. No
-/// response body reaches an error or a log.
+/// lists objects by prefix and downloads one. Play Console lets the service account read the money files
+/// once it has "View financial data", and the statistics files once it has "View app information" for all apps; the
+/// token carries the `devstorage.read_only` scope. Nothing here writes. No response body reaches an error or a log.
 struct PlayReportsClient: Sendable {
     /// Following `nextPageToken` past this many pages is a failure, so a looping server cannot hold a sync.
     private static let maxPages = 20
@@ -45,7 +47,7 @@ struct PlayReportsClient: Sendable {
             }
             for item in page.items ?? [] {
                 guard let size = Int(item.size), size >= 0 else { throw SourceError.badResponse }
-                result.append(PlayReportObject(name: item.name, size: size))
+                result.append(PlayReportObject(name: item.name, size: size, generation: item.generation))
             }
             guard let next = page.nextPageToken, !next.isEmpty, next != token else { return result }
             token = next
@@ -93,9 +95,10 @@ struct PlayReportsClient: Sendable {
         let nextPageToken: String?
     }
 
-    /// Google sends sizes as decimal strings.
+    /// Google sends sizes and generations as decimal strings.
     private struct ListItem: Decodable {
         let name: String
         let size: String
+        let generation: String?
     }
 }

@@ -71,20 +71,26 @@ extension DemoWorld {
 
     // MARK: - Google Play
 
-    /// Earnings for the days up to the end of last month, estimated sales for the days after.
+    /// Earnings for the days up to the end of last month, estimated sales for the days after; installs, ratings and
+    /// crash counts from `playStats`.
     func googlePlayReport(_ query: SourceReportQuery, _ window: DayWindow) -> SourceReport {
         let kept = storeApps(.googlePlay, query)
+        let shown = query.app != nil && kept.isEmpty ? nil : kept
         let through = Self.playEarningsThrough(now: query.now)
-        let total = playFigures(query.app != nil && kept.isEmpty ? nil : kept, window, through: through)
+        let total = playFigures(shown, window, through: through)
+        let stats = playStats(shown, window, query.breakdown)
         return SourceReport(
             source: .googlePlay, query: query, scope: .perApp, asOf: storeDataWaiting ? nil : days.last,
-            figures: total.figures, daily: total.daily,
+            figures: total.figures + stats.figures, daily: total.daily + stats.daily,
             rows: kept.map { app in
                 ReportRow(app: app.summary.id, sourceID: "com.demo.\(app.summary.id.rawValue)",
                           name: app.summary.name, store: .googlePlay,
-                          figures: playFigures([app], window, through: through).figures)
+                          figures: playFigures([app], window, through: through).figures
+                              + playStats([app], window).figures)
             },
             notes: ["Earnings cover the months with a finished earnings report; later days show estimated sales."]
+                + stats.notes,
+            breakdown: stats.breakdown
         )
     }
 

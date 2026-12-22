@@ -8,8 +8,8 @@ import Testing
 struct LiveStoreStoreReportTests {
     static let kiln = AppID(rawValue: "6400000101")
     private static let loom = AppID(rawValue: "6400000102")
-    private static let kilnPackage = AppID(rawValue: "com.example.kiln")
-    private static let emberPackage = AppID(rawValue: "com.example.ember")
+    static let kilnPackage = AppID(rawValue: "com.example.kiln")
+    static let emberPackage = AppID(rawValue: "com.example.ember")
 
     static func day(_ month: Int, _ day: Int) -> Date {
         UTCDays.calendar.date(from: DateComponents(year: 2026, month: month, day: day)) ?? .distantPast
@@ -73,18 +73,18 @@ struct LiveStoreStoreReportTests {
         return store
     }
 
-    private func query(
+    func query(
         _ source: SourceKind, _ now: Date, _ range: DateRangePreset? = .last7Days, app: AppID? = nil,
         store: Store? = nil
     ) -> SourceReportQuery {
         SourceReportQuery(source: source, range: range, app: app, store: store, now: now)
     }
 
-    private func figure(_ report: SourceReport, _ id: String) throws -> ReportFigure {
+    func figure(_ report: SourceReport, _ id: String) throws -> ReportFigure {
         try #require(report.figures.first { $0.id == id })
     }
 
-    private func series(_ report: SourceReport, _ id: String) throws -> [DayValue] {
+    func series(_ report: SourceReport, _ id: String) throws -> [DayValue] {
         try #require(report.daily.first { $0.figureID == id }).days
     }
 
@@ -236,7 +236,7 @@ extension LiveStoreStoreReportTests {
         sales: GooglePlaySales? = GooglePlaySales(
             state: .loaded, earnings: earnings, earningsThrough: day(11, 30), estimate: estimate
         ),
-        rates: Bool = true
+        stats: PlayStats? = nil, rates: Bool = true
     ) async throws -> LiveStore {
         let store = LiveStore(displayCurrency: "USD")
         await store.replace(.appStoreConnect, with: SourceSnapshot(
@@ -249,7 +249,7 @@ extension LiveStoreStoreReportTests {
                 AppSummary(id: $0, name: $0.rawValue, tint: .cyan, listings: [], isPinned: true,
                            unlistedStores: [.googlePlay])
             },
-            googlePlaySales: sales
+            googlePlaySales: sales, playStats: stats
         ))
         if rates {
             try await store.setRates(ECBRatesParser.parse(RatesFixtures.file()))
@@ -284,8 +284,8 @@ extension LiveStoreStoreReportTests {
         #expect(report.rows.map(\.app) == [Self.kiln, Self.emberPackage])
         #expect(report.rows.map(\.store) == [.googlePlay, .googlePlay])
         #expect(report.rows[0].name == "Kiln")
-        #expect(report.rows[0].figures.map(\.value) == [.value(10), .value(2.5)])
-        #expect(report.rows[1].figures.map(\.value) == [.value(2.5), .value(2.5)])
+        #expect(report.rows[0].figures.prefix(2).map(\.value) == [.value(10), .value(2.5)])
+        #expect(report.rows[1].figures.prefix(2).map(\.value) == [.value(2.5), .value(2.5)])
     }
 
     @Test func playAppFilterMatchesTheShownApp() async throws {
@@ -297,7 +297,8 @@ extension LiveStoreStoreReportTests {
 
     @Test func anAppStoreOnlyAppIsNotAvailableOnGooglePlay() async throws {
         let report = try await playStore().sourceReport(query(.googlePlay, Self.at(12, 6), app: Self.loom))
-        #expect(report.figures.map(\.value) == [.notAvailable(from: .googlePlay), .notAvailable(from: .googlePlay)])
+        #expect(report.figures.map(\.id) == SourceOffer.of(.googlePlay).figures)
+        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
         #expect(report.rows.isEmpty)
     }
 
@@ -363,14 +364,15 @@ extension LiveStoreStoreReportTests {
     @Test func unreadableReportsAreNotAvailableAndSaySo() async throws {
         let report = try await playStore(sales: GooglePlaySales(state: .notAllowed))
             .sourceReport(query(.googlePlay, Self.at(12, 6)))
-        #expect(report.figures.map(\.value) == [.notAvailable(from: .googlePlay), .notAvailable(from: .googlePlay)])
+        #expect(report.figures.prefix(2).allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
         #expect(report.notes == [LiveStore.playNotAllowed])
-        #expect(report.rows.map(\.figures.count) == [2, 2])
+        #expect(report.rows.map(\.figures.count) == [9, 9])
     }
 
     @Test func noReportsAddressIsNotAvailableAndSaysSo() async throws {
         let report = try await playStore(sales: nil).sourceReport(query(.googlePlay, Self.at(12, 6)))
-        #expect(try figure(report, "earnings").value == .notAvailable(from: .googlePlay))
+        #expect(report.figures.map(\.id) == SourceOffer.of(.googlePlay).figures)
+        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
         #expect(report.notes == [LiveStore.playNoReportsAddress])
         #expect(report.asOf == nil)
     }

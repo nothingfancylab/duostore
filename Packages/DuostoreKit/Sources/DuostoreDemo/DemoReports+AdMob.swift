@@ -148,7 +148,7 @@ extension DemoWorld {
     }
 
     /// Whole parts of `total` by `shares`: each ends at the rounded running share, so they add up to `total`.
-    private static func split(_ total: Int, by shares: [Double]) -> [Int] {
+    static func split(_ total: Int, by shares: [Double]) -> [Int] {
         var share = 0.0, given = 0
         return shares.map { next in
             share += next

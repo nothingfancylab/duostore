@@ -35,7 +35,8 @@ struct DemoReportTests {
             #expect(report.scope == SourceOffer.of(kind).scope)
             #expect(report.daily.map(\.figureID) == SourceOffer.of(kind).daily)
             #expect(report.figures.filter(\.estimated).map(\.id) == SourceOffer.of(kind).estimated)
-            for figure in report.figures {
+            // Google Play's ratings of several apps cannot be averaged.
+            for figure in report.figures where kind != .googlePlay || figure.id != "rating" {
                 #expect(try number(figure) >= 0)
             }
         }
@@ -78,20 +79,6 @@ struct DemoReportTests {
         #expect(tiles[3].value == .value(Format.rating(rating) + " ★"))
         #expect(report.figures.first?.original == nil)
         #expect(report.rows.count == 6)
-    }
-
-    @Test func demoGooglePlaySplitsAtTheEndOfLastMonth() async throws {
-        let report = try await metrics(.sample, now: midMonth)
-            .sourceReport(query(.googlePlay, range: .last30Days, now: midMonth))
-        let earnings = try number(report.figures.first)
-        let estimate = try number(report.figures.last)
-        #expect(earnings > 0)
-        #expect(estimate > 0)
-        #expect(report.figures.last?.estimated == true)
-        #expect(report.figures.first?.original?.currencyCode == "USD")
-        let days = try #require(report.daily.first { $0.figureID == "earnings" }).days
-        let through = DemoWorld.playEarningsThrough(now: midMonth)
-        #expect(days.filter { $0.day > through }.allSatisfy { $0.value == 0 })
     }
 
     @Test func demoRevenueCatAddsUpTheSubscriptionSeries() async throws {
@@ -289,5 +276,80 @@ struct DemoReportTests {
         ).kpis
         #expect(waiting[0].covers == .none)
         #expect(waiting[1].covers == Coverage(stores: [], sources: [.revenueCat]))
+    }
+}
+
+/// The sample's Google Play report: its money, and the installs, ratings and crash counts.
+struct DemoGooglePlayReportTests {
+    @Test func demoGooglePlaySplitsAtTheEndOfLastMonth() async throws {
+        let report = try await metrics(.sample, now: midMonth)
+            .sourceReport(query(.googlePlay, range: .last30Days, now: midMonth))
+        let earnings = try number(report.figures.first)
+        let estimated = report.figures.first { $0.id == "estimatedSales" }
+        #expect(earnings > 0)
+        #expect(try number(estimated) > 0)
+        #expect(estimated?.estimated == true)
+        #expect(report.figures.first?.original?.currencyCode == "USD")
+        let days = try #require(report.daily.first { $0.figureID == "earnings" }).days
+        let through = DemoWorld.playEarningsThrough(now: midMonth)
+        #expect(days.filter { $0.day > through }.allSatisfy { $0.value == 0 })
+    }
+
+    @Test func demoGooglePlayInstallsEndSomeDaysBeforeTheMoney() async throws {
+        let repository = metrics(.sample, now: midMonth)
+        let all = try await repository.sourceReport(query(.googlePlay, range: .last7Days, now: midMonth))
+        #expect(all.figures.first { $0.id == "rating" }?.value == .notAvailable(from: .googlePlay))
+        let installs = try #require(all.daily.first { $0.figureID == "installs" }).days
+        #expect(installs.count == 3)
+        #expect(try #require(installs.last).day < #require(all.asOf))
+        #expect(all.notes.contains("Installs are read through Dec 11, 2026; Google posts them 3 to 7 days late."))
+        for id in ["installs", "uninstalls", "userInstalls", "crashes", "anrs"] {
+            let total = try number(all.figures.first { $0.id == id })
+            let days = try #require(all.daily.first { $0.figureID == id }).days
+            #expect(days.reduce(0) { $0 + $1.value } == total, "\(id)")
+            #expect(try all.rows.reduce(0) { sum, row in
+                try sum + number(row.figures.first { $0.id == id })
+            } == total, "\(id)")
+        }
+        let devices = try #require(all.daily.first { $0.figureID == "activeDevices" }).days
+        #expect(try devices.last?.value == number(all.figures.first { $0.id == "activeDevices" }))
+
+        let early = try await metrics(.sample).sourceReport(query(.googlePlay, range: .thisMonth, breakdown: .country))
+        #expect(early.figures.first { $0.id == "installs" }?.value == .waiting(DemoWorld.playDaysNotPosted))
+        #expect(early.breakdown == BreakdownTable(.country, unread: .waiting(DemoWorld.playDaysNotPosted)))
+    }
+
+    @Test func demoGooglePlayBreakdownsAddUpToTheTotals() async throws {
+        let columns: [ReportBreakdown: [String]] = [
+            .country: ["installs", "uninstalls", "userInstalls", "activeDevices", "rating"],
+            .version: ["installs", "uninstalls", "userInstalls", "activeDevices", "crashes", "anrs"]
+        ]
+        for app in [nil, "mapwren"] {
+            for breakdown in SourceOffer.of(.googlePlay).breakdowns {
+                let report = try await metrics(.sample).sourceReport(query(.googlePlay, app: app, breakdown: breakdown))
+                let table = try #require(report.breakdown)
+                #expect(table.breakdown == breakdown && table.rows.count > 1)
+                #expect(table.rows.allSatisfy { $0.figures.map(\.id) == columns[breakdown] })
+                for id in try #require(columns[breakdown]) where id != "rating" {
+                    let total = try number(report.figures.first { $0.id == id })
+                    let sum = try table.rows.reduce(0) { sum, row in
+                        try sum + number(row.figures.first { $0.id == id })
+                    }
+                    #expect(sum == total, "\(breakdown) \(id)")
+                }
+                let installs = try table.rows.map { try number($0.figures.first) }
+                #expect(installs == installs.sorted(by: >))
+                guard breakdown == .country else { continue }
+                for row in table.rows {
+                    if app == nil {
+                        #expect(row.figures.last?.value == .notAvailable(from: .googlePlay))
+                    } else {
+                        #expect(try (1 ... 5).contains(number(row.figures.last)))
+                    }
+                }
+            }
+        }
+        let one = try await metrics(.sample).sourceReport(query(.googlePlay, app: "mapwren"))
+        #expect(try (1 ... 5).contains(number(one.figures.first { $0.id == "rating" })))
     }
 }

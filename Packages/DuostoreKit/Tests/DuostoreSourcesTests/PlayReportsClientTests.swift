@@ -40,6 +40,15 @@ struct PlayReportsClientTests {
         #expect(transport.unscriptedRequests.isEmpty)
     }
 
+    @Test func anObjectCarriesItsGenerationWhenGoogleGivesOne() async throws {
+        let transport = ScriptedTransport()
+        transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
+        transport.enqueue(path: Self.listPath, body: PlayStatsFixtures.listing([("stats/a.csv", "1700000000000001")]))
+        #expect(try await client(transport).objects(prefix: "stats/") == [
+            PlayReportObject(name: "stats/a.csv", size: 100, generation: "1700000000000001")
+        ])
+    }
+
     @Test func anEmptyBucketPrefixListsNothing() async throws {
         let transport = ScriptedTransport()
         transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())

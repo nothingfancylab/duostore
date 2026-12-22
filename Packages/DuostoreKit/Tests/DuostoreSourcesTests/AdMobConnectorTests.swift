@@ -164,19 +164,9 @@ struct AdMobConnectorTests {
         #expect(AdMobConnector.yesterday(early, in: "Not/AZone") == day(11, 29))
     }
 
-    private func reportRange(_ request: URLRequest?) throws -> (start: [String: Int], end: [String: Int]) {
-        let body = try #require(request?.httpBody)
-        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        let spec = try #require(object["reportSpec"] as? [String: Any])
-        #expect(spec["dimensions"] as? [String] == ["DATE", "APP"])
-        #expect(spec["metrics"] as? [String] == ["ESTIMATED_EARNINGS", "IMPRESSIONS"])
-        let range = try #require(spec["dateRange"] as? [String: [String: Int]])
-        return try (#require(range["startDate"]), #require(range["endDate"]))
-    }
-
-    /// The day report of the newest sync: the first of its three.
-    private func dayReport(_ transport: ScriptedTransport) -> URLRequest? {
-        transport.requests.filter { $0.url?.path == Fixtures.reportPath }.suffix(3).first
+    /// The day reports asked for, in order.
+    private func dayReports(_ transport: ScriptedTransport) -> [AdMobReportSpec] {
+        Fixtures.reportSpecs(transport).filter { $0.dimensions == ["DATE", "APP"] }
     }
 
     @Test func aSyncReadsOnlyTheDaysItHasNot() async throws {
@@ -193,21 +183,19 @@ struct AdMobConnectorTests {
         #expect(data.days.count == 2)
         // The newest 3 days can still change; Nov 27 is final even without a row.
         #expect(first.settledThrough == FirebaseAnalyticsConnector.day("20261127"))
-        let range = try reportRange(dayReport(transport))
-        // 62 days ending yesterday (Nov 30 in Los Angeles at 02:00 there).
-        #expect(range.start == ["year": 2026, "month": 9, "day": 30])
-        #expect(range.end == ["year": 2026, "month": 11, "day": 30])
+        // One report of the 62 days ending yesterday (Nov 30 in Los Angeles at 02:00 there).
+        #expect(dayReports(transport).map(\.days) == ["20260930-20261130"])
+        #expect(dayReports(transport).first?.metrics == ["ESTIMATED_EARNINGS", "IMPRESSIONS"])
 
         transport.enqueue(path: Fixtures.accountsPath, body: Fixtures.accounts())
         transport.enqueue(path: Fixtures.appsPath, body: Fixtures.apps())
         transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report([
             Fixtures.row("20261130", Fixtures.iosAdApp, micros: 1_200_000, impressions: 12)
         ]))
-        Fixtures.scriptDetail(transport)
+        Fixtures.scriptDetail(transport, ranges: 1)
         let second = try await connector.fetch { _ in }
         // Only the newest 3 days are asked again; the late estimate replaces the earlier one.
-        let again = try reportRange(dayReport(transport))
-        #expect(again.start == ["year": 2026, "month": 11, "day": 28])
+        #expect(dayReports(transport).map(\.days) == ["20260930-20261130", "20261128-20261130"])
         #expect(second.adMob?.days.map(\.earningsMicros).sorted() == [1_200_000, 2_000_000])
         #expect(transport.unscriptedRequests.isEmpty)
 

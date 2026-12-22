@@ -2,9 +2,8 @@ import DuostoreCore
 import Foundation
 
 /// Client for the AdMob API v1: the accounts the sign-in can read, an account's apps and ad units, and its
-/// network report. Only reads. An access token the API refuses (401) is refreshed once and the request sent again. It
-/// maps
-/// statuses and decoding failures to `SourceError`; no response body reaches an error or a log.
+/// network report. Only reads. An access token the API refuses (401) is refreshed once and the request sent
+/// again. It maps statuses and decoding failures to `SourceError`; no response body reaches an error or a log.
 struct AdMobClient: Sendable {
     static let scope = "https://www.googleapis.com/auth/admob.readonly"
     /// Following pages past this many is a failure, so a looping server cannot hold a sync.

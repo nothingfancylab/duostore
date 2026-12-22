@@ -154,7 +154,8 @@ struct DemoReportTests {
         let report = try await metrics(.sample).sourceReport(query(.adMob))
         let value = { (id: String) in try number(report.figures.first { $0.id == id }) }
         #expect(try abs(value("clickRate") - value("clicks") / value("impressions")) < 0.000001)
-        #expect(try abs(value("rpm") - value("earnings") / value("impressions") * 1000) < 0.000001)
+        // Rounded to cents, as a live report has it.
+        #expect(try value("rpm") == (value("earnings") / value("impressions") * 100_000).rounded() / 100)
         #expect(try value("matchRate") > 0 && value("matchRate") <= 1)
         #expect(try value("adRequests") >= value("impressions"))
         for id in ["clicks", "adRequests"] {

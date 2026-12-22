@@ -87,9 +87,15 @@ extension DemoWorld {
         let count = { (id: String, title: String, value: KeyPath<AdSums, Int>) in
             countFigure(id, title, sums.map { .value(Double($0[keyPath: value])) } ?? absent, estimated: true)
         }
-        let ratio = { (part: KeyPath<AdSums, Int>, whole: KeyPath<AdSums, Int>, scale: Double) in
+        let ratio = { (part: KeyPath<AdSums, Int>, whole: KeyPath<AdSums, Int>) in
             guard let sums, sums[keyPath: whole] > 0 else { return absent }
-            return .value(Double(sums[keyPath: part]) * scale / Double(sums[keyPath: whole]))
+            return .value(Double(sums[keyPath: part]) / Double(sums[keyPath: whole]))
+        }
+        // Rounded to cents, as a live report has it.
+        let rpm: Availability<Double> = if let sums, sums.impressions > 0 {
+            .value((Double(sums.cents) * 1000 / Double(sums.impressions)).rounded() / 100)
+        } else {
+            absent
         }
         return [
             moneyFigure("earnings", "Estimated earnings", sums.map { .value(Double($0.cents) / 100) } ?? absent,
@@ -98,11 +104,10 @@ extension DemoWorld {
             count("clicks", "Clicks", \.clicks),
             count("adRequests", "Ad requests", \.requests),
             ReportFigure(id: "matchRate", title: "Match rate", unit: .fraction,
-                         value: ratio(\.matched, \.requests, 1), estimated: true),
+                         value: ratio(\.matched, \.requests), estimated: true),
             ReportFigure(id: "clickRate", title: "Click rate", unit: .fraction,
-                         value: ratio(\.clicks, \.impressions, 1), estimated: true),
-            // Cents per impression, as dollars per 1,000.
-            moneyFigure("rpm", "Earnings per 1,000 impressions", ratio(\.cents, \.impressions, 10), estimated: true)
+                         value: ratio(\.clicks, \.impressions), estimated: true),
+            moneyFigure("rpm", "Earnings per 1,000 impressions", rpm, estimated: true)
         ]
     }
 

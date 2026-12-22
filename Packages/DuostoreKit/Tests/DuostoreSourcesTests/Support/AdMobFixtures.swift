@@ -19,7 +19,6 @@ enum AdMobFixtures {
     static let reportPath = "/v1/accounts/\(publisher)/networkReport:generate"
     static let adUnitsPath = "/v1/accounts/\(publisher)/adUnits"
     static let bannerUnit = "ca-app-pub-1234567890123456/1111111111"
-    static let rewardedUnit = "ca-app-pub-1234567890123456/2222222222"
 
     static func fields(publisherID: String? = nil) -> [String: String] {
         var fields = ["clientID": clientID, "clientSecret": clientSecret]
@@ -90,7 +89,7 @@ enum AdMobFixtures {
         return ["row": ["dimensionValues": all.mapValues { ["value": $0] }, "metricValues": metrics]]
     }
 
-    /// A banner unit with a name; the rewarded unit is missing from the list.
+    /// One banner unit with a name.
     static func adUnits() -> Data {
         data(["adUnits": [
             ["name": "accounts/\(publisher)/adUnits/1", "adUnitId": bannerUnit, "appId": iosAdApp,
@@ -121,11 +120,32 @@ enum AdMobFixtures {
         scriptDetail(transport, countries: countries, units: units)
     }
 
-    /// The country report, the ad unit report and the ad units' names.
-    static func scriptDetail(_ transport: ScriptedTransport, countries: [Any] = [], units: [Any] = []) {
-        transport.enqueue(path: reportPath, body: report(countries))
-        transport.enqueue(path: reportPath, body: report(units))
+    /// The weekly ranges of a first read of 62 days.
+    static let firstReadRanges = 9
+
+    /// The country reports, the ad unit reports and the ad units' names. Each report is asked for in `ranges`
+    /// ranges; the rows are in the newest one.
+    static func scriptDetail(
+        _ transport: ScriptedTransport, countries: [Any] = [], units: [Any] = [], ranges: Int = firstReadRanges
+    ) {
+        for rows in [countries, units] {
+            scriptEmptyRanges(transport, ranges - 1)
+            transport.enqueue(path: reportPath, body: report(rows))
+        }
         transport.enqueue(path: adUnitsPath, body: adUnits())
+    }
+
+    static func scriptEmptyRanges(_ transport: ScriptedTransport, _ count: Int) {
+        for _ in 0 ..< count {
+            transport.enqueue(path: reportPath, body: report([]))
+        }
+    }
+
+    /// The `reportSpec` of each network report asked for, in order.
+    static func reportSpecs(_ transport: ScriptedTransport) -> [AdMobReportSpec] {
+        transport.requests.filter { $0.url?.path == reportPath }.compactMap { request in
+            try? JSONDecoder().decode([String: AdMobReportSpec].self, from: request.httpBody ?? Data())["reportSpec"]
+        }
     }
 
     /// The form-encoded fields of a request body.
@@ -137,6 +157,26 @@ enum AdMobFixtures {
             fields[parts[0]] = parts.count > 1 ? parts[1].removingPercentEncoding : ""
         }
         return fields
+    }
+}
+
+/// What a network report request asks for.
+struct AdMobReportSpec: Decodable {
+    struct Range: Decodable {
+        let startDate: [String: Int]
+        let endDate: [String: Int]
+    }
+
+    let dateRange: Range
+    let dimensions: [String]
+    let metrics: [String]
+    let maxReportRows: Int
+
+    /// "20261001-20261007".
+    var days: String {
+        [dateRange.startDate, dateRange.endDate].map { day in
+            String(format: "%04d%02d%02d", day["year"] ?? 0, day["month"] ?? 0, day["day"] ?? 0)
+        }.joined(separator: "-")
     }
 }
 

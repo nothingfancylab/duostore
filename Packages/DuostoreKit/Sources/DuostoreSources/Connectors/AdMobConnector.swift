@@ -10,6 +10,8 @@ public struct AdMobConnector: SourceConnector {
     static let dayCount = 62
     /// AdMob's estimates can still change for this many of the newest days; they are read again at every sync.
     static let lateDays = 3
+    /// The detail is asked for in ranges of at most this many days, since AdMob cuts a report with too many rows.
+    static let detailRangeDays = 7
 
     public static let syncNote: String? = "AdMob’s earnings are estimates that can change for a few days; Duostore "
         + "reads the last \(lateDays) again at every sync. They show beside net revenue, never added to it."
@@ -151,15 +153,17 @@ public struct AdMobConnector: SourceConnector {
 
     /// The estimated earnings and impressions per app and day.
     func dayRows(_ account: AdMobClient.Account) async throws -> [AdMobDayRow] {
-        try await rows(account, keptIn: adDays, day: \.day) { start, end in
+        try await rows(account, keptIn: adDays, rangeDays: Self.dayCount, day: \.day) { start, end in
             try await client.report(publisherID: account.publisherID, start: start, end: end)
         }
     }
 
-    /// The last `dayCount` days ending yesterday in the account's reporting time zone: one report from the
-    /// oldest day not in `cache`. The newest `lateDays` are never kept as final, so they are always asked again.
+    /// The last `dayCount` days ending yesterday in the account's reporting time zone: a report per `rangeDays`
+    /// days, oldest first, from the oldest day not in `cache`. A range's final days are kept as soon as it is
+    /// read, so after a failure the next sync goes on there. The newest `lateDays` are never kept as final, so
+    /// they are always asked again.
     func rows<Row: Sendable>(
-        _ account: AdMobClient.Account, keptIn cache: DayCache<Row>, day rowDay: (Row) -> Date,
+        _ account: AdMobClient.Account, keptIn cache: DayCache<Row>, rangeDays: Int, day rowDay: (Row) -> Date,
         report: (_ start: Date, _ end: Date) async throws -> [Row]
     ) async throws -> [Row] {
         let days = UTCDays.days(Self.dayCount, endingAt: Self.yesterday(now(), in: account.timeZone))
@@ -167,14 +171,16 @@ public struct AdMobConnector: SourceConnector {
         for day in days {
             known[day] = await cache.rows(for: day)
         }
-        guard let first = days.first(where: { known[$0] == nil }), let last = days.last else {
-            return days.flatMap { known[$0] ?? [] }
-        }
-        let read = try await Dictionary(grouping: report(first, last), by: rowDay)
-        for (index, day) in days.enumerated() where day >= first {
-            known[day] = read[day] ?? []
-            if index < days.count - Self.lateDays {
-                await cache.store(read[day] ?? [], for: day)
+        let first = days.firstIndex { known[$0] == nil } ?? days.count
+        for start in stride(from: first, to: days.count, by: rangeDays) {
+            let range = start ..< min(start + rangeDays, days.count)
+            let read = try await Dictionary(grouping: report(days[start], days[range.upperBound - 1]), by: rowDay)
+            for index in range {
+                let day = days[index], rows = read[day] ?? []
+                known[day] = rows
+                if index < days.count - Self.lateDays {
+                    await cache.store(rows, for: day)
+                }
             }
         }
         return days.flatMap { known[$0] ?? [] }
@@ -236,8 +242,9 @@ public extension AdMobConnector {
     func cache() async -> ConnectorCache? {
         let horizon = ConnectorCache.horizon(now())
         await adDays.prune(before: horizon)
-        await adCountryDays.prune(before: horizon)
-        await adUnitDays.prune(before: horizon)
+        let detailHorizon = Self.detailHorizon(now())
+        await adCountryDays.prune(before: detailHorizon)
+        await adUnitDays.prune(before: detailHorizon)
         return await ConnectorCache(
             adDays: adDays.all(), adCountryDays: adCountryDays.all(), adUnitDays: adUnitDays.all()
         )
@@ -246,8 +253,16 @@ public extension AdMobConnector {
     func seed(_ cache: ConnectorCache) async {
         let horizon = ConnectorCache.horizon(now())
         await adDays.seed((cache.adDays ?? [:]).filter { $0.key >= horizon })
-        await adCountryDays.seed((cache.adCountryDays ?? [:]).filter { $0.key >= horizon })
-        await adUnitDays.seed((cache.adUnitDays ?? [:]).filter { $0.key >= horizon })
+        let detailHorizon = Self.detailHorizon(now())
+        await adCountryDays.seed((cache.adCountryDays ?? [:]).filter { $0.key >= detailHorizon })
+        await adUnitDays.seed((cache.adUnitDays ?? [:]).filter { $0.key >= detailHorizon })
+    }
+
+    /// The first day of the detail kept. Its rows are many, so it is kept only for the days a sync reads, not as
+    /// long as the others. The account's time zone is not known here: this is the start of the days read where
+    /// yesterday is the earliest, so elsewhere a day or two more is kept.
+    private static func detailHorizon(_ now: Date) -> Date {
+        UTCDays.start(of: now).addingTimeInterval(-86400 * Double(dayCount + 1))
     }
 
     /// The days carry over only when the publisher id did not change: another account has other apps.

@@ -75,7 +75,7 @@
 | **Google Play** | Reviews and replies | [Guide](docs/connect/google-play.md) |
 | **RevenueCat** | Active subscriptions, trials, MRR, 28-day revenue | [Guide](docs/connect/revenuecat.md) |
 | **Firebase Analytics** | Active users, new users and sessions per stream, version adoption | [Guide](docs/connect/firebase-analytics.md) |
-| **AdMob** | Estimated ad earnings and impressions | [Guide](docs/connect/admob.md) |
+| **AdMob** | Estimated ad earnings, impressions, clicks and ad requests, by country, ad unit and format over MCP | [Guide](docs/connect/admob.md) |
 
 ## ✦ Screens
 

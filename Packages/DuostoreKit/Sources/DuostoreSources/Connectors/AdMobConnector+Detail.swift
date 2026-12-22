@@ -22,7 +22,7 @@ extension AdMobConnector {
         _ account: AdMobClient.Account, _ dimension: AdMobClient.DetailDimension,
         keptIn cache: DayCache<AdMobDetailRow>
     ) async throws -> [AdMobDetailRow] {
-        try await rows(account, keptIn: cache, day: \.day) { start, end in
+        try await rows(account, keptIn: cache, rangeDays: Self.detailRangeDays, day: \.day) { start, end in
             try await client.detailReport(publisherID: account.publisherID, dimension, start: start, end: end)
         }
     }

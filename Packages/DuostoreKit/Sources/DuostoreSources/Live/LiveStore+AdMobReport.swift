@@ -1,6 +1,15 @@
 import DuostoreCore
 import Foundation
 
+/// What the day rows and the detail rows both give.
+private protocol AdEarningRow {
+    var earningsMicros: Int64 { get }
+    var impressions: Double { get }
+}
+
+extension AdMobDayRow: AdEarningRow {}
+extension AdMobDetailRow: AdEarningRow {}
+
 /// The AdMob report. Earnings and impressions come from the day rows, as `adsOverview` gives them; clicks and
 /// requests from the detail per country, so they need a detail that could be read. A breakdown's rows come from
 /// the detail alone. Every figure is AdMob's estimate.
@@ -16,14 +25,7 @@ extension LiveStore {
         var micros = Decimal(0)
         var impressions = 0.0
 
-        init(_ rows: [AdMobDayRow]) {
-            for row in rows {
-                micros += Decimal(row.earningsMicros)
-                impressions += row.impressions
-            }
-        }
-
-        init(_ rows: [AdMobDetailRow]) {
+        init(_ rows: [some AdEarningRow]) {
             for row in rows {
                 micros += Decimal(row.earningsMicros)
                 impressions += row.impressions

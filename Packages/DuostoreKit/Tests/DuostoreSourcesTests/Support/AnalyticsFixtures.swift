@@ -72,6 +72,7 @@ enum AnalyticsFixtures {
         var source: String
         var counts: String
         var appID = "6400000001"
+        var pageType = "Product page"
     }
 
     static let header = [
@@ -80,14 +81,19 @@ enum AnalyticsFixtures {
     ]
 
     /// A file as text, `delimiter`-separated; the app name holds the delimiter, so it is quoted.
-    static func text(_ lines: [Line], delimiter: String = ",") -> String {
+    /// Without `pageTypeColumn` the file has no "Page Type" column at all.
+    static func text(_ lines: [Line], delimiter: String = ",", pageTypeColumn: Bool = true) -> String {
         let rows = lines.map { line in
             [
-                line.date, "\"Invented, App\"", line.appID, line.event, "Product page", line.source, "", "iPhone",
+                line.date, "\"Invented, App\"", line.appID, line.event, line.pageType, line.source, "", "iPhone",
                 "iOS 18", "US", line.counts, line.counts
-            ].joined(separator: delimiter)
+            ]
         }
-        return ([header.joined(separator: delimiter)] + rows).joined(separator: "\n") + "\n"
+        let table = ([header] + rows).map { fields in
+            let kept = zip(header, fields).filter { pageTypeColumn || $0.0 != "Page Type" }
+            return kept.map(\.1).joined(separator: delimiter)
+        }
+        return table.joined(separator: "\n") + "\n"
     }
 
     static func file(_ lines: [Line], delimiter: String = ",") -> Data {

@@ -56,6 +56,7 @@ struct AnalyticsToolTests {
         let metrics = try await body(call(rig.router, "get_app_metrics", ["appId": "6400000201"]))
         #expect(metrics["data"]?["analytics"]?["sentence"]?.stringValue == AnalyticsState.explanation)
         #expect(metrics["data"]?["analytics"]?["impressions"] == .null)
+        #expect(metrics["data"]?["analytics"]?["pageTypes"] == .null)
     }
 
     @Test func theToolIsOffUntilTurnedOnThenDoesWhatTheButtonDoes() async throws {

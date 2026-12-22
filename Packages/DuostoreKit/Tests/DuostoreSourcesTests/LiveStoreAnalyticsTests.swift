@@ -98,6 +98,47 @@ struct LiveStoreAnalyticsTests {
         #expect(product.traffic.allSatisfy { $0.netRevenue == .notAvailable(from: .appStoreConnect) })
     }
 
+    @Test func pageTypesSplitThePageViewsAndAddUpToTheirTotal() async throws {
+        func view(_ type: String?, _ source: String, _ counts: Double) -> AnalyticsEntry {
+            AnalyticsEntry(day: Self.day(11, 30), event: .pageView, sourceType: source, counts: counts, pageType: type)
+        }
+        let entries = [
+            view(nil, "Unavailable", 2), view("Store sheet", "App Store search", 30),
+            view("Product page", "Web referrer", 5), view("product page", "App Store search", 40),
+            view("", "Web referrer", 3), view("Store sheet", "app store search", 10),
+            AnalyticsEntry(day: Self.day(11, 30), event: .impression, sourceType: "App Store browse", counts: 900,
+                           pageType: "Store sheet")
+        ]
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [AppSummary(id: Self.first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true)],
+            sales: [Self.download(30, 18)], salesState: .loaded,
+            analytics: [Self.first: AppAnalytics(state: .loaded(through: Self.day(12, 1)), entries: entries,
+                                                 firstDay: Self.day(11, 1), lastDay: Self.day(12, 1))]
+        ))
+        let product = try await store.product(Self.first, query(.last7Days))
+        #expect(product.pageTypes == [
+            PageTypeViews(pageType: "Product page", pageViews: 45, sources: [
+                .init(source: "App Store search", pageViews: 40), .init(source: "Web referrer", pageViews: 5)
+            ]),
+            PageTypeViews(pageType: "Store sheet", pageViews: 40, sources: [
+                .init(source: "App Store search", pageViews: 40)
+            ]),
+            PageTypeViews(pageType: "Not given", pageViews: 5, sources: [
+                .init(source: "Web referrer", pageViews: 3), .init(source: "Unavailable", pageViews: 2)
+            ])
+        ])
+        #expect(product.funnel[0].value == .value(90))
+        #expect(product.funnel[1].ofPrevious == 0.2)
+        #expect(product.impressions == 900)
+        #expect(product.traffic.map(\.pageViews) == [80, 8, 2])
+    }
+
+    @Test func withoutPageViewFiguresThereAreNoPageTypes() async throws {
+        let product = try await store().product(Self.second, query(.last30Days))
+        #expect(product.pageTypes == nil)
+    }
+
     @Test func withoutAnalyticsTheCardsExplainTheState() async throws {
         let product = try await store().product(Self.second, query(.last30Days))
         #expect(product.traffic.isEmpty)

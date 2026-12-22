@@ -114,7 +114,7 @@ extension LiveStore: MetricsRepository {
             provenance: provenance,
             analytics: analyticsState,
             impressions: figures?.impressions, usage: usage(of: id, query),
-            usageStreams: usageStreams(of: id, query), ads: ads(of: id, query)
+            usageStreams: usageStreams(of: id, query), ads: ads(of: id, query), pageTypes: figures?.pageTypes
         )
     }
 

@@ -160,15 +160,26 @@ extension ToolRouter {
         ]
     }
 
-    /// The analytics state, the impressions and, when the range is covered only in part, the sentence the
-    /// app shows about it; null for an app without analytics reports (and for sample data).
+    /// The analytics state, the impressions, the page views per page type and, when the range is covered only in
+    /// part, the sentence the app shows about it; null for an app without analytics reports (and for sample data).
     private static func analytics(_ snapshot: ProductSnapshot, now: Date) -> JSONValue {
         guard let state = snapshot.analytics, case var .object(fields) = Encode.analytics(state, now: now)
         else { return .null }
         fields["impressions"] = snapshot.impressions.map { Encode.number($0) } ?? .null
+        fields["pageTypes"] = snapshot.pageTypes.map { .array($0.map(pageType)) } ?? .null
         let coverage = snapshot.provenance["traffic"]?.rows.first { $0.label == "Coverage" }
         fields["coverage"] = coverage.map { .string($0.text) } ?? .null
         return .object(fields)
+    }
+
+    private static func pageType(_ views: PageTypeViews) -> JSONValue {
+        [
+            "pageType": .string(views.pageType),
+            "pageViews": Encode.number(views.pageViews),
+            "sources": .array(views.sources.map { source in
+                ["source": .string(source.source), "pageViews": Encode.number(source.pageViews)]
+            })
+        ]
     }
 
     private static func traffic(_ row: TrafficRow) -> JSONValue {

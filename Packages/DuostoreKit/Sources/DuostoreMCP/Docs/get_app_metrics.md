@@ -30,7 +30,7 @@ data.ads is null unless AdMob is connected and one of the AdMob account's apps i
 ## Analytics reports (App Store apps)
 
 data.analytics is null for an app that is not on App Store Connect and for sample data. Otherwise it is
-{state, sentence, requested, through, canRequest, impressions, coverage}, about this app alone (list_sources
+{state, sentence, requested, through, canRequest, impressions, pageTypes, coverage}, about this app alone (list_sources
 combines all apps into one state):
 - state: "notRequested" (analytics reports are off for this app), "waiting" (requested, no data yet; requested is
   the day it was requested from this Mac, or null when Apple does not say), "loaded" (through is the last day with
@@ -38,6 +38,12 @@ combines all apps into one state):
   them) or "unreadable" (could not be read this time; what was read before is still used).
 - sentence: what the app shows about that state. canRequest is true when request_analytics_reports would create a request.
 - impressions: times the app was shown on the App Store in the counted days, or null.
+- pageTypes: the page views of the counted days split by the kind of App Store page viewed, or null when there are
+  no page view figures for the range. Each is {pageType, pageViews, sources}: pageType is Apple's "Page Type" (such
+  as "Product page", "Store sheet" or "No page"), and sources is [{source, pageViews}] for that page type alone. Both
+  lists are most first. The pageViews values add up to the "Store page views" funnel step. "Not given" means Apple
+  gave no page type, or the day was read by an earlier version of Duostore and Apple no longer keeps its file. The
+  page view total and the download share count every page type, so the share is not a product page conversion rate.
 - coverage: null, or a sentence when only part of the range is covered (Apple keeps report files 35 days and has
   data only from the request on). Then page views, impressions and traffic count only the covered days.
 

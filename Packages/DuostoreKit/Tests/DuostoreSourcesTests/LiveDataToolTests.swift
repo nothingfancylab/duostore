@@ -10,11 +10,13 @@ struct LiveDataToolTests {
     private let clock = TestClock()
     private let docs = DocRegistry()
 
-    private func synced() async throws -> (ToolRouter, InMemoryToolSettings) {
+    private func synced(_ scripted: ScriptedTransport? = nil) async throws -> (ToolRouter, InMemoryToolSettings) {
         let secrets = InMemorySecretStore()
         try secrets.save(SyncTestSupport.secret(), account: SyncTestSupport.account)
-        let transport = ScriptedTransport()
-        SyncTestSupport.scriptSync(transport, SyncTestSupport.apps(2))
+        let transport = scripted ?? ScriptedTransport()
+        if scripted == nil {
+            SyncTestSupport.scriptSync(transport, SyncTestSupport.apps(2))
+        }
         let sync = SourceSync(secrets: secrets, transport: transport, now: { [clock] in clock.now })
         await sync.start()
         await sync.stop()
@@ -102,6 +104,27 @@ struct LiveDataToolTests {
         #expect(data["traffic"]?.arrayValue?.isEmpty == true)
         #expect(data["countries"]?.arrayValue?.isEmpty == true)
         #expect(data["reviewsWaiting"]?.intValue == 2)
+    }
+
+    @Test func appMetricsSayWhichPagesWereViewed() async throws {
+        let app = SyncTestSupport.apps(1)[0]
+        func line(_ type: String, _ counts: String) -> AnalyticsFixtures.Line {
+            AnalyticsFixtures.Line(date: "2026-11-29", event: "Page view", source: "App Store search",
+                                   counts: counts, appID: app.id, pageType: type)
+        }
+        let transport = ScriptedTransport()
+        transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage([app]))
+        transport.enqueue(path: SyncTestSupport.versions(app), body: ASCFixtures.versionsPage([]))
+        transport.enqueue(path: SyncTestSupport.reviews(app), body: ASCFixtures.reviewsPage(0 ..< 0))
+        AnalyticsFixtures.scriptLoaded(transport, appID: app.id, files: [
+            ("2026-11-30", [line("Store sheet", "3"), line("Product page", "8")])
+        ])
+        let (router, _) = try await synced(transport)
+        let result = try await body(call(router, "get_app_metrics", ["appId": .string(app.id)]))
+        #expect(result["data"]?["analytics"]?["pageTypes"] == [
+            ["pageType": "Product page", "pageViews": 8, "sources": [["source": "App Store search", "pageViews": 8]]],
+            ["pageType": "Store sheet", "pageViews": 3, "sources": [["source": "App Store search", "pageViews": 3]]]
+        ])
     }
 
     @Test func aReplyIsPostedToTheSourceAndComesBackAsReplied() async throws {

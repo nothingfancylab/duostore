@@ -16,7 +16,7 @@ public enum AnalyticsEvent: String, Codable, Sendable, CaseIterable {
     }
 }
 
-/// Counts of one app, day, event and source type, from Apple's App Store Discovery and Engagement report.
+/// Counts of one app, day, event, source type and page type, from Apple's App Store Discovery and Engagement report.
 public struct AnalyticsEntry: Equatable, Codable, Sendable {
     /// The UTC start of the report's "Date".
     public let day: Date
@@ -24,12 +24,15 @@ public struct AnalyticsEntry: Equatable, Codable, Sendable {
     /// Apple's "Source Type", such as "App Store search".
     public let sourceType: String
     public var counts: Double
+    /// Apple's "Page Type", as in `ASCAnalyticsRow.pageType`.
+    public let pageType: String?
 
-    public init(day: Date, event: AnalyticsEvent, sourceType: String, counts: Double) {
+    public init(day: Date, event: AnalyticsEvent, sourceType: String, counts: Double, pageType: String? = nil) {
         self.day = day
         self.event = event
         self.sourceType = sourceType
         self.counts = counts
+        self.pageType = pageType
     }
 }
 
@@ -71,8 +74,9 @@ actor AnalyticsCache {
         isRequesting = false
     }
 
-    func has(app: String, processingDate: Date) -> Bool {
-        files[app]?[processingDate] != nil
+    /// The rows held for one file; nil when it was never read.
+    func file(app: String, processingDate: Date) -> [ASCAnalyticsRow]? {
+        files[app]?[processingDate]
     }
 
     func store(_ rows: [ASCAnalyticsRow], app: String, processingDate: Date) {
@@ -148,17 +152,22 @@ struct AnalyticsRead {
 }
 
 extension AnalyticsEntry {
-    /// Impression and page view rows summed per day, event and source type; other events are left out.
+    /// Impression and page view rows summed per day, event, source type and page type; other events are left
+    /// out.
     static func entries(_ rows: [ASCAnalyticsRow]) -> [AnalyticsEntry] {
         var order: [String] = []
         var summed: [String: AnalyticsEntry] = [:]
         for row in rows {
             guard let event = AnalyticsEvent(apple: row.event) else { continue }
-            let key = [String(row.day.timeIntervalSince1970), event.rawValue, row.sourceType.lowercased()]
-                .joined(separator: "\t")
+            let key = [
+                String(row.day.timeIntervalSince1970), event.rawValue, row.sourceType.lowercased(),
+                (row.pageType ?? "").lowercased()
+            ].joined(separator: "\t")
             if summed[key] == nil {
                 order.append(key)
-                summed[key] = AnalyticsEntry(day: row.day, event: event, sourceType: row.sourceType, counts: row.counts)
+                summed[key] = AnalyticsEntry(
+                    day: row.day, event: event, sourceType: row.sourceType, counts: row.counts, pageType: row.pageType
+                )
             } else {
                 summed[key]?.counts += row.counts
             }

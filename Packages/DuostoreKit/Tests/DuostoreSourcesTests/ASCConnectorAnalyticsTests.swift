@@ -6,15 +6,15 @@ import Testing
 
 /// Analytics in the App Store Connect sync, and the one action that creates report requests.
 struct ASCConnectorAnalyticsTests {
-    private static let fixedNow = Date(timeIntervalSince1970: 1_796_119_200) // 2026-12-01T10:00:00Z
-    private static let app = ASCFixtures.plumeroot
-    private static let id = AppID(rawValue: app.id)
+    static let fixedNow = Date(timeIntervalSince1970: 1_796_119_200) // 2026-12-01T10:00:00Z
+    static let app = ASCFixtures.plumeroot
+    static let id = AppID(rawValue: app.id)
 
-    private static func day(_ text: String) -> Date {
+    static func day(_ text: String) -> Date {
         ASCAnalyticsFile.isoDay(text) ?? .distantPast
     }
 
-    private func connector(_ transport: ScriptedTransport) throws -> ASCConnector {
+    func connector(_ transport: ScriptedTransport) throws -> ASCConnector {
         let secret = try ASCConnector.secret(from: [
             "issuerID": "00000000-0000-0000-0000-000000000000", "keyID": "DEMOKEY01",
             "privateKey": P256.Signing.PrivateKey().pemRepresentation
@@ -23,13 +23,13 @@ struct ASCConnectorAnalyticsTests {
     }
 
     /// The app with no versions and no reviews; the analytics part is left to the test.
-    private func scriptApp(_ transport: ScriptedTransport) {
+    func scriptApp(_ transport: ScriptedTransport) {
         transport.enqueue(path: "/v1/apps", body: ASCFixtures.appsPage([Self.app]))
         transport.enqueue(path: "/v1/apps/\(Self.app.id)/appStoreVersions", body: ASCFixtures.versionsPage([]))
         transport.enqueue(path: "/v1/apps/\(Self.app.id)/customerReviews", body: ASCFixtures.reviewsPage(0 ..< 0))
     }
 
-    private func line(_ date: String, _ event: String, _ source: String, _ counts: String) -> AnalyticsFixtures.Line {
+    func line(_ date: String, _ event: String, _ source: String, _ counts: String) -> AnalyticsFixtures.Line {
         AnalyticsFixtures.Line(date: date, event: event, source: source, counts: counts)
     }
 

@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format is based on 
 - `sync_now` answers "running" after 45 seconds instead of failing at 30, and never says "done" for a sync that a changed connection cut short.
 - In `get_source_report`, `asOf` counts quiet days as read, an amount in a currency without a rate says why it has no value for every source, and active users on the 1st of the month are "waiting" instead of 0.
 - One App Store app that waits for its analytics data no longer makes the whole source read as waiting: once any app has data, `list_sources` says loaded and the Sources row shows no waiting note, and a request without data for more than 3 days says that an app with very few visits may get none.
+- Over MCP, `get_app_metrics` now splits App Store page views by the kind of page viewed (product page, store sheet and so on) and by source type; "Store page views" has always counted them all. Report files Apple still keeps are read once more to learn it.
 
 ### Removed
 

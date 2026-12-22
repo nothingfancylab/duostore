@@ -136,7 +136,7 @@ struct ASCAnalyticsFileTests {
         #expect(rows.count == 2)
         #expect(try rows[0] == ASCAnalyticsRow(
             day: #require(ASCAnalyticsFile.isoDay("2026-11-29")), appleID: "6400000001", event: "Page view",
-            sourceType: "App Store search", counts: 40
+            sourceType: "App Store search", counts: 40, pageType: "Product page"
         ))
         #expect(rows[1].counts == 300)
     }
@@ -152,6 +152,13 @@ struct ASCAnalyticsFileTests {
         let rows = try ASCAnalyticsFile.rows(Data(text.utf8))
         #expect(rows.first?.counts == 7)
         #expect(rows.first?.sourceType == "Web referrer")
+    }
+
+    @Test func aFileWithoutAPageTypeColumnGivesRowsWithAnEmptyPageType() throws {
+        let text = AnalyticsFixtures.text(Self.lines, pageTypeColumn: false)
+        let rows = try ASCAnalyticsFile.rows(Data(text.utf8))
+        #expect(rows.map(\.pageType) == ["", ""])
+        #expect(rows.map(\.counts) == [40, 300])
     }
 
     @Test func aMissingColumnOrABadValueIsABadResponse() {

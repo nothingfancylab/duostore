@@ -235,6 +235,30 @@ public struct CountryRow: Identifiable, Equatable, Sendable {
     }
 }
 
+/// The views of one kind of App Store page ("Product page", "Store sheet"), and the source types that led there.
+public struct PageTypeViews: Equatable, Sendable {
+    public struct Source: Equatable, Sendable {
+        public let source: String
+        public let pageViews: Double
+
+        public init(source: String, pageViews: Double) {
+            self.source = source
+            self.pageViews = pageViews
+        }
+    }
+
+    public let pageType: String
+    public let pageViews: Double
+    /// Most views first.
+    public let sources: [Source]
+
+    public init(pageType: String, pageViews: Double, sources: [Source]) {
+        self.pageType = pageType
+        self.pageViews = pageViews
+        self.sources = sources
+    }
+}
+
 public struct ProductSnapshot: Equatable, Sendable {
     public let app: AppSummary
     public let funnel: [FunnelStep]
@@ -249,6 +273,8 @@ public struct ProductSnapshot: Equatable, Sendable {
     /// Times the app was shown on the App Store in the days of the range the analytics reports cover;
     /// nil when none were read.
     public let impressions: Double?
+    /// The page views of those days per page type, most first; nil when there are no page view figures.
+    public let pageTypes: [PageTypeViews]?
     /// The users of the analytics stream matched to this app over the range; nil when there is none.
     public let usage: StreamUsage?
     /// Every analytics stream matched to this app that the store filter shows, over the range: an app on both
@@ -269,8 +295,10 @@ public struct ProductSnapshot: Equatable, Sendable {
         impressions: Double? = nil,
         usage: StreamUsage? = nil,
         usageStreams: [StreamUsage] = [],
-        ads: AdRevenue? = nil
+        ads: AdRevenue? = nil,
+        pageTypes: [PageTypeViews]? = nil
     ) {
+        self.pageTypes = pageTypes
         self.ads = ads
         self.usage = usage
         self.usageStreams = usageStreams

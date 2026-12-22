@@ -15,6 +15,8 @@ extension LiveStore {
         let impressions: Double
         /// Page views per source type, most first.
         let sources: [(name: String, views: Double)]
+        /// Page views per page type, most first.
+        let pageTypes: [PageTypeViews]
         /// The days of the range that are counted.
         let covered: [Date]
         /// The files read start after the range does: older files are gone or predate the request.
@@ -39,34 +41,55 @@ extension LiveStore {
         let covered = days.filter { $0 >= first && $0 <= last }
         guard !covered.isEmpty else { return nil }
         let shown = Set(covered)
-        var pageViews = 0.0
-        var impressions = 0.0
+        let entries = analytics.entries.filter { shown.contains($0.day) }
+        let views = entries.filter { $0.event == .pageView }
+        let impressions = entries.filter { $0.event == .impression }.reduce(0) { $0 + $1.counts }
+        return PageViewFigures(
+            pageViews: views.reduce(0) { $0 + $1.counts }, impressions: impressions,
+            sources: Self.ranked(views, by: \.sourceType).map { ($0.name, $0.views) },
+            pageTypes: Self.pageTypeViews(views), covered: covered,
+            startsLate: (days.first ?? first) < (covered.first ?? first),
+            endsEarly: (covered.last ?? last) < (days.last ?? last)
+        )
+    }
+
+    /// The entries of one name, and their sum.
+    private struct ViewGroup {
+        let name: String
+        var views = 0.0
+        var entries: [AnalyticsEntry] = []
+    }
+
+    /// Entries grouped by a name whatever its case, shown as first written: most views first, ties in the
+    /// order met.
+    private static func ranked(_ entries: [AnalyticsEntry], by name: (AnalyticsEntry) -> String) -> [ViewGroup] {
         var order: [String] = []
-        var bySource: [String: (name: String, views: Double)] = [:]
-        for entry in analytics.entries where shown.contains(entry.day) {
-            switch entry.event {
-            case .impression:
-                impressions += entry.counts
-            case .pageView:
-                pageViews += entry.counts
-                let key = entry.sourceType.lowercased()
-                if bySource[key] == nil {
-                    order.append(key)
-                }
-                bySource[key] = (bySource[key]?.name ?? entry.sourceType, (bySource[key]?.views ?? 0) + entry.counts)
+        var groups: [String: ViewGroup] = [:]
+        for entry in entries {
+            let key = name(entry).lowercased()
+            if groups[key] == nil {
+                order.append(key)
             }
+            groups[key, default: ViewGroup(name: name(entry))].views += entry.counts
+            groups[key]?.entries.append(entry)
         }
-        let sources = order.compactMap { bySource[$0] }.enumerated()
+        return order.compactMap { groups[$0] }.enumerated()
             .sorted {
                 $0.element.views != $1.element.views ? $0.element.views > $1.element.views : $0.offset < $1.offset
             }
             .map(\.element)
-        return PageViewFigures(
-            pageViews: pageViews, impressions: impressions, sources: sources,
-            covered: covered,
-            startsLate: (days.first ?? first) < (covered.first ?? first),
-            endsEarly: (covered.last ?? last) < (days.last ?? last)
-        )
+    }
+
+    private static func pageTypeViews(_ views: [AnalyticsEntry]) -> [PageTypeViews] {
+        let types = ranked(views) { entry in
+            entry.pageType.flatMap { $0.isEmpty ? nil : $0 } ?? "Not given"
+        }
+        return types.map { type in
+            PageTypeViews(
+                pageType: type.name, pageViews: type.views,
+                sources: ranked(type.entries, by: \.sourceType).map { .init(source: $0.name, pageViews: $0.views) }
+            )
+        }
     }
 
     /// The funnel of an App Store Connect app: page views from analytics, downloads from sales, and the share

@@ -12,13 +12,19 @@ public struct ASCAnalyticsRow: Equatable, Codable, Sendable {
     /// "App Store search", "Web referrer" and so on.
     public let sourceType: String
     public let counts: Double
+    /// "Product page", "Store sheet", "No page" and so on; "" when the file has no "Page Type" column. Nil only
+    /// in a row stored before page types were kept.
+    public let pageType: String?
 
-    public init(day: Date, appleID: String, event: String, sourceType: String, counts: Double) {
+    public init(
+        day: Date, appleID: String, event: String, sourceType: String, counts: Double, pageType: String? = nil
+    ) {
         self.day = day
         self.appleID = appleID
         self.event = event
         self.sourceType = sourceType
         self.counts = counts
+        self.pageType = pageType
     }
 }
 
@@ -94,6 +100,8 @@ enum ASCAnalyticsFile {
         let event: Int
         let source: Int
         let counts: Int
+        /// Nil when the file has no such column; the rest of the line still counts.
+        let pageType: Int?
 
         init(header: [String]) throws {
             let names = header.map { $0.trimmingCharacters(in: .whitespaces.union(["\u{FEFF}"])).lowercased() }
@@ -106,6 +114,7 @@ enum ASCAnalyticsFile {
             event = try index("event")
             source = try index("source type")
             counts = try index("counts")
+            pageType = names.firstIndex(of: "page type")
         }
 
         func row(_ fields: [String]) throws -> ASCAnalyticsRow {
@@ -118,7 +127,8 @@ enum ASCAnalyticsFile {
                   let count = try Double(field(counts)), count.isFinite
             else { throw SourceError.badResponse }
             return try ASCAnalyticsRow(
-                day: day, appleID: field(app), event: field(event), sourceType: field(source), counts: count
+                day: day, appleID: field(app), event: field(event), sourceType: field(source), counts: count,
+                pageType: pageType.map(field) ?? ""
             )
         }
     }

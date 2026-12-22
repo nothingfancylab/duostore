@@ -43,14 +43,33 @@ extension ASCConnector {
         guard let report = Self.standardReport(reports) else { throw SourceError.badResponse }
         for instance in try await client.dailyInstances(reportID: report.id) where instance.processingDate >= start {
             try Task.checkCancellation()
-            guard await !analyticsCache.has(app: app, processingDate: instance.processingDate) else { continue }
+            try await read(instance, of: app)
+        }
+        return await cached(app, days: days) ?? waiting
+    }
+
+    /// Reads one file unless it is held already. A file held from before page types were kept is read again,
+    /// and stays as it is when Apple cannot serve it or it now has no rows.
+    private func read(_ instance: ASCAnalyticsInstance, of app: String) async throws {
+        let held = await analyticsCache.file(app: app, processingDate: instance.processingDate)
+        if let held, held.allSatisfy({ $0.pageType != nil }) {
+            return
+        }
+        do {
             var rows: [ASCAnalyticsRow] = []
             for segment in try await client.segments(instanceID: instance.id) {
                 rows += try await ASCAnalyticsFile.rows(client.download(segment))
             }
+            if held != nil, rows.isEmpty {
+                return
+            }
             await analyticsCache.store(rows, app: app, processingDate: instance.processingDate)
+        } catch let error as SourceError where held != nil {
+            switch error {
+            case .forbidden, .http, .badResponse: return
+            default: throw error
+            }
         }
-        return await cached(app, days: days) ?? waiting
     }
 
     /// What was read for the app over `days`, `.loaded`; nil when no file was read yet.

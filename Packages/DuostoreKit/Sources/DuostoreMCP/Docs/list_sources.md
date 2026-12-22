@@ -22,7 +22,8 @@ when no app has data yet. get_app_metrics has each app's own state.
 The detail of a synced Google Play source says that Google Play gives only reviews from the last week and that
 Duostore keeps the ones it has read since the first sync; with a reports address it also says how far Google's
 monthly earnings reports go, or why the report files cannot be read, and what to change when Google refuses the
-installs, ratings or crash files. Those figures are in get_source_report (source "googlePlay").
+installs, ratings or crash files. With or without a reports address it says what to enable when Google refuses the
+crash and ANR rates. Those figures are in get_source_report (source "googlePlay").
 The detail of a synced RevenueCat source says that RevenueCat gives its figures for the whole project, not per app
 or store; its apps list is empty, and the figures themselves are in get_source_report (source "revenueCat") and in
 get_overview's data.subscriptions.

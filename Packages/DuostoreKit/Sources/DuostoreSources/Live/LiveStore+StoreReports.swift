@@ -91,8 +91,8 @@ extension LiveStore {
     // MARK: - Google Play
 
     /// Earnings for the days the monthly earnings reports cover; estimated sales for the days after, never in
-    /// the earnings. Installs, ratings and crash counts come from `PlayStatsFigures`. A joined package's row is
-    /// shown as its App Store app.
+    /// the earnings. Installs, ratings and crash counts come from `PlayStatsFigures`, crash and ANR rates from
+    /// `PlayVitalsFigures`. A joined package's row is shown as its App Store app.
     func googlePlayReport(_ snapshot: SourceSnapshot, _ query: SourceReportQuery) -> SourceReport {
         let days = DayRanges(query.effectiveRange, now: query.now).current
         let packages = snapshot.apps.filter { app in query.app.map { shownID(app.id) == $0 } ?? true }
@@ -100,6 +100,7 @@ extension LiveStore {
         let ids = packages.map(\.id)
         let total = playFigures(sales, ids: query.app != nil && packages.isEmpty ? nil : ids, days)
         let stats = PlayStatsFigures(snapshot, days)
+        let vitals = PlayVitalsFigures(snapshot, days)
         let names = Dictionary(allApps.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let note = switch sales?.state {
         case .loaded: Self.playEarningsCover(sales?.earningsThrough)
@@ -110,7 +111,8 @@ extension LiveStore {
         return SourceReport(
             source: .googlePlay, query: query, scope: .perApp,
             asOf: Self.playAsOf(sales) ?? stats.installsThrough(ids),
-            figures: total.figures + stats.figures(ids), daily: total.daily + stats.daily(ids),
+            figures: total.figures + stats.figures(ids) + vitals.figures(ids),
+            daily: total.daily + stats.daily(ids) + vitals.daily(ids),
             rows: packages.map { app in
                 let shown = shownID(app.id)
                 return DuostoreCore.ReportRow(
@@ -119,9 +121,10 @@ extension LiveStore {
                     name: names[shown] ?? app.name,
                     store: .googlePlay,
                     figures: playFigures(sales, ids: [app.id], days).figures + stats.figures([app.id])
+                        + vitals.figures([app.id])
                 )
             },
-            notes: [note] + total.notes + stats.notes(ids, query.breakdown),
+            notes: [note] + total.notes + stats.notes(ids, query.breakdown) + vitals.notes(ids),
             breakdown: query.breakdown.map { stats.breakdown($0, ids) }
         )
     }

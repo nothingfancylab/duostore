@@ -111,11 +111,16 @@ enum GooglePlayFixtures {
         return data(object)
     }
 
-    /// One whole sync of `packages`: a token, then one page of reviews each.
+    /// One whole sync of `packages`: a token, one page of reviews each, then the token for the crash and ANR
+    /// rates, with none for any app. To give an app rates, script them before this.
     static func scriptSync(_ transport: ScriptedTransport, _ packages: [String: [[String: Any]]]) {
         transport.enqueue(path: tokenPath, body: tokenBody())
         for (package, reviews) in packages {
             transport.enqueue(path: reviewsPath(package), body: page(reviews))
+        }
+        transport.enqueue(path: tokenPath, body: tokenBody())
+        for package in packages.keys {
+            PlayVitalsFixtures.scriptNoVitals(transport, package: package)
         }
     }
 }

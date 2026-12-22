@@ -42,6 +42,8 @@ struct GooglePlaySyncTests {
         transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
         transport.enqueue(path: Fixtures.reviewsPath(Self.package), body: Fixtures.page([]))
         transport.enqueue(path: Fixtures.reviewsPath(Self.package), body: Fixtures.page([Fixtures.review("r1")]))
+        transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
+        PlayVitalsFixtures.scriptNoVitals(transport)
         try await sync.connect(.googlePlay, fields: Fixtures.fields())
 
         #expect(try secrets.read(account: "googlePlay") != nil)
@@ -53,6 +55,18 @@ struct GooglePlaySyncTests {
             + "Google Play gives only reviews written or changed in the last week; "
             + "Duostore keeps the ones it has read since the first sync.")
         #expect(row.apps == [AppID(rawValue: Self.package)])
+    }
+
+    @Test func aRefusedReportingScopeKeepsTheReviewsAndSaysWhatToEnable() async throws {
+        let transport = ScriptedTransport()
+        transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
+        transport.enqueue(path: Fixtures.tokenPath, status: 400, body: Data())
+        let sync = try await synced(transport)
+        #expect(try await sync.store.reviews(ReviewQuery(store: .all, view: .all)).count == 2)
+        let row = try #require(try await row(sync))
+        #expect(row.state == .synced)
+        #expect(row.detail?.contains("enable the Google Play Developer Reporting API") == true)
+        #expect(transport.unscriptedRequests.isEmpty)
     }
 
     @Test func connectingIsRefusedWithGooglePlaySentences() async {

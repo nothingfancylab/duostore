@@ -35,8 +35,9 @@ struct DemoReportTests {
             #expect(report.scope == SourceOffer.of(kind).scope)
             #expect(report.daily.map(\.figureID) == SourceOffer.of(kind).daily)
             #expect(report.figures.filter(\.estimated).map(\.id) == SourceOffer.of(kind).estimated)
-            // Google Play's ratings of several apps cannot be averaged.
-            for figure in report.figures where kind != .googlePlay || figure.id != "rating" {
+            // Google Play's ratings and rates of several apps cannot be averaged.
+            let perApp = kind == .googlePlay ? ["rating", "crashRate", "anrRate"] : []
+            for figure in report.figures where !perApp.contains(figure.id) {
                 #expect(try number(figure) >= 0)
             }
         }
@@ -351,6 +352,35 @@ struct DemoGooglePlayReportTests {
         }
         let one = try await metrics(.sample).sourceReport(query(.googlePlay, app: "mapwren"))
         #expect(try (1 ... 5).contains(number(one.figures.first { $0.id == "rating" })))
+    }
+
+    @Test func demoGooglePlayRatesAreForOneApp() async throws {
+        let note = "Crash and ANR rates cannot be added up; see each app's row."
+        let ids = ["crashRate", "anrRate"]
+        let all = try await metrics(.sample).sourceReport(query(.googlePlay, range: .last7Days))
+        #expect(all.notes.filter { $0 == note }.count == 1)
+        let one = try await metrics(.sample).sourceReport(query(.googlePlay, range: .last7Days, app: "mapwren"))
+        #expect(!one.notes.contains(note))
+        for id in ids {
+            #expect(all.figures.first { $0.id == id }?.value == .notAvailable(from: .googlePlay))
+            #expect(all.daily.first { $0.figureID == id }?.days.isEmpty == true)
+            for row in all.rows {
+                #expect(try (0.0001 ... 0.03).contains(number(row.figures.first { $0.id == id })), "\(id)")
+            }
+            let figure = try #require(one.figures.first { $0.id == id })
+            #expect(figure.unit == .fraction && figure.title.hasSuffix("rate, 28 days"))
+            #expect(figure == one.rows[0].figures.first { $0.id == id })
+            let days = try #require(one.daily.first { $0.figureID == id }).days
+            #expect(days.count == 5 && days.allSatisfy { (0.0001 ... 0.03).contains($0.value) })
+        }
+        // On the 1st no day of this month has a rate yet, but the 28-day rate does not follow the range.
+        let month = try await metrics(.sample).sourceReport(query(.googlePlay, range: .thisMonth, app: "mapwren"))
+        #expect(month.figures.suffix(2) == one.figures.suffix(2))
+        #expect(month.daily.first { $0.figureID == "crashRate" }?.days.isEmpty == true)
+        // An app that is not on Google Play.
+        let world = DemoWorld.make(.sample, now: fixedNow, seed: 1)
+        let absent = world.playVitals(nil, DayWindow(.last7Days, days: world.days))
+        #expect(absent.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) } && absent.notes.isEmpty)
     }
 
     @Test func demoGooglePlayVersionsAreForOneApp() async throws {

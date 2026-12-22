@@ -42,6 +42,7 @@ All notable changes to this project are documented here. The format is based on 
 - Over MCP, `get_source_report` for AdMob adds clicks, ad requests, match rate, click rate and earnings per 1,000 impressions, and splits all figures by country, ad unit or ad format (`breakdown`). Earnings still sync when AdMob does not give these.
 - Over MCP, `get_source_report` for Firebase Analytics adds distinct users, crash-free users, day 1 and day 7 retention and the revenue the app logged to Firebase, and splits events by name (`breakdown`). What Google Analytics does not give says why, and the rest still syncs.
 - Over MCP, `get_source_report` for Google Play adds installs, uninstalls, user installs, active devices, the average rating, crashes and ANRs from Google's report files, split by country or app version (`breakdown`). They need the reports address and "View app information" for all apps, and Google posts them 3 to 7 days late, each app on its own; the split by version is for one app; earnings and reviews sync without them.
+- Over MCP, `get_source_report` for Google Play adds each app's crash rate and ANR rate over 28 days, with each day's own rate in the daily series. They need no reports address, but the Google Play Developer Reporting API enabled in the service account's Google Cloud project; everything else syncs without it.
 
 ### Removed
 

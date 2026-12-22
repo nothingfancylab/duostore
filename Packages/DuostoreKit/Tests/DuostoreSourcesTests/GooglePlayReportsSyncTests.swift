@@ -175,12 +175,33 @@ struct GooglePlayReportsSyncTests {
             + "Console › Users and permissions, give the service account “View app information” for all apps.")
     }
 
-    @Test func withoutAReportsAddressNoReportIsAskedFor() async throws {
+    @Test func aDisabledReportingAPIKeepsEarningsStatisticsAndReviews() async throws {
         let transport = ScriptedTransport()
+        transport.enqueue(path: PlayVitalsFixtures.path(PlayVitalsFixtures.crashSet), status: 403, body: Data())
+        scriptReviews(transport)
+        scriptListings(transport, earnings: ["earnings/earnings_202611_0123456789-0.zip"], sales: [])
+        scriptFile(transport, "earnings/earnings_202611_0123456789-0.zip", Self.earningsFile("Nov 3, 2026", "2.00"))
+
+        let snapshot = try await connector(transport).fetch { _ in }
+
+        #expect(snapshot.reviews.count == 1)
+        #expect(snapshot.googlePlaySales?.earnings.map(\.proceeds) == [2])
+        #expect(snapshot.playStats?.installsState == .loaded)
+        #expect(snapshot.playVitals?.apps.map(\.state) == [.notAllowed])
+        #expect(GooglePlayConnector.notes(for: snapshot).last == LiveStore.playVitalsNotAllowed)
+        #expect(transport.unscriptedRequests.isEmpty)
+    }
+
+    @Test func withoutAReportsAddressOnlyTheRatesAreRead() async throws {
+        let transport = ScriptedTransport()
+        PlayVitalsFixtures.script(transport, PlayVitalsFixtures.crashSet, [PlayVitalsFixtures.row(
+            PlayVitalsFixtures.date(12, 18), [PlayVitalsFixtures.crashRate28Day: "0.01"]
+        )])
         scriptReviews(transport)
         let snapshot = try await connector(transport, address: "").fetch { _ in }
         #expect(snapshot.googlePlaySales == nil)
         #expect(snapshot.playStats == nil)
+        #expect(snapshot.playVitals?.apps.map { $0.rows.map(\.crashRate28Day) } == [[0.01]])
         #expect(transport.unscriptedRequests.isEmpty)
     }
 

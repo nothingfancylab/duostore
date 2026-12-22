@@ -236,7 +236,7 @@ extension LiveStoreStoreReportTests {
         sales: GooglePlaySales? = GooglePlaySales(
             state: .loaded, earnings: earnings, earningsThrough: day(11, 30), estimate: estimate
         ),
-        stats: PlayStats? = nil, rates: Bool = true
+        stats: PlayStats? = nil, vitals: PlayVitals? = nil, rates: Bool = true
     ) async throws -> LiveStore {
         let store = LiveStore(displayCurrency: "USD")
         await store.replace(.appStoreConnect, with: SourceSnapshot(
@@ -249,7 +249,7 @@ extension LiveStoreStoreReportTests {
                 AppSummary(id: $0, name: $0.rawValue, tint: .cyan, listings: [], isPinned: true,
                            unlistedStores: [.googlePlay])
             },
-            googlePlaySales: sales, playStats: stats
+            googlePlaySales: sales, playStats: stats, playVitals: vitals
         ))
         if rates {
             try await store.setRates(ECBRatesParser.parse(RatesFixtures.file()))
@@ -366,11 +366,12 @@ extension LiveStoreStoreReportTests {
             .sourceReport(query(.googlePlay, Self.at(12, 6)))
         #expect(report.figures.prefix(2).allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
         #expect(report.notes == [LiveStore.playNotAllowed])
-        #expect(report.rows.map(\.figures.count) == [9, 9])
+        #expect(report.rows.map(\.figures.count) == [11, 11])
     }
 
     @Test func noReportsAddressIsNotAvailableAndSaysSo() async throws {
-        let report = try await playStore(sales: nil).sourceReport(query(.googlePlay, Self.at(12, 6)))
+        let report = try await playStore(sales: nil, vitals: PlayVitals())
+            .sourceReport(query(.googlePlay, Self.at(12, 6), app: Self.kiln))
         #expect(report.figures.map(\.id) == SourceOffer.of(.googlePlay).figures)
         #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
         #expect(report.notes == ["Earnings, estimated sales, installs, ratings and crash counts need the reports "

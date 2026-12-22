@@ -1,10 +1,10 @@
 import DuostoreCore
 import Foundation
 
-/// Google Play: the reviews of the apps whose package names were entered, with replies to them, and with a
-/// reports address their earnings, estimated sales, installs, ratings and crash counts from the report files in the
-/// developer's bucket. Google has no call that lists a developer account's apps, so each app is its package name.
-/// Version status is not read in this version.
+/// Google Play: the reviews of the apps whose package names were entered, with replies to them, their crash and ANR
+/// rates, and with a reports address their earnings, estimated sales, installs, ratings and crash counts from the
+/// report files in the developer's bucket. Google has no call that lists a developer account's apps, so each app is
+/// its package name. Version status is not read in this version.
 public struct GooglePlayConnector: SourceConnector {
     /// The newest reviews kept per app.
     public static let reviewsPerApp = 500
@@ -39,18 +39,20 @@ public struct GooglePlayConnector: SourceConnector {
                 help: "To see your Google Play earnings and, over MCP, installs, ratings and crash counts: in Play "
                     + "Console › Download reports › Financial, choose "
                     + "“Copy Cloud Storage URI” next to Estimated sales reports and paste it here. Leave it empty "
-                    + "to read reviews only.",
+                    + "to read reviews and, over MCP, crash and ANR rates only.",
                 kind: .text, isOptional: true, placeholder: "gs://pubsite_prod_0123456789/sales/", isEditable: true
             )
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .googlePlay),
-        note: "Reads the reviews of the apps you name and sends your replies; with the reports address, also their "
-            + "earnings and sales and, over MCP, installs, ratings and crash counts. Google gives only reviews "
-            + "written or changed in the last week, so Duostore shows "
+        note: "Reads the reviews of the apps you name and sends your replies, and reads their crash and ANR rates "
+            + "for MCP; with the reports address, also their earnings and sales and, over MCP, installs, ratings and "
+            + "crash counts. Google gives only reviews written or changed in the last week, so Duostore shows "
             + "those and keeps them from the first sync on; older ones do not appear.",
         steps: [
             "In Google Cloud, create a service account in a project of yours (IAM & Admin › Service accounts).",
             "In the same project, enable the Google Play Android Developer API.",
+            "To see crash and ANR rates over MCP, also enable the Google Play Developer Reporting API there. It is "
+                + "only for these rates. Without it everything else works.",
             "In Play Console › Users and permissions, invite the service account’s email and give it "
                 + "“View app information” for all apps and “Reply to reviews” for your apps.",
             "To use a reports address, also for installs only, open the service account there and, under Account "
@@ -63,6 +65,10 @@ public struct GooglePlayConnector: SourceConnector {
             link(
                 "Open the Google Play Android Developer API",
                 "https://console.developers.google.com/apis/api/androidpublisher.googleapis.com/"
+            ),
+            link(
+                "Open the Google Play Developer Reporting API",
+                "https://console.cloud.google.com/apis/library/playdeveloperreporting.googleapis.com"
             ),
             link("Open Users and permissions in Play Console", "https://play.google.com/console/users-and-permissions"),
             link("Google’s guide to API access", "https://developers.google.com/android-publisher/getting_started")
@@ -91,6 +97,7 @@ public struct GooglePlayConnector: SourceConnector {
     let reports: PlayReportsReader?
     /// Nil without a reports address.
     let stats: PlayStatsReader?
+    let vitals: PlayVitalsClient
     private let now: @Sendable () -> Date
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
@@ -102,6 +109,7 @@ public struct GooglePlayConnector: SourceConnector {
         self.now = now
         let tokens = GooglePlayTokenSource(credentials: credentials, transport: transport, now: now)
         client = GooglePlayClient(tokens: tokens, transport: transport)
+        vitals = PlayVitalsClient(credentials: credentials, transport: transport, now: now)
         let files = credentials.reportsBucket.map {
             PlayReportsClient(tokens: tokens, transport: transport, bucket: $0)
         }
@@ -127,7 +135,8 @@ public struct GooglePlayConnector: SourceConnector {
         }
     }
 
-    /// Apps one at a time (no parallel requests), each with its newest reviews, then the report files.
+    /// Apps one at a time (no parallel requests), each with its newest reviews, then their crash and ANR
+    /// rates and the report files.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         var snapshot = SourceSnapshot()
         let steps = Double(packageNames.count + (reports == nil ? 0 : 1))
@@ -141,6 +150,7 @@ public struct GooglePlayConnector: SourceConnector {
             snapshot.reviews += try await reviews(package, max: Self.reviewsPerApp).map { Self.review($0, app: id) }
             progress(Double(index + 1) / steps)
         }
+        snapshot.playVitals = try await vitals.read(packageNames)
         if let reports, let stats {
             snapshot.googlePlaySales = try await reports.read(now: now())
             // Another permission lets these files be read, so they are read whatever became of the money.
@@ -150,10 +160,11 @@ public struct GooglePlayConnector: SourceConnector {
         return snapshot
     }
 
-    /// How far the earnings reports go, or why they or the statistics files cannot be read; nothing without a
-    /// reports address.
+    /// How far the earnings reports go, or why they or the statistics files cannot be read, with a reports address;
+    /// and why crash and ANR rates cannot be read.
     public static func notes(for snapshot: SourceSnapshot) -> [String] {
         moneyNotes(snapshot) + LiveStore.playStatsNotes(snapshot.playStats)
+            + LiveStore.playVitalsNotes(snapshot.playVitals?.apps ?? [])
     }
 
     private static func moneyNotes(_ snapshot: SourceSnapshot) -> [String] {

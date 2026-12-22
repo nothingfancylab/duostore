@@ -120,6 +120,9 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
     /// Google Play's installs, ratings and crash counts; nil for any other source and for Google Play without a
     /// reports address. Optional, so older files still read.
     public var playStats: PlayStats?
+    /// Google Play's crash and ANR rates, with or without a reports address; nil for any other source. Optional, so
+    /// older files still read.
+    public var playVitals: PlayVitals?
     /// The newest day that is final even without a row, so a quiet day counts as read; nil for a source that
     /// cannot tell (Google Play, RevenueCat). Optional, so older files still read.
     public var settledThrough: Date?
@@ -129,12 +132,13 @@ public struct SourceSnapshot: Equatable, Codable, Sendable {
         sales: [SalesEntry] = [], salesState: SalesState = .noVendorNumber, analytics: [AppID: AppAnalytics] = [:],
         subscriptions: RevenueCatMetrics? = nil, firebase: FirebaseAnalyticsData? = nil,
         bundleIDs: [AppID: String]? = nil, adMob: AdMobData? = nil, googlePlaySales: GooglePlaySales? = nil,
-        playStats: PlayStats? = nil, settledThrough: Date? = nil
+        playStats: PlayStats? = nil, playVitals: PlayVitals? = nil, settledThrough: Date? = nil
     ) {
         self.settledThrough = settledThrough
         self.adMob = adMob
         self.googlePlaySales = googlePlaySales
         self.playStats = playStats
+        self.playVitals = playVitals
         self.firebase = firebase
         self.bundleIDs = bundleIDs
         self.apps = apps

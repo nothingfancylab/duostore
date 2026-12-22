@@ -16,7 +16,7 @@ struct SourceReportTests {
         #expect(SourceOffer.of(.appStoreConnect).figures == ["netRevenue", "downloads", "rating"])
         let googlePlay = SourceOffer.of(.googlePlay)
         #expect(googlePlay.figures == ["earnings", "estimatedSales", "installs", "uninstalls", "userInstalls",
-                                       "activeDevices", "rating", "crashes", "anrs"])
+                                       "activeDevices", "rating", "crashes", "anrs", "crashRate", "anrRate"])
         #expect(googlePlay.estimated == ["estimatedSales"])
         #expect(googlePlay.daily == googlePlay.figures.filter { $0 != "rating" })
         #expect(googlePlay.breakdowns == [.country, .version])

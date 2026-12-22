@@ -24,7 +24,7 @@ struct GooglePlayConnectorTests {
         #expect(descriptor.fields.map(\.id) == ["serviceAccountKey", "packageNames", "reportsAddress"])
         #expect(descriptor.fields[0].kind == .keyFile(extensions: ["json"]))
         #expect(descriptor.fields[1].placeholder == "com.example.app, com.example.other")
-        #expect(descriptor.steps.count == 5)
+        #expect(descriptor.steps.count == 6)
         #expect(descriptor.invalidKeyMessage.contains("JSON key file"))
         #expect(descriptor.note.contains("last week"))
         #expect(descriptor.fields.map(\.isEditable) == [false, true, true])
@@ -33,11 +33,15 @@ struct GooglePlayConnectorTests {
         #expect(links.map(\.url.absoluteString) == [
             "https://console.cloud.google.com/iam-admin/serviceaccounts",
             "https://console.developers.google.com/apis/api/androidpublisher.googleapis.com/",
+            "https://console.cloud.google.com/apis/library/playdeveloperreporting.googleapis.com",
             "https://play.google.com/console/users-and-permissions",
             "https://developers.google.com/android-publisher/getting_started",
             "https://play.google.com/console"
         ])
         #expect(links.allSatisfy { $0.url.scheme == "https" })
+        // The rates' own API is an extra: the step says that the rest works without it.
+        let step = descriptor.steps.first { $0.contains("Google Play Developer Reporting API") }
+        #expect(step?.contains("Without it") == true)
     }
 
     @Test func theSecretRoundTripsAndTheAccountShowsTheEmailOnly() throws {

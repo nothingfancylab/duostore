@@ -51,10 +51,11 @@ struct AnalyticsDisplayTests {
         #expect(state.sentence(now: Self.date(11, 28)) == late)
     }
 
-    /// Without a request day there is nothing to count from.
-    @Test func aRequestOfUnknownDayKeepsItsSentence() {
+    /// Without a request day there is nothing to count from, so it says from the start that there may be none.
+    @Test func aRequestOfUnknownDaySaysThatAQuietAppMayGetNone() {
         #expect(AnalyticsState.waiting(requested: nil).sentence(now: Self.date(11, 28))
-            == "Requested. Apple delivers the first data 1–2 days after the request.")
+            == "Requested. Apple delivers the first data 1–2 days after the request; an app with very few visits "
+            + "may get none.")
     }
 
     private static func date(_ month: Int, _ day: Int, hour: Int = 0) -> Date {

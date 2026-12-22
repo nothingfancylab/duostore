@@ -45,7 +45,8 @@ public enum AnalyticsState: Hashable, Codable, Sendable {
         case let .waiting(requested?):
             "Requested on \(Self.day(requested)). Apple delivers the first data in 1–2 days."
         case .waiting(nil):
-            "Requested. Apple delivers the first data 1–2 days after the request."
+            "Requested. Apple delivers the first data 1–2 days after the request; an app with very few visits may "
+                + "get none."
         case let .loaded(through):
             "Page views through \(Self.day(through))."
         case .stopped:

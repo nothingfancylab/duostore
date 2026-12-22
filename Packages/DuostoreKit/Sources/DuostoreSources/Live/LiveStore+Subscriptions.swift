@@ -5,8 +5,7 @@ import Foundation
 /// last 28 days' revenue beside it, and the same figures for MCP. RevenueCat's overview endpoint gives them for
 /// the whole project, as of its last computation. Its daily charts are only in the RevenueCat report
 /// (LiveStore+RevenueCatReport), so the tile has no change and no trend, and the store and date filters do not apply.
-/// Amounts are converted to the
-/// display currency with the same rates as revenue.
+/// Amounts are converted to the display currency with the same rates as revenue.
 extension LiveStore {
     static let subscribersTitle = "Active subscribers"
     static let subscriptionsSource = "RevenueCat overview metrics, as of the last sync"

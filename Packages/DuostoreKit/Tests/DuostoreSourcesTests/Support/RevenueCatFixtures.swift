@@ -114,7 +114,8 @@ enum RevenueCatFixtures {
         "actives": chart([point(29, 338), point(30, 340)]),
         "trials": chart([point(29, 11), point(30, 12)]),
         "mrr": chart([[seconds(29), 1240], [seconds(30), 1250]], currency: "USD"),
-        "revenue": chart([[seconds(29), 100, 9], [seconds(30), 150.5, 12]], currency: "USD")
+        "revenue": chart([[seconds(29), 100, 9], [seconds(30), 150.5, 12]], currency: "USD",
+                         measures: [["display_name": "Revenue"], ["display_name": "Transactions"]])
     ]
 
     /// The four charts; one named in `failing` is answered with that status.

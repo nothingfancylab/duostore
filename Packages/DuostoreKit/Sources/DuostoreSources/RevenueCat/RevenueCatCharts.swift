@@ -64,30 +64,38 @@ struct RCChart: Decodable {
         case currency = "yaxis_currency"
     }
 
-    /// The days from `start` up to, not including, `end`. An answer that is not per day, amounts in another currency
-    /// than the one asked for, or a day given twice is a `badResponse`.
+    /// The days from `start` up to, not including, `end`, which is today. An answer that is not per day, amounts in
+    /// another currency than the one asked for, or a day given twice is a `badResponse`. So is one that has values, but
+    /// none of the figure from `start` to today: they are of another measure, or their times are not seconds.
     func days(_ name: RCChartName, from start: Date, until end: Date) throws -> RevenueCatChart {
         guard resolution == "day", !name.isMoney || currency == nil || currency == RevenueCatClient.currency else {
             throw SourceError.badResponse
         }
         let measure = try measure(name)
-        var days: [DayValue] = [], incomplete: [Date] = [], seen: Set<Date> = []
-        for value in try values.compactMap({ try $0.point(measure) }) where value.time >= start && value.time < end {
-            let day = UTCDays.start(of: value.time)
-            guard seen.insert(day).inserted else { throw SourceError.badResponse }
-            if let number = value.number { days.append(DayValue(day: day, value: number)) }
-            if value.isIncomplete { incomplete.append(day) }
+        let points = try values.compactMap { try $0.point(measure) }
+        guard values.isEmpty || points.contains(where: { $0.day >= start && $0.day <= end }),
+              Set(points.map(\.day)).count == points.count
+        else { throw SourceError.badResponse }
+        var days: [DayValue] = [], incomplete: [Date] = []
+        for point in points where point.day >= start && point.day < end {
+            if let number = point.number { days.append(DayValue(day: point.day, value: number)) }
+            if point.isIncomplete { incomplete.append(point.day) }
         }
         return RevenueCatChart(
             id: name.figureID, state: .loaded, days: days.sorted { $0.day < $1.day }, incomplete: incomplete.sorted()
         )
     }
 
-    /// Which of the chart's measures is the figure. The revenue chart also counts transactions, and RevenueCat does
-    /// not document the order, so when the measures have names the one named "Revenue" is taken.
+    /// Which of the chart's measures is the figure: the first one, except for revenue. That chart also counts
+    /// transactions, and RevenueCat does not document the order, so the measure named "Revenue" is taken. Without names
+    /// only a single measure is; of several, a count could be shown as money.
     private func measure(_ name: RCChartName) throws -> Int {
+        guard name == .revenue else { return 0 }
         let names = (measures ?? []).map { $0.name?.lowercased() }
-        guard name == .revenue, names.contains(where: { $0 != nil }) else { return 0 }
+        guard names.contains(where: { $0 != nil }) else {
+            guard names.count <= 1, Set(values.flatMap(\.measures)).count <= 1 else { throw SourceError.badResponse }
+            return 0
+        }
         let matches = names.indices.filter { names[$0] == "revenue" }
         guard matches.count == 1 else { throw SourceError.badResponse }
         return matches[0]
@@ -111,10 +119,18 @@ struct RCMeasure: Decodable {
 /// object for one measure. Any other shape does not decode.
 enum RCChartValue: Decodable {
     struct Point {
-        let time: Date
+        /// The start of the UTC day of the entry's time.
+        let day: Date
         /// Nil when RevenueCat gave null.
         let number: Double?
         let isIncomplete: Bool
+
+        init(seconds: Double, number: Double?, isIncomplete: Bool) {
+            // Plain arithmetic, so a time far from any calendar day is safe too.
+            day = Date(timeIntervalSince1970: (seconds / 86400).rounded(.down) * 86400)
+            self.number = number
+            self.isIncomplete = isIncomplete
+        }
     }
 
     case array([Double?])
@@ -132,10 +148,18 @@ enum RCChartValue: Decodable {
         let object = try decoder.container(keyedBy: CodingKeys.self)
         guard object.contains(.value) else { throw SourceError.badResponse }
         self = try .object(measure: object.decodeIfPresent(Int.self, forKey: .measure) ?? 0, Point(
-            time: Date(timeIntervalSince1970: object.decode(Double.self, forKey: .cohort)),
+            seconds: object.decode(Double.self, forKey: .cohort),
             number: object.decodeIfPresent(Double.self, forKey: .value),
             isIncomplete: object.decodeIfPresent(Bool.self, forKey: .incomplete) ?? false
         ))
+    }
+
+    /// The measures the entry has a value or a null of.
+    var measures: [Int] {
+        switch self {
+        case let .array(numbers): Array(numbers.indices.dropLast())
+        case let .object(measure, _): [measure]
+        }
     }
 
     /// The entry's value of `measure`; nil for an object of another one.
@@ -143,7 +167,7 @@ enum RCChartValue: Decodable {
         switch self {
         case let .array(numbers):
             guard numbers.count > measure + 1, let seconds = numbers[0] else { throw SourceError.badResponse }
-            return Point(time: Date(timeIntervalSince1970: seconds), number: numbers[measure + 1], isIncomplete: false)
+            return Point(seconds: seconds, number: numbers[measure + 1], isIncomplete: false)
         case let .object(own, point):
             return own == measure ? point : nil
         }

@@ -11,7 +11,7 @@ extension LiveStore {
         + "tries again at the next sync."
     static let revenueCatRangeNote = "The range applies to the daily series and to “Revenue in the range”; the other "
         + "figures are RevenueCat's current ones."
-    static let revenueCatNoRevenue = "RevenueCat gave no revenue for the days of this range."
+    static let revenueCatNoRevenue = "Duostore has no revenue from RevenueCat for the days of this range."
 
     /// Why some of the charts have no days, each reason once; empty when all were read or none was asked for yet.
     static func revenueCatChartNotes(_ charts: RevenueCatCharts?) -> [String] {
@@ -25,7 +25,8 @@ extension LiveStore {
     func revenueCatReport(_ metrics: RevenueCatMetrics, _ query: SourceReportQuery) -> SourceReport {
         let days = DayRanges(query.effectiveRange, now: query.now).current
         let revenue = Self.revenueDays(metrics.charts, days)
-        let figures = currentFigures(metrics) + [revenueInRange(revenue)]
+        let total = revenueInRange(revenue)
+        let figures = currentFigures(metrics) + [total]
         let period = metrics.metric("revenue")?.periodDays.flatMap { days in
             days > 0 ? "Revenue is gross revenue over the last \(days) days." : nil
         }
@@ -35,7 +36,7 @@ extension LiveStore {
             asOf: metrics.metrics.compactMap(\.updatedAt).max(),
             figures: figures, daily: chartSeries(metrics.charts, days), rows: [],
             notes: [Self.wholeProject, period, Self.unlistedNote(unlisted)].compactMap(\.self)
-                + Self.dayNotes(metrics.charts, days, revenue, figures.last?.value)
+                + Self.dayNotes(metrics.charts, days, revenue, total.value)
         )
     }
 
@@ -97,13 +98,14 @@ extension LiveStore {
     /// `total` is the revenue in the range as shown.
     private static func dayNotes(
         _ charts: RevenueCatCharts?, _ range: [Date], _ revenue: Availability<[DayValue]>,
-        _ total: Availability<Double>?
+        _ total: Availability<Double>
     ) -> [String] {
         let loaded = (charts?.charts ?? []).filter { $0.state == .loaded }
         var notes = loaded.isEmpty ? [] : [revenueCatRangeNote]
         if case let .value(days) = revenue, case .value = total, let newest = days.last?.day {
             notes.append("Revenue in the range adds up RevenueCat's days through \(CurrencyRates.dayText(newest)), "
-                + "less refunds and before taxes and store fees.")
+                + "less refunds and before taxes and store fees"
+                + (days.count < range.count { $0 <= newest } ? "; days without a value are not in it." : "."))
         } else if case .notAvailable = revenue, loaded.contains(where: { $0.id == "revenue" }) {
             notes.append(revenueCatNoRevenue)
         }

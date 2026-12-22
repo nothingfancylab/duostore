@@ -115,6 +115,14 @@ struct RevenueCatChartsTests {
         #expect(chart == RevenueCatChart(id: "active_subscriptions", state: .loaded))
     }
 
+    /// Such an answer has the figure and days Duostore asked for, so it was read.
+    @Test func anAnswerWithOnlyNullsOrOnlyTodayIsLoadedWithoutDays() async throws {
+        for values in [[Fixtures.point(29, NSNull()), Fixtures.point(30, NSNull())], [Fixtures.point(31, 5)]] {
+            let chart = try await read("actives", Fixtures.chart(values))
+            #expect(chart == RevenueCatChart(id: "active_subscriptions", state: .loaded))
+        }
+    }
+
     @Test func anIncompleteDayKeepsItsValueAndIsNamed() async throws {
         let chart = try await read("actives", Fixtures.chart([
             Fixtures.point(28, 7), Fixtures.point(28, 1, measure: 1, incomplete: true),
@@ -143,6 +151,18 @@ struct RevenueCatChartsTests {
             ("a day twice", Fixtures.chart([good, ["cohort": Fixtures.seconds(30, hour: 1), "value": 6]])),
             ("a day twice, once null", Fixtures.chart([good, Fixtures.point(30, NSNull())])),
             ("a day twice in arrays", Fixtures.chart([[Fixtures.seconds(29), 1], [Fixtures.seconds(29), 1]])),
+            ("a day twice before the first day", Fixtures.chart([good, Fixtures.point(-1, 1), Fixtures.point(-1, 2)])),
+            ("today twice", Fixtures.chart([good, Fixtures.point(31, 1), Fixtures.point(31, 2)])),
+            (
+                "only another measure",
+                Fixtures.chart([Fixtures.point(29, 5, measure: 1), Fixtures.point(30, 5, measure: 1)])
+            ),
+            (
+                "times in milliseconds",
+                Fixtures.chart([29, 30].map { ["cohort": Fixtures.seconds($0) * 1000, "value": 5] })
+            ),
+            ("milliseconds in arrays", Fixtures.chart([29, 30].map { [Fixtures.seconds($0) * 1000, 5] })),
+            ("only days before the first", Fixtures.chart([Fixtures.point(-2, 5), Fixtures.point(-1, 5)])),
             ("a value past any number", Data("""
             {"resolution": "day", "values": [[\(Fixtures.seconds(29)), 1e999]]}
             """.utf8))
@@ -177,6 +197,10 @@ struct RevenueCatChartsTests {
         // The measure is named, but the values do not have it.
         let short = try await read("revenue", Fixtures.chart([[Fixtures.seconds(30), 12]], measures: measures))
         #expect(short.state == .unreadable)
+        for values in [[Fixtures.point(30, 12)], [["cohort": Fixtures.seconds(30), "value": 12]]] {
+            let other = try await read("revenue", Fixtures.chart(values, measures: measures))
+            #expect(other == RevenueCatChart(id: "revenue", state: .unreadable))
+        }
         // The other charts have the figure first, whatever the names.
         let trials = try await read("trials", Fixtures.chart([[Fixtures.seconds(30), 12, 3]], measures: measures))
         #expect(trials.days == [Self.day(30, 12)])
@@ -188,10 +212,33 @@ struct RevenueCatChartsTests {
             let chart = try await read("revenue", Fixtures.chart(values, measures: Self.measures(names)))
             #expect(chart == RevenueCatChart(id: "revenue", state: .unreadable), "\(names)")
         }
-        let unnamed: [Any] = [NSNull(), [Any](), [["id": "a"], ["id": "b"]], Self.measures([1, NSNull()])]
-        for measures in unnamed {
-            let chart = try await read("revenue", Fixtures.chart(values, measures: measures))
-            #expect(chart.days == [Self.day(30, 12)], "\(measures)")
+    }
+
+    /// Without names nothing tells the money from the count, so several measures are not guessed at.
+    @Test func revenueWithSeveralUnnamedMeasuresIsUnreadable() async throws {
+        let one: [Any] = [[Fixtures.seconds(30), 12]]
+        let array: [Any] = [[Fixtures.seconds(30), 12, 150.5]]
+        let objects: [Any] = [Fixtures.point(30, 12), Fixtures.point(30, 150.5, measure: 1)]
+        let several: [Any] = [[["id": "a"], ["id": "b"]], Self.measures([1, NSNull()])]
+        let bodies = several.map { Fixtures.chart(one, measures: $0) }
+            + [NSNull(), [Any](), [["id": "a"]]].flatMap { (measures: Any) in
+                [Fixtures.chart(array, measures: measures), Fixtures.chart(objects, measures: measures)]
+            }
+        for (index, body) in bodies.enumerated() {
+            #expect(try await read("revenue", body) == RevenueCatChart(id: "revenue", state: .unreadable), "\(index)")
+        }
+        // The other charts have the figure first.
+        for values in [array, objects] {
+            #expect(try await read("mrr", Fixtures.chart(values)).days == [Self.day(30, 12)])
+        }
+    }
+
+    @Test func revenueWithOneUnnamedMeasureIsTaken() async throws {
+        for measures in [NSNull(), [Any](), [["id": "a"]]] as [Any] {
+            for value in [[Fixtures.seconds(30), 150.5], Fixtures.point(30, 150.5)] as [Any] {
+                let chart = try await read("revenue", Fixtures.chart([value], measures: measures))
+                #expect(chart.days == [Self.day(30, 150.5)], "\(measures)")
+            }
         }
     }
 

@@ -10,15 +10,16 @@ struct LiveStoreRevenueCatReportTests {
     private let base = LiveStoreServiceReportTests()
     private static let rangeNote = "The range applies to the daily series and to “Revenue in the range”; the other "
         + "figures are RevenueCat's current ones."
-    private static let noRevenueNote = "RevenueCat gave no revenue for the days of this range."
+    private static let noRevenueNote = "Duostore has no revenue from RevenueCat for the days of this range."
     private static let notAllowedNote = "To read daily charts, give the RevenueCat key the permission "
         + "charts_metrics:charts:read."
     private static let unreadableNote = "Some of RevenueCat's daily charts could not be read this time. Duostore tries "
         + "again at the next sync."
     private static let ids = ["active_subscriptions", "active_trials", "mrr", "revenue"]
 
-    private static func sumNote(_ day: String) -> String {
-        "Revenue in the range adds up RevenueCat's days through \(day), less refunds and before taxes and store fees."
+    private static func sumNote(_ day: String, gaps: Bool = true) -> String {
+        "Revenue in the range adds up RevenueCat's days through \(day), less refunds and before taxes and store fees"
+            + (gaps ? "; days without a value are not in it." : ".")
     }
 
     private static func incompleteNote(_ day: String) -> String {
@@ -168,6 +169,20 @@ struct LiveStoreRevenueCatReportTests {
         let trials = try await report(Self.charts(replacing: RevenueCatChart(id: "active_trials", state: .unreadable)))
         #expect(try revenueInRange(trials).value == .value(92.5))
         #expect(chartNotes(trials) == [Self.rangeNote, Self.sumNote("Nov 30, 2026"), Self.unreadableNote])
+    }
+
+    /// A day after the newest one is not in the sum either, but "through" says that.
+    @Test func theSumSaysWhenADayInItHasNoValue() async throws {
+        let cases: [([Int], Bool)] = [
+            (Array(25 ... 31), false), (Array(25 ... 30), false), ([25, 26, 27, 29, 30], true),
+            (Array(26 ... 30), true)
+        ]
+        for (days, gaps) in cases {
+            let report = try await report(Self.charts(replacing: Self.chart("revenue", days.map { ($0, 1) })))
+            #expect(try revenueInRange(report).value == .value(Double(days.count)))
+            let last = days.last == 31 ? "Dec 1, 2026" : "Nov 30, 2026"
+            #expect(chartNotes(report) == [Self.rangeNote, Self.sumNote(last, gaps: gaps)], "\(days)")
+        }
     }
 
     @Test func aRangeWithoutARevenueDayIsNotAvailableNotZero() async throws {

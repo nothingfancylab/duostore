@@ -66,13 +66,16 @@ extension LiveStore {
             )
         }
         let apps = Set(rows.map(\.sourceID))
+        let asOf = Self.lastDay(data.days.map(\.day), snapshot)
+        // A later day has not been read, which is not the same as a day without earnings.
+        let readDays = days.filter { day in asOf.map { day <= $0 } ?? false }
         let total = Self.keepsNothing(query, rowCount: rows.count)
-            ? adMobTotal(nil, .notAvailable(from: .adMob), days, data.currency)
+            ? adMobTotal(nil, .notAvailable(from: .adMob), readDays, data.currency)
             : adMobTotal(apps.flatMap { earned[$0] ?? [] },
-                         countries.map { byApp in apps.flatMap { byApp[$0] ?? [] } }, days, data.currency)
+                         countries.map { byApp in apps.flatMap { byApp[$0] ?? [] } }, readDays, data.currency)
         let unlistedNote = rows.isEmpty ? nil : Self.unlistedNote(unlisted(data.currency))
         return SourceReport(
-            source: .adMob, query: query, scope: .perApp, asOf: Self.lastDay(data.days.map(\.day), snapshot),
+            source: .adMob, query: query, scope: .perApp, asOf: asOf,
             figures: total.figures, daily: total.daily, rows: rows,
             notes: [unlistedNote, Self.detailNote(data, query)].compactMap(\.self),
             breakdown: query.breakdown.map { breakdown in
@@ -102,8 +105,8 @@ extension LiveStore {
 
     // MARK: - Figures
 
-    /// The totals of the kept rows with their daily series; not available when `earned` is nil (filters that
-    /// keep no app).
+    /// The totals of the kept rows, with their series over `days` (the range's days that were read); not available
+    /// when `earned` is nil (filters that keep no app).
     private func adMobTotal(
         _ earned: [AdMobDayRow]?, _ countries: Availability<[AdMobDetailRow]>, _ days: [Date], _ currency: String
     ) -> Figures {

@@ -217,9 +217,9 @@ struct LiveStoreServiceReportTests {
         #expect(try figure(report.figures, "impressions").value == .value(430))
         #expect(report.figures.allSatisfy { $0.estimated })
         #expect(report.rows.flatMap(\.figures).allSatisfy { $0.estimated })
-        // Nov 25 … Dec 1.
-        #expect(try series(report, "earnings") == [0, 1.25, 0, 2.5, 5, 2.5, 0])
-        #expect(try series(report, "impressions") == [0, 50, 0, 80, 200, 100, 0])
+        // Nov 25 … Nov 30: Dec 1 has not been read.
+        #expect(try series(report, "earnings") == [0, 1.25, 0, 2.5, 5, 2.5])
+        #expect(try series(report, "impressions") == [0, 50, 0, 80, 200, 100])
         #expect(report.asOf == Self.day(11, 30))
         #expect(report.scope == .perApp)
     }

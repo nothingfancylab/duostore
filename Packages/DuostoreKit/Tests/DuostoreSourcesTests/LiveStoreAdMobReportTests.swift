@@ -63,10 +63,10 @@ struct LiveStoreAdMobReportTests {
 
     private func report(
         _ data: AdMobData, by breakdown: ReportBreakdown? = nil, app: AppID? = nil, store: Store? = nil,
-        rates: Bool = true
+        rates: Bool = true, settledThrough: Date? = nil
     ) async throws -> SourceReport {
         let live = try await base.store(rates: rates)
-        await live.replace(.adMob, with: SourceSnapshot(adMob: data))
+        await live.replace(.adMob, with: SourceSnapshot(adMob: data, settledThrough: settledThrough))
         return try await live.sourceReport(SourceReportQuery(
             source: .adMob, range: .last7Days, app: app, store: store, breakdown: breakdown, now: now
         ))
@@ -88,9 +88,9 @@ struct LiveStoreAdMobReportTests {
         #expect(try value(report.figures, "matchRate") == .value(1800.0 / 2500))
         #expect(try value(report.figures, "clickRate") == .value(30.0 / 1500))
         #expect(try value(report.figures, "rpm") == .value(4.33))
-        // Nov 25 … Dec 1.
-        #expect(try base.series(report, "clicks") == [0, 0, 0, 0, 14, 16, 0])
-        #expect(try base.series(report, "adRequests") == [0, 0, 0, 0, 1300, 1200, 0])
+        // Nov 25 … Nov 30: Dec 1 has not been read.
+        #expect(try base.series(report, "clicks") == [0, 0, 0, 0, 14, 16])
+        #expect(try base.series(report, "adRequests") == [0, 0, 0, 0, 1300, 1200])
         #expect(report.notes.isEmpty)
         #expect(report.breakdown == nil)
 
@@ -100,6 +100,31 @@ struct LiveStoreAdMobReportTests {
         // 2,500,000 micros over 1,000 impressions.
         #expect(try value(kiln.figures, "rpm") == .value(2.5))
         #expect(try base.figure(kiln.figures, "rpm").original == Money(amount: 2.5, currencyCode: "USD"))
+    }
+
+    @Test func theSeriesEndOnTheLastDayRead() async throws {
+        var data = Self.data(Self.detail)
+        let ids = SourceOffer.of(.adMob).daily
+        // The last row is of Nov 30, and the range ends on Dec 1.
+        let behind = try await report(data)
+        #expect(behind.asOf == Base.day(11, 30))
+        #expect(behind.daily.map(\.figureID) == ids)
+        for series in behind.daily {
+            #expect(series.days.map(\.day) == (25 ... 30).map { Base.day(11, $0) }, "\(series.figureID)")
+        }
+
+        // Days without a row that were read are 0.
+        let quiet = try await report(data, settledThrough: Base.day(12, 1))
+        for series in quiet.daily {
+            #expect(series.days.count == 7, "\(series.figureID)")
+            #expect(series.days.last == DayValue(day: Base.day(12, 1), value: 0), "\(series.figureID)")
+        }
+
+        // Nothing read: no days.
+        data.days = []
+        let unread = try await report(data)
+        #expect(unread.asOf == nil)
+        #expect(unread.daily == ids.map { ReportSeries(figureID: $0, days: []) })
     }
 
     @Test func aRatioOverZeroHasNoValue() async throws {

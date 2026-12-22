@@ -83,7 +83,7 @@ struct LiveStorePlayRevenueTests {
         #expect(kpi.value == .value("$23"))
         #expect(kpi.delta == nil)
         #expect(kpi.sub == "Proceeds after store fees")
-        #expect(kpi.extras.map(\.line) == ["+ Google Play ≈ $2.50"])
+        #expect(kpi.extras.map(\.line) == ["+ Google Play ≈ $2.50 before fees"])
         #expect(kpi.note == "Proceeds after store fees · + $2.50 Google Play sales (estimated)")
         let row = try #require(kpi.provenance.rows.first { $0.label == "Google Play estimate" })
         #expect(row.text.contains("$2.50"))
@@ -103,7 +103,7 @@ struct LiveStorePlayRevenueTests {
         #expect(kpi.value == .value("$10"))
         #expect(kpi.delta == Delta(current: 10, previous: 5))
         #expect(kpi.sub == "Proceeds after store fees")
-        #expect(kpi.extras.map(\.line) == ["+ Google Play ≈ $2.50"])
+        #expect(kpi.extras.map(\.line) == ["+ Google Play ≈ $2.50 before fees"])
         #expect(kpi.note == "Proceeds after store fees · + $2.50 Google Play sales (estimated)")
     }
 

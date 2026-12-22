@@ -74,10 +74,11 @@ public struct KPIExtra: Hashable, Sendable {
         self.amount = amount
     }
 
-    /// Its own short line on a tile: "+ Google Play ≈ $2.50".
+    /// Its own short line on a tile: "+ Google Play ≈ $2.50 before fees".
+    /// Net revenue is after store fees and Google Play's estimate is not, so the line says so.
     public var line: String {
         switch kind {
-        case .googlePlaySales: "+ Google Play ≈ \(amount)"
+        case .googlePlaySales: "+ Google Play ≈ \(amount) before fees"
         case .ads: "+ Ads ≈ \(amount)"
         }
     }

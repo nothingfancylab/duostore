@@ -71,7 +71,9 @@ extension DemoWorld {
                 ReportRow(app: row.app, sourceID: row.sourceID, name: row.name, store: row.store,
                           figures: adMobFigures(adSums(row, range)))
             },
-            notes: [], breakdown: query.breakdown.map { adMobBreakdown($0, rows, range) }
+            notes: [], breakdown: query.breakdown.map {
+                isEmpty ? BreakdownTable($0, unread: .notAvailable(from: .adMob)) : adMobBreakdown($0, rows, range)
+            }
         )
     }
 

@@ -109,8 +109,9 @@ struct DemoReportTests {
     @Test func demoStoreFilterThatKeepsNoRowIsNotAvailable() throws {
         var world = DemoWorld.make(.sample, now: fixedNow, seed: 1)
         world.apps = world.apps.filter { !$0.isOn(.only(.googlePlay)) }
-        let ads = try world.sourceReport(query(.adMob, store: .googlePlay))
+        let ads = try world.sourceReport(query(.adMob, store: .googlePlay, breakdown: .country))
         #expect(ads.rows.isEmpty)
+        #expect(ads.breakdown == BreakdownTable(.country, unread: .notAvailable(from: .adMob)))
         #expect(ads.figures.map(\.value) == Array(repeating: .notAvailable(from: .adMob), count: 7))
         let usage = try world.sourceReport(query(.firebaseAnalytics, store: .googlePlay))
         #expect(usage.rows.isEmpty)

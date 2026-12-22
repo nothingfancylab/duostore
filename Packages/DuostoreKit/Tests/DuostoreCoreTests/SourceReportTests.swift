@@ -69,13 +69,23 @@ struct SourceReportTests {
         let rows = (0 ..< 120).map { BreakdownRow(key: "\($0)", label: "\($0)", figures: []) }
         let table = BreakdownTable(.event, sorted: rows)
         #expect(table.rows.count == 50 && table.rows.first?.key == "0")
-        #expect(table.totalRows == 120 && table.truncated)
+        #expect(table.totalRows == .value(120) && table.truncated)
     }
 
     @Test func aBreakdownThatFitsIsNotTruncated() {
         let rows = (0 ..< 50).map { BreakdownRow(key: "\($0)", label: "\($0)", figures: []) }
         let table = BreakdownTable(.country, sorted: rows)
-        #expect(table.rows == rows && table.totalRows == 50 && !table.truncated)
+        #expect(table.rows == rows && table.totalRows == .value(50) && !table.truncated)
+    }
+
+    @Test func aBreakdownThatWasNotReadIsNotAnEmptyOne() {
+        let empty = BreakdownTable(.country, sorted: [])
+        #expect(empty.totalRows == .value(0) && !empty.truncated)
+        for reason in [Availability<Int>.waiting("Waiting for the next sync"), .notAvailable(from: .adMob)] {
+            let unread = BreakdownTable(.country, unread: reason)
+            #expect(unread.breakdown == .country && unread.rows.isEmpty && !unread.truncated)
+            #expect(unread.totalRows == reason && unread != empty)
+        }
     }
 
     @Test func otherMessagesAreExact() {

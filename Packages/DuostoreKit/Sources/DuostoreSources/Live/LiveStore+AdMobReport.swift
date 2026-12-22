@@ -69,7 +69,8 @@ extension LiveStore {
         let asOf = Self.lastDay(data.days.map(\.day), snapshot)
         // A later day has not been read, which is not the same as a day without earnings.
         let readDays = days.filter { day in asOf.map { day <= $0 } ?? false }
-        let total = Self.keepsNothing(query, rowCount: rows.count)
+        let isEmpty = Self.keepsNothing(query, rowCount: rows.count)
+        let total = isEmpty
             ? adMobTotal(nil, .notAvailable(from: .adMob), readDays, data.currency)
             : adMobTotal(apps.flatMap { earned[$0] ?? [] },
                          countries.map { byApp in apps.flatMap { byApp[$0] ?? [] } }, readDays, data.currency)
@@ -79,7 +80,9 @@ extension LiveStore {
             figures: total.figures, daily: total.daily, rows: rows,
             notes: [unlistedNote, Self.detailNote(data, query)].compactMap(\.self),
             breakdown: query.breakdown.map { breakdown in
-                adMobBreakdown(breakdown, detail, data.currency) { apps.contains($0.appID) && shown.contains($0.day) }
+                adMobBreakdown(breakdown, isEmpty ? .notAvailable(from: .adMob) : detail, data.currency) {
+                    apps.contains($0.appID) && shown.contains($0.day)
+                }
             }
         )
     }
@@ -93,7 +96,7 @@ extension LiveStore {
     }
 
     /// Why the figures that need the detail have no value. Waiting is in the figures themselves, so it is a note
-    /// only beside a breakdown, which would otherwise be empty without a reason.
+    /// only beside a breakdown, which is then empty.
     private static func detailNote(_ data: AdMobData, _ query: SourceReportQuery) -> String? {
         switch data.detail?.state {
         case .loaded: nil
@@ -169,13 +172,15 @@ extension LiveStore {
 
     // MARK: - Breakdowns
 
-    /// The detail rows `isKept` keeps, added up per country, ad unit or format; empty without a detail. The order
-    /// is by the amounts in AdMob's own currency, so it does not depend on a rate.
+    /// The detail rows `isKept` keeps, added up per country, ad unit or format; without a detail, why there is
+    /// none. The order is by the amounts in AdMob's own currency, so it does not depend on a rate.
     private func adMobBreakdown(
         _ breakdown: ReportBreakdown, _ detail: Availability<AdMobDetail>, _ currency: String,
         isKept: (AdMobDetailRow) -> Bool
     ) -> BreakdownTable {
-        guard case let .value(detail) = detail else { return BreakdownTable(breakdown, sorted: []) }
+        guard case let .value(detail) = detail else {
+            return BreakdownTable(breakdown, unread: detail.map { _ in 0 })
+        }
         let rows = (breakdown == .country ? detail.countries : detail.units).filter(isKept)
         let groups = Dictionary(grouping: rows) { breakdown == .format ? $0.format ?? "" : $0.key }
             .map { (key: $0.key, earned: AdEarned($0.value), counts: AdCounts($0.value)) }

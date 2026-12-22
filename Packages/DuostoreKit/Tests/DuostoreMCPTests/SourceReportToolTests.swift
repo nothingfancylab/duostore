@@ -75,8 +75,15 @@ struct SourceReportToolTests {
         #expect(table["by"] == "country")
         let first = try #require(table["rows"]?.arrayValue?.first)
         #expect(first["label"] == "United States")
-        #expect(first["figures"]?.arrayValue?.map { $0["id"]?.stringValue } == SourceOffer.of(.adMob).figures)
-        #expect(first["figures"]?.arrayValue?.first { $0["id"] == "matchRate" }?["unit"] == "fraction")
+        let figures = try #require(table["figures"]?.arrayValue)
+        #expect(figures.map { $0["id"]?.stringValue } == SourceOffer.of(.adMob).figures)
+        #expect(figures.first { $0["id"] == "matchRate" }?["unit"] == "fraction")
+        for id in SourceOffer.of(.adMob).figures {
+            guard case .number? = first["values"]?[id] else {
+                Issue.record("\(id) is not a plain number")
+                continue
+            }
+        }
     }
 
     @Test func appStoreFilterNamesAppIdAsSupported() async {

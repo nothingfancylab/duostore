@@ -168,7 +168,7 @@ struct LiveStoreAdMobReportTests {
         #expect(try value(report.figures, "earnings") == .value(6.5))
         #expect(try value(report.figures, "rpm") == .value(4.33))
         #expect(try base.series(report, "clicks").isEmpty)
-        #expect(report.breakdown == BreakdownTable(.country, sorted: []))
+        #expect(report.breakdown == BreakdownTable(.country, unread: .waiting("Waiting for the next sync")))
         #expect(report.notes == ["Waiting for the next sync"])
     }
 
@@ -189,7 +189,7 @@ struct LiveStoreAdMobReportTests {
         #expect(try value(report.figures, "impressions") == .value(1500))
         #expect(try value(report.figures, "rpm") == .value(4.33))
         #expect(try base.series(report, "adRequests").isEmpty)
-        #expect(report.breakdown == BreakdownTable(.adUnit, sorted: []))
+        #expect(report.breakdown == BreakdownTable(.adUnit, unread: .notAvailable(from: .adMob)))
         #expect(report.notes == [note])
     }
 
@@ -236,6 +236,27 @@ struct LiveStoreAdMobReportTests {
         let formats = try #require(play.breakdown).rows
         #expect(formats.map(\.key) == ["banner"])
         #expect(try value(formats[0].figures, "earnings") == .value(4))
+    }
+
+    @Test func aBreakdownWithoutRowsSaysWhetherItWasRead() async throws {
+        let nothing = AdMobDetail(state: .loaded, countries: [], units: [], unitNames: [])
+        let read = try await report(Self.data(nothing), by: .country)
+        #expect(read.breakdown?.totalRows == .value(0))
+
+        // A filter that keeps no app has no figures and no breakdown, whether or not the detail was read.
+        for detail in [Self.detail, nil] {
+            var data = Self.data(detail)
+            data.apps = data.apps.filter { $0.platform == "IOS" }
+            let kept = try await report(data, by: .country, store: .googlePlay)
+            #expect(kept.rows.isEmpty)
+            #expect(kept.breakdown == BreakdownTable(.country, unread: .notAvailable(from: .adMob)))
+            #expect(try value(kept.figures, "clicks") == .notAvailable(from: .adMob))
+        }
+
+        // An account without apps was read.
+        var empty = Self.data(nothing)
+        empty.apps = []
+        #expect(try await report(empty, by: .country).breakdown == BreakdownTable(.country, sorted: []))
     }
 
     @Test func equalEarningsAreOrderedByImpressionsThenKey() async throws {

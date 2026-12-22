@@ -19,11 +19,14 @@ struct SourceReportEncodeTests {
         )
     }
 
-    @Test func aBreakdownIsWrittenWithItsRowsAndTotal() {
-        let figure = ReportFigure(
-            id: "crashFreeUsers", title: "Crash-free users", unit: .fraction, value: .value(0.98765)
+    @Test func aBreakdownDescribesItsFiguresOnce() {
+        let earnings = ReportFigure(
+            id: "earnings", title: "Estimated earnings", unit: .money, value: .value(12.5), currency: "USD",
+            original: Money(amount: 10, currencyCode: "EUR"), estimated: true
         )
-        let rows = (0 ..< 120).map { BreakdownRow(key: "k\($0)", label: "Label \($0)", figures: [figure]) }
+        let share = ReportFigure(id: "crashFreeUsers", title: "Crash-free users", unit: .fraction,
+                                 value: .notAvailable(from: .adMob))
+        let rows = (0 ..< 120).map { BreakdownRow(key: "k\($0)", label: "Label \($0)", figures: [earnings, share]) }
         let data = Encode.sourceReport(
             report(.adMob, asOf: nil, breakdown: BreakdownTable(.country, sorted: rows)), daily: false
         )
@@ -32,13 +35,31 @@ struct SourceReportEncodeTests {
         #expect(breakdown?["totalRows"] == 120)
         #expect(breakdown?["truncated"] == true)
         #expect(breakdown?["rows"]?.arrayValue?.count == 50)
-        let first = breakdown?["rows"]?.arrayValue?.first
-        #expect(first?["key"] == "k0")
-        #expect(first?["label"] == "Label 0")
-        let written = first?["figures"]?.arrayValue?.first
-        #expect(written?["id"] == "crashFreeUsers")
-        #expect(written?["unit"] == "fraction")
-        #expect(written?["value"] == ["value": 0.98765])
+        #expect(breakdown?["figures"] == [
+            ["id": "earnings", "title": "Estimated earnings", "unit": "money", "currency": "USD", "estimated": true],
+            ["id": "crashFreeUsers", "title": "Crash-free users", "unit": "fraction", "currency": .null,
+             "estimated": false]
+        ])
+        #expect(breakdown?["rows"]?.arrayValue?.first == [
+            "key": "k0", "label": "Label 0",
+            "values": [
+                "earnings": 12.5,
+                "crashFreeUsers": ["value": .null, "reason": "not_available_from_source", "source": "adMob"]
+            ]
+        ])
+    }
+
+    @Test func aBreakdownWithoutRowsSaysWhetherItWasRead() {
+        let written = { (table: BreakdownTable) in
+            Encode.sourceReport(report(.adMob, asOf: nil, breakdown: table), daily: false)["breakdown"]
+        }
+        #expect(written(BreakdownTable(.format, sorted: []))
+            == ["by": "format", "figures": [], "rows": [], "totalRows": 0, "truncated": false])
+        #expect(written(BreakdownTable(.format, unread: .waiting("Waiting for the next sync"))) == [
+            "by": "format", "figures": [], "rows": [],
+            "totalRows": ["value": .null, "reason": "waiting", "note": "Waiting for the next sync"],
+            "truncated": false
+        ])
     }
 
     @Test func aReportWithoutABreakdownWritesNull() {

@@ -99,18 +99,27 @@ public struct BreakdownTable: Equatable, Sendable {
 
     public let breakdown: ReportBreakdown
     public let rows: [BreakdownRow]
-    /// How many rows there were before the cut to `maxRows`.
-    public let totalRows: Int
+    /// How many rows there were before the cut to `maxRows`, 0 when the source was read and gave none; or why
+    /// the source was not read.
+    public let totalRows: Availability<Int>
 
     public var truncated: Bool {
-        totalRows > rows.count
+        guard case let .value(total) = totalRows else { return false }
+        return total > rows.count
     }
 
-    /// `rows` must already be sorted, largest first.
+    /// A breakdown that was read. `rows` must already be sorted, largest first.
     public init(_ breakdown: ReportBreakdown, sorted rows: [BreakdownRow]) {
         self.breakdown = breakdown
         self.rows = Array(rows.prefix(Self.maxRows))
-        totalRows = rows.count
+        totalRows = .value(rows.count)
+    }
+
+    /// A breakdown that was not read: no rows, and `reason`, which is never a value.
+    public init(_ breakdown: ReportBreakdown, unread reason: Availability<Int>) {
+        self.breakdown = breakdown
+        rows = []
+        totalRows = reason
     }
 }
 

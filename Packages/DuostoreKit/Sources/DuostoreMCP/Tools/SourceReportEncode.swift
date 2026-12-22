@@ -21,7 +21,7 @@ extension Encode {
             "supportedFilters": filters(supported),
             "figures": .array(report.figures.map(figure)),
             "rows": .array(report.rows.map { row($0, figure) }),
-            "breakdown": report.breakdown.map { table($0, figure) } ?? .null,
+            "breakdown": report.breakdown.map { table($0, of: report.source) } ?? .null,
             "notes": .array(report.notes.map { .string($0) })
         ]
         if daily {
@@ -52,14 +52,19 @@ extension Encode {
         ]
     }
 
-    /// Firebase Analytics' active users, a daily average, are rounded to one decimal as get_overview has them.
-    private static func figure(_ figure: ReportFigure, of source: SourceKind) -> JSONValue {
+    /// How a figure's value is written. Firebase Analytics' active users, a daily average, are rounded to one
+    /// decimal as get_overview has them.
+    private static func writer(of figure: ReportFigure, _ source: SourceKind) -> (Double) -> JSONValue {
         let isAverage = source == .firebaseAnalytics && figure.id == "activeUsers"
-        return [
+        return { isAverage ? oneDecimal($0) : number($0) }
+    }
+
+    private static func figure(_ figure: ReportFigure, of source: SourceKind) -> JSONValue {
+        [
             "id": .string(figure.id),
             "title": .string(figure.title),
             "unit": .string(figure.unit.rawValue),
-            "value": availability(figure.value, isAverage ? oneDecimal : number),
+            "value": availability(figure.value, writer(of: figure, source)),
             "currency": .optional(figure.currency),
             "original": figure.original.map(money) ?? .null,
             "estimated": .bool(figure.estimated)
@@ -76,20 +81,41 @@ extension Encode {
         ]
     }
 
-    private static func table(_ table: BreakdownTable, _ figure: (ReportFigure) -> JSONValue) -> JSONValue {
-        let rows: [JSONValue] = table.rows.map { entry in
+    /// The figures are described once, from the first row, since every row has the same ones; a row gives only
+    /// their values.
+    private static func table(_ table: BreakdownTable, of source: SourceKind) -> JSONValue {
+        let figures: [JSONValue] = (table.rows.first?.figures ?? []).map { figure in
             [
+                "id": .string(figure.id),
+                "title": .string(figure.title),
+                "unit": .string(figure.unit.rawValue),
+                "currency": .optional(figure.currency),
+                "estimated": .bool(figure.estimated)
+            ]
+        }
+        let rows: [JSONValue] = table.rows.map { entry in
+            let values = entry.figures.map { ($0.id, valueOrReason($0.value, writer(of: $0, source))) }
+            return [
                 "key": .string(entry.key),
                 "label": .string(entry.label),
-                "figures": .array(entry.figures.map(figure))
+                "values": .object(Dictionary(values, uniquingKeysWith: { first, _ in first }))
             ]
         }
         return [
             "by": .string(table.breakdown.rawValue),
+            "figures": .array(figures),
             "rows": .array(rows),
-            "totalRows": .number(Double(table.totalRows)),
+            "totalRows": valueOrReason(table.totalRows, JSONValue.int),
             "truncated": .bool(table.truncated)
         ]
+    }
+
+    /// The bare value, or `availability`'s object with the reason when there is none.
+    private static func valueOrReason<Value>(
+        _ value: Availability<Value>, _ map: (Value) -> JSONValue
+    ) -> JSONValue {
+        if case let .value(value) = value { return map(value) }
+        return availability(value, map)
     }
 
     private static func filters(_ filters: [ReportFilter]) -> JSONValue {

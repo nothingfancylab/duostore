@@ -370,12 +370,22 @@ extension LiveStoreStoreReportTests {
     }
 
     @Test func noReportsAddressIsNotAvailableAndSaysSo() async throws {
-        let report = try await playStore(sales: nil, vitals: PlayVitals())
-            .sourceReport(query(.googlePlay, Self.at(12, 6), app: Self.kiln))
+        // The rates need no reports address; here Google refuses them for both apps.
+        let refused = PlayVitals(apps: [Self.kilnPackage, Self.emberPackage].map {
+            PlayVitalsApp(app: $0, state: .notAllowed)
+        })
+        let report = try await playStore(sales: nil, vitals: refused)
+            .sourceReport(query(.googlePlay, Self.at(12, 6)))
         #expect(report.figures.map(\.id) == SourceOffer.of(.googlePlay).figures)
-        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
-        #expect(report.notes == ["Earnings, estimated sales, installs, ratings and crash counts need the reports "
-                + "address: add it in Sources › Google Play › Edit…"])
+        #expect(report.rows.count == 2)
+        #expect((report.figures + report.rows.flatMap(\.figures)).allSatisfy {
+            $0.value == .notAvailable(from: .googlePlay)
+        })
+        #expect(report.notes == [
+            "Earnings, estimated sales, installs, ratings and crash counts need the reports address: add it in "
+                + "Sources › Google Play › Edit…",
+            LiveStore.playVitalsNotAllowed, LiveStore.playVitalsHaveNoTotal
+        ])
         #expect(report.asOf == nil)
     }
 }

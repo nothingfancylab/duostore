@@ -13,10 +13,14 @@ extension LiveStoreStoreReportTests {
         + "service account's Google Cloud project, and give the service account “View app information” for the app."
     private static let unread = "Google Play's crash and ANR rates could not be read this time. Duostore tries again "
         + "at the next sync."
-    private static let noneForSome = "Google Play gave no crash or ANR rate for some apps; it can leave out an app "
-        + "with too few users."
-    private static let noneForOne = "Google Play gave no crash or ANR rate for this app; it can leave out an app "
-        + "with too few users."
+    private static let missingForSome = "Google Play left out the 28-day crash rate, ANR rate or both for some apps; "
+        + "it can do so when an app has too few users."
+    private static let missingForOne = "Google Play left out the 28-day crash rate, ANR rate or both for this app; "
+        + "it can do so when an app has too few users."
+    /// Kiln's newest 28-day rates are of Dec 17 (crash) and Dec 10 (ANR), Ember's both of Dec 18.
+    private static let kilnDays = "Crash and ANR rates are Google's through Dec 10, 2026 or later, depending on the "
+        + "app and the rate."
+    private static let emberDays = "Crash and ANR rates are Google's through Dec 18, 2026."
 
     private static let kilnVitals = PlayVitalsApp(app: kilnPackage, state: .loaded, rows: [
         // Before the range.
@@ -44,9 +48,9 @@ extension LiveStoreStoreReportTests {
         Self.rateIDs.map { id in figures.first { $0.id == id }?.value }
     }
 
+    /// The notes about the rates; the others come first and are about the money and the statistics files.
     private func vitalsNotes(_ report: SourceReport) -> [String] {
-        report.notes
-            .filter { [Self.noTotal, Self.refused, Self.unread, Self.noneForSome, Self.noneForOne].contains($0) }
+        report.notes.filter { $0.contains("ANR rate") }
     }
 
     @Test func oneAppHasItsNewest28DayRatesAndEachDaysOwn() async throws {
@@ -71,7 +75,40 @@ extension LiveStoreStoreReportTests {
             DayValue(day: Self.day(12, 13), value: 0), DayValue(day: Self.day(12, 15), value: 0.003)
         ])
         #expect(rates(report.rows[0].figures) == [.value(0.012), .value(0.004)])
-        #expect(vitalsNotes(report).isEmpty)
+        #expect(vitalsNotes(report) == [Self.kilnDays])
+    }
+
+    @Test func aNoteSaysThroughWhichDayTheRatesAre() async throws {
+        let both = vitals(Self.kilnVitals, Self.emberVitals)
+        #expect(try await vitalsNotes(vitalsReport(both, app: Self.emberPackage)) == [Self.emberDays])
+        #expect(try await vitalsNotes(vitalsReport(both, app: Self.kiln)) == [Self.kilnDays])
+        #expect(try await vitalsNotes(vitalsReport(both)) == [Self.kilnDays, Self.noTotal])
+        // Two apps on the same day have that day.
+        let kiln = PlayVitalsApp(app: Self.kilnPackage, state: .loaded, rows: Self.emberVitals.rows)
+        #expect(try await vitalsNotes(vitalsReport(vitals(kiln, Self.emberVitals))) == [Self.emberDays, Self.noTotal])
+        // Each app on one day of its own.
+        let earlier = PlayVitalsApp(app: Self.kilnPackage, state: .loaded, rows: [
+            PlayVitalsRow(day: Self.day(12, 10), crashRate28Day: 0.4, anrRate28Day: 0.004)
+        ])
+        #expect(try await vitalsNotes(vitalsReport(vitals(earlier, Self.emberVitals))) == [Self.kilnDays, Self.noTotal])
+        // Without a reports address `asOf` stays empty: the note has the day.
+        #expect(try await vitalsReport(both).asOf == nil)
+    }
+
+    @Test func aPartlyMissingRateSaysWhyToo() async throws {
+        let partial = PlayVitalsApp(app: Self.emberPackage, state: .loaded, rows: [
+            PlayVitalsRow(day: Self.day(12, 18), crashRate: 0.2, crashRate28Day: 0.1, anrRate: 0.02)
+        ])
+        let ember = try await vitalsReport(vitals(Self.kilnVitals, partial), app: Self.emberPackage)
+        #expect(rates(ember.figures) == [.value(0.1), Self.absent])
+        #expect(vitalsNotes(ember) == [Self.emberDays, Self.missingForOne])
+        #expect(try await vitalsNotes(vitalsReport(vitals(Self.kilnVitals, partial)))
+            == [Self.kilnDays, Self.missingForSome, Self.noTotal])
+        // Days of their own, but no 28-day rate: no day to name, and one sentence for both rates.
+        let days = PlayVitalsApp(app: Self.emberPackage, state: .loaded, rows: [
+            PlayVitalsRow(day: Self.day(12, 18), crashRate: 0.2, anrRate: 0.02)
+        ])
+        #expect(try await vitalsNotes(vitalsReport(vitals(days), app: Self.emberPackage)) == [Self.missingForOne])
     }
 
     @Test func theRatesDoNotDependOnTheRangeOrTheReportsAddress() async throws {
@@ -91,20 +128,20 @@ extension LiveStoreStoreReportTests {
         #expect(try series(report, "crashRate").isEmpty && series(report, "anrRate").isEmpty)
         #expect(rates(report.rows[0].figures) == [.value(0.012), .value(0.004)])
         #expect(rates(report.rows[1].figures) == [.value(0.1), .value(0.01)])
-        #expect(vitalsNotes(report) == [Self.noTotal])
+        #expect(vitalsNotes(report) == [Self.kilnDays, Self.noTotal])
     }
 
     @Test func anAppWithoutRowsIsNotAvailableAndSaysWhy() async throws {
         let empty = PlayVitalsApp(app: Self.emberPackage, state: .loaded)
         let all = try await vitalsReport(vitals(Self.kilnVitals, empty))
         #expect(rates(all.rows[1].figures) == [Self.absent, Self.absent])
-        #expect(vitalsNotes(all) == [Self.noneForSome, Self.noTotal])
+        #expect(vitalsNotes(all) == [Self.kilnDays, Self.missingForSome, Self.noTotal])
         let ember = try await vitalsReport(vitals(Self.kilnVitals, empty), app: Self.emberPackage)
         #expect(rates(ember.figures) == [Self.absent, Self.absent])
-        #expect(vitalsNotes(ember) == [Self.noneForOne])
+        #expect(vitalsNotes(ember) == [Self.missingForOne])
         // The app that has rates says nothing about the other.
         let kiln = try await vitalsReport(vitals(Self.kilnVitals, empty), app: Self.kiln)
-        #expect(vitalsNotes(kiln).isEmpty)
+        #expect(vitalsNotes(kiln) == [Self.kilnDays])
     }
 
     @Test func anAppThatWasNotReadSaysWhy() async throws {
@@ -113,8 +150,8 @@ extension LiveStoreStoreReportTests {
             let all = try await vitalsReport(one)
             #expect(rates(all.rows[0].figures) == [.value(0.012), .value(0.004)])
             #expect(rates(all.rows[1].figures) == [Self.absent, Self.absent])
-            #expect(vitalsNotes(all) == [note, Self.noTotal])
-            #expect(try await vitalsNotes(vitalsReport(one, app: Self.kiln)).isEmpty)
+            #expect(vitalsNotes(all) == [Self.kilnDays, note, Self.noTotal])
+            #expect(try await vitalsNotes(vitalsReport(one, app: Self.kiln)) == [Self.kilnDays])
 
             // Each sentence once, also when both apps have the problem; the Sources row has it too.
             let both = PlayVitals(apps: [Self.kilnPackage, Self.emberPackage]

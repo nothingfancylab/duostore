@@ -2,7 +2,7 @@ import Foundation
 
 /// Exchanges an RS256-signed assertion for a Google access token (the service-account JWT bearer flow)
 /// and reuses the token until 60 s before it expires. Neither the assertion nor the token is logged.
-/// Google Play and Firebase Analytics use it, each with its own read scope.
+/// Google Play, its crash and ANR rates and Firebase Analytics use it, each with its own scope.
 public actor GooglePlayTokenSource: CustomReflectable {
     /// Google Play's API, and read access to the developer's report bucket in Cloud Storage.
     static let scope = "https://www.googleapis.com/auth/androidpublisher "

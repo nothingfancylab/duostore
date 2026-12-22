@@ -33,8 +33,10 @@ extension DemoWorld {
                 shown.map { DayValue(day: days[$0], value: rates[$0]) }
             } ?? []))
         }
+        let count = isRead ? kept?.count ?? 0 : 0
+        let through = "Crash and ANR rates are Google's through \(Self.dayText(days[end - 1]))."
         return PlayVitals(figures: figures, daily: daily,
-                          notes: isRead && (kept?.count ?? 0) > 1 ? [Self.playRatesHaveNoTotal] : [])
+                          notes: (count > 0 ? [through] : []) + (count > 1 ? [Self.playRatesHaveNoTotal] : []))
     }
 
     /// One app's rate on each world day, around a level of its own.

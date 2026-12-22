@@ -40,17 +40,36 @@ struct PlayVitalsFigures: Sendable {
         [series("crashRate", apps, \.crashRate), series("anrRate", apps, \.anrRate)]
     }
 
-    /// Why some of `apps` have no rate, and why several have none together.
+    /// The day of the 28-day rates of `apps`, why some have none, and why several have none together.
     func notes(_ apps: [AppID]) -> [String] {
         guard let vitals else { return [] }
         let kept = vitals.apps.filter { apps.contains($0.app) }
-        var notes = LiveStore.playVitalsNotes(kept)
-        if kept.contains(where: { $0.state == .loaded && $0.rows.isEmpty }) {
-            notes.append("Google Play gave no crash or ANR rate for \(kept.count == 1 ? "this app" : "some apps"); it "
-                + "can leave out an app with too few users.")
+        let newest = kept.filter { $0.state == .loaded }.flatMap { app in
+            [Self.newest(app.rows, \.crashRate28Day), Self.newest(app.rows, \.anrRate28Day)]
+        }
+        var notes = Self.throughNote(Set(newest.compactMap { $0?.day })) + LiveStore.playVitalsNotes(kept)
+        if newest.contains(where: { $0 == nil }) {
+            notes.append("Google Play left out the 28-day crash rate, ANR rate or both for "
+                + "\(kept.count == 1 ? "this app" : "some apps"); it can do so when an app has too few users.")
         }
         if kept.count > 1 { notes.append(LiveStore.playVitalsHaveNoTotal) }
         return notes
+    }
+
+    /// Names the earliest of `days`, those of the rates shown; nothing without any.
+    private static func throughNote(_ days: Set<Date>) -> [String] {
+        guard let earliest = days.min() else { return [] }
+        let rest = days.count > 1 ? " or later, depending on the app and the rate" : ""
+        return ["Crash and ANR rates are Google's through \(CurrencyRates.dayText(earliest))\(rest)."]
+    }
+
+    /// The newest day that has the rate, and the rate.
+    private static func newest(
+        _ rows: [PlayVitalsRow], _ rate: KeyPath<PlayVitalsRow, Double?>
+    ) -> DayValue? {
+        rows.lazy.reversed().compactMap { row in
+            row[keyPath: rate].map { DayValue(day: row.day, value: $0) }
+        }.first
     }
 
     /// The days of the only app of `apps`, oldest first; nil when there are several.
@@ -61,11 +80,11 @@ struct PlayVitalsFigures: Sendable {
     private func figure(
         _ id: String, _ title: String, _ apps: [AppID], _ rate: KeyPath<PlayVitalsRow, Double?>
     ) -> ReportFigure {
-        let newest = rows(apps)?.last { $0[keyPath: rate] != nil }?[keyPath: rate]
+        let newest = rows(apps).flatMap { Self.newest($0, rate) }
         let value: Availability<Double> = if vitals == nil, !apps.isEmpty {
             .waiting(LiveStore.waitingForNextSync)
         } else {
-            newest.map { .value($0) } ?? .notAvailable(from: .googlePlay)
+            newest.map { .value($0.value) } ?? .notAvailable(from: .googlePlay)
         }
         return ReportFigure(id: id, title: title, unit: .fraction, value: value)
     }

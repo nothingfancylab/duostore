@@ -129,7 +129,7 @@ extension DemoWorld {
     }
 
     /// "Dec 4, 2026".
-    private static func dayText(_ day: Date) -> String {
+    static func dayText(_ day: Date) -> String {
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
         style.locale = Locale(identifier: "en_US")
         style.timeZone = .gmt

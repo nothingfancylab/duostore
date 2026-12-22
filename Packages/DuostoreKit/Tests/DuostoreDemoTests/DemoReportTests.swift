@@ -356,11 +356,13 @@ struct DemoGooglePlayReportTests {
 
     @Test func demoGooglePlayRatesAreForOneApp() async throws {
         let note = "Crash and ANR rates cannot be added up; see each app's row."
+        let through = "Crash and ANR rates are Google's through Nov 29, 2026."
         let ids = ["crashRate", "anrRate"]
         let all = try await metrics(.sample).sourceReport(query(.googlePlay, range: .last7Days))
         #expect(all.notes.filter { $0 == note }.count == 1)
         let one = try await metrics(.sample).sourceReport(query(.googlePlay, range: .last7Days, app: "mapwren"))
         #expect(!one.notes.contains(note))
+        #expect(all.notes.contains(through) && one.notes.contains(through))
         for id in ids {
             #expect(all.figures.first { $0.id == id }?.value == .notAvailable(from: .googlePlay))
             #expect(all.daily.first { $0.figureID == id }?.days.isEmpty == true)

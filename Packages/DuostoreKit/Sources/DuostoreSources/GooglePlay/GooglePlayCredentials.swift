@@ -11,7 +11,8 @@ public struct GooglePlayCredentials: Codable, Equatable, Sendable {
     /// Where the signed assertion is exchanged for an access token: https on a googleapis.com host.
     public private(set) var tokenURI: URL
     public private(set) var packageNames: [String]
-    /// The Cloud Storage bucket of the developer account's reports; nil reads reviews only.
+    /// The Cloud Storage bucket of the developer account's reports; without it only reviews and crash and
+    /// ANR rates are read.
     public private(set) var reportsBucket: String?
 
     private enum CodingKeys: String, CodingKey {

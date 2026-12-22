@@ -17,6 +17,9 @@ enum AdMobFixtures {
     static let accountsPath = "/v1/accounts"
     static let appsPath = "/v1/accounts/\(publisher)/apps"
     static let reportPath = "/v1/accounts/\(publisher)/networkReport:generate"
+    static let adUnitsPath = "/v1/accounts/\(publisher)/adUnits"
+    static let bannerUnit = "ca-app-pub-1234567890123456/1111111111"
+    static let rewardedUnit = "ca-app-pub-1234567890123456/2222222222"
 
     static func fields(publisherID: String? = nil) -> [String: String] {
         var fields = ["clientID": clientID, "clientSecret": clientSecret]
@@ -76,23 +79,53 @@ enum AdMobFixtures {
         ]
     }
 
-    /// A report stream: header, `rows`, footer.
-    static func report(_ rows: [Any]) -> Data {
+    /// One row of a detail report: `dimensions` beside DATE and APP, with every metric; counts as strings.
+    static func detailRow(
+        _ day: String, _ app: String, _ dimensions: [String: String], micros: Int = 1_000_000,
+        counts: [String: Int] = ["IMPRESSIONS": 1000, "CLICKS": 20, "AD_REQUESTS": 1600, "MATCHED_REQUESTS": 1200]
+    ) -> Any {
+        var metrics: [String: Any] = counts.mapValues { ["integerValue": String($0)] }
+        metrics["ESTIMATED_EARNINGS"] = ["microsValue": String(micros)]
+        let all = dimensions.merging(["DATE": day, "APP": app]) { current, _ in current }
+        return ["row": ["dimensionValues": all.mapValues { ["value": $0] }, "metricValues": metrics]]
+    }
+
+    /// A banner unit with a name; the rewarded unit is missing from the list.
+    static func adUnits() -> Data {
+        data(["adUnits": [
+            ["name": "accounts/\(publisher)/adUnits/1", "adUnitId": bannerUnit, "appId": iosAdApp,
+             "displayName": "Invented banner", "adFormat": "BANNER", "adTypes": ["RICH_MEDIA"]]
+        ]])
+    }
+
+    /// A report stream: header, `rows`, footer. The footer's count is that of `rows` unless `footer` is given.
+    static func report(_ rows: [Any], footer: [String: String]? = nil) -> Data {
         let header: Any = ["header": [
             "dateRange": ["startDate": ["year": 2026, "month": 10, "day": 1],
                           "endDate": ["year": 2026, "month": 11, "day": 30]],
             "localizationSettings": ["currencyCode": "EUR"], "reportingTimeZone": "America/Los_Angeles"
         ]]
-        let footer: Any = ["footer": ["matchingRowCount": String(rows.count)]]
-        return data([header] + rows + [footer])
+        let end: Any = ["footer": footer ?? ["matchingRowCount": String(rows.count)]]
+        return data([header] + rows + [end])
     }
 
-    /// One whole sync: a token, the accounts, the apps and one report.
-    static func scriptSync(_ transport: ScriptedTransport, report rows: [Any] = [], apps: Data = apps()) {
+    /// One whole sync: a token, the accounts, the apps, the day report, then the detail.
+    static func scriptSync(
+        _ transport: ScriptedTransport, report rows: [Any] = [], countries: [Any] = [], units: [Any] = [],
+        apps: Data = apps()
+    ) {
         transport.enqueue(path: tokenPath, body: tokenBody())
         transport.enqueue(path: accountsPath, body: accounts())
         transport.enqueue(path: appsPath, body: apps)
         transport.enqueue(path: reportPath, body: report(rows))
+        scriptDetail(transport, countries: countries, units: units)
+    }
+
+    /// The country report, the ad unit report and the ad units' names.
+    static func scriptDetail(_ transport: ScriptedTransport, countries: [Any] = [], units: [Any] = []) {
+        transport.enqueue(path: reportPath, body: report(countries))
+        transport.enqueue(path: reportPath, body: report(units))
+        transport.enqueue(path: adUnitsPath, body: adUnits())
     }
 
     /// The form-encoded fields of a request body.

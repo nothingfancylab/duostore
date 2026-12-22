@@ -5,7 +5,13 @@ import Testing
 struct SourceReportTests {
     @Test func offersMatchTheTable() {
         #expect(SourceOffer.of(.revenueCat).filters.isEmpty)
-        #expect(SourceOffer.of(.adMob).filters == [.range, .app, .store])
+        let adMob = SourceOffer.of(.adMob)
+        #expect(adMob.filters == [.range, .app, .store])
+        #expect(adMob.figures
+            == ["earnings", "impressions", "clicks", "adRequests", "matchRate", "clickRate", "rpm"])
+        #expect(adMob.estimated == adMob.figures)
+        #expect(adMob.daily == ["earnings", "impressions", "clicks", "adRequests"])
+        #expect(adMob.breakdowns == [.country, .adUnit, .format])
         #expect(ReportFilter.allCases.map(\.rawValue) == ["range", "appId", "store"])
         #expect(SourceOffer.of(.appStoreConnect).figures == ["netRevenue", "downloads", "rating"])
         #expect(SourceOffer.of(.googlePlay).estimated == ["estimatedSales"])

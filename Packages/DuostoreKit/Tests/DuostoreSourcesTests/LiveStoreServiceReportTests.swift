@@ -265,7 +265,7 @@ struct LiveStoreServiceReportTests {
         )))
         let report = try await store.sourceReport(query(.adMob, Self.day(12, 2), store: .appStore))
         #expect(report.rows.isEmpty)
-        #expect(report.figures.map(\.value) == [.notAvailable(from: .adMob), .notAvailable(from: .adMob)])
+        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .adMob) })
     }
 
     @Test func adMobMissingRatesWaitWithOriginal() async throws {
@@ -290,6 +290,6 @@ struct LiveStoreServiceReportTests {
         let report = try await store.sourceReport(query(.adMob, Self.day(12, 2),
                                                         app: AppID(rawValue: "com.example.loom")))
         #expect(report.rows.isEmpty)
-        #expect(report.figures.map(\.value) == [.notAvailable(from: .adMob), .notAvailable(from: .adMob)])
+        #expect(report.figures.allSatisfy { $0.value == .notAvailable(from: .adMob) })
     }
 }

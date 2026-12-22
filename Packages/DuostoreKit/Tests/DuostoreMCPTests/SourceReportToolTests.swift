@@ -10,7 +10,7 @@ struct SourceReportToolTests {
         #expect(!outcome.isError, "\(outcome.text)")
         let data = try #require(json(outcome)["data"])
         let figures = try #require(data["figures"]?.arrayValue)
-        #expect(figures.map { $0["id"]?.stringValue } == ["earnings", "impressions"])
+        #expect(figures.map { $0["id"]?.stringValue } == SourceOffer.of(.adMob).figures)
         #expect(figures.allSatisfy { $0["estimated"] == .bool(true) })
         #expect(data["daily"] == nil)
         #expect(data["breakdown"] == .null)
@@ -63,9 +63,20 @@ struct SourceReportToolTests {
     }
 
     @Test func aBreakdownTheSourceLacksIsRefused() async {
-        let outcome = await Harness().call("get_source_report", ["source": "adMob", "breakdown": "country"])
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "breakdown": "version"])
         #expect(outcome.isError)
-        #expect(outcome.text == "AdMob has no `country` breakdown. Supported: none.")
+        #expect(outcome.text == "AdMob has no `version` breakdown. Supported: country, adUnit, format.")
+    }
+
+    @Test func adMobIsSplitByCountry() async throws {
+        let outcome = await Harness().call("get_source_report", ["source": "adMob", "breakdown": "country"])
+        #expect(!outcome.isError, "\(outcome.text)")
+        let table = try #require(json(outcome)["data"]?["breakdown"])
+        #expect(table["by"] == "country")
+        let first = try #require(table["rows"]?.arrayValue?.first)
+        #expect(first["label"] == "United States")
+        #expect(first["figures"]?.arrayValue?.map { $0["id"]?.stringValue } == SourceOffer.of(.adMob).figures)
+        #expect(first["figures"]?.arrayValue?.first { $0["id"] == "matchRate" }?["unit"] == "fraction")
     }
 
     @Test func appStoreFilterNamesAppIdAsSupported() async {
@@ -79,6 +90,7 @@ struct SourceReportToolTests {
         let sources = try #require(body["data"]?["sources"]?.arrayValue)
         let adMob = try #require(sources.first { $0["kind"]?.stringValue == "adMob" })
         #expect(adMob["offers"]?["filters"] == ["range", "appId", "store"])
+        #expect(adMob["offers"]?["breakdowns"] == ["country", "adUnit", "format"])
     }
 
     @Test func missingSourceIsRefused() async {
@@ -120,7 +132,8 @@ struct SourceReportToolTests {
             #expect(source["offers"]?["figures"]?.arrayValue?.isEmpty == false)
             #expect(source["offers"]?["estimated"]?.arrayValue != nil)
             #expect(source["offers"]?["daily"]?.arrayValue != nil)
-            #expect(source["offers"]?["breakdowns"] == [])
+            let isAdMob = source["kind"]?.stringValue == "adMob"
+            #expect(source["offers"]?["breakdowns"]?.arrayValue?.isEmpty == !isAdMob)
         }
         let revenueCat = try #require(sources.first { $0["kind"]?.stringValue == "revenueCat" })
         #expect(revenueCat["offers"]?["filters"] == [])

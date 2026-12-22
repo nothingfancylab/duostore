@@ -66,6 +66,7 @@ struct AdMobSyncTests {
         transport.enqueue(path: Fixtures.accountsPath, body: Fixtures.accounts())
         transport.enqueue(path: Fixtures.appsPath, body: Fixtures.apps())
         transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report([]))
+        Fixtures.scriptDetail(transport)
         try await sync.connect(.adMob, fields: Fixtures.fields())
         #expect(browser.pages.count == 1)
         let stored = try #require(try secrets.read(account: SourceKind.adMob.rawValue))
@@ -102,6 +103,22 @@ struct AdMobSyncTests {
             try await make(transport, browser: ScriptedBrowser().signIn).connect(.adMob, fields: Fixtures.fields())
         }
         #expect(try secrets.read(account: SourceKind.adMob.rawValue) == nil)
+    }
+
+    @Test func aRefusedDetailStillSyncs() async throws {
+        try secrets.save(Fixtures.secret(), account: SourceKind.adMob.rawValue)
+        let transport = ScriptedTransport()
+        transport.enqueue(path: Fixtures.tokenPath, body: Fixtures.tokenBody())
+        transport.enqueue(path: Fixtures.accountsPath, body: Fixtures.accounts())
+        transport.enqueue(path: Fixtures.appsPath, body: Fixtures.apps())
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report([]))
+        transport.enqueue(path: Fixtures.reportPath, status: 403, body: Data())
+        let snapshots = InMemorySnapshotStore()
+        let sync = make(transport, snapshots: snapshots)
+        await sync.start()
+        await sync.stop()
+        #expect(try await row(sync)?.state == .synced)
+        #expect(snapshots.load(.adMob)?.snapshot.adMob?.detail?.state == .notAllowed)
     }
 
     @Test func aRevokedSignInNeedsAction() async throws {

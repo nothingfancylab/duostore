@@ -209,6 +209,11 @@ public struct SourceOffer: Equatable, Sendable {
     public let daily: [String]
     public let breakdowns: [ReportBreakdown]
 
+    /// Every AdMob figure is an estimate.
+    private static let adMobFigures = [
+        "earnings", "impressions", "clicks", "adRequests", "matchRate", "clickRate", "rpm"
+    ]
+
     public static func of(_ kind: SourceKind) -> SourceOffer {
         switch kind {
         case .appStoreConnect:
@@ -225,8 +230,9 @@ public struct SourceOffer: Equatable, Sendable {
                         daily: [], breakdowns: [])
         case .adMob:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perApp,
-                        figures: ["earnings", "impressions"], estimated: ["earnings", "impressions"],
-                        daily: ["earnings", "impressions"], breakdowns: [])
+                        figures: adMobFigures, estimated: adMobFigures,
+                        daily: ["earnings", "impressions", "clicks", "adRequests"],
+                        breakdowns: [.country, .adUnit, .format])
         case .firebaseAnalytics:
             SourceOffer(source: kind, filters: [.range, .app, .store], scope: .perStream,
                         figures: ["activeUsers", "newUsers", "sessions"], estimated: [],

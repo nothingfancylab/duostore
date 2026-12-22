@@ -1,10 +1,11 @@
 import DuostoreCore
 import Foundation
 
-/// The RevenueCat, AdMob and Firebase Analytics reports. RevenueCat's figures are for the whole project; AdMob's
-/// are per AdMob app and Firebase Analytics' per data stream, each row matched to a connected app when it can
-/// be. A row matched to no app counts in the totals unless an app filter is set. An app or store filter that keeps
-/// no row gives figures "not available from" the source, never zero.
+/// The RevenueCat and Firebase Analytics reports, and what they share with the AdMob report
+/// (LiveStore+AdMobReport). RevenueCat's figures are for the whole project; AdMob's are per AdMob app and Firebase
+/// Analytics' per data stream, each row matched to a connected app when it can be. A row matched to no app counts
+/// in the totals unless an app filter is set. An app or store filter that keeps no row gives figures "not available
+/// from" the source, never zero.
 extension LiveStore {
     static let streamsNotRead = "Firebase Analytics could not read the property’s data streams, so no stream is "
         + "matched to an app"
@@ -12,13 +13,13 @@ extension LiveStore {
     static let streamsAddedUp = "Active users are a daily average per stream; streams are added together."
 
     /// A report's figures and their daily series.
-    private struct Figures {
+    struct Figures {
         var figures: [ReportFigure]
         var daily: [ReportSeries]
     }
 
     /// The store of an AdMob app's or a Firebase stream's platform; nil for any other platform (web).
-    private static func reportStore(ofPlatform platform: String) -> Store? {
+    static func reportStore(ofPlatform platform: String) -> Store? {
         switch platform.lowercased() {
         case "ios": .appStore
         case "android": .googlePlay
@@ -27,12 +28,12 @@ extension LiveStore {
     }
 
     /// Whether the query's filters keep no row: then the totals are not available, never zero.
-    private static func keepsNothing(_ query: SourceReportQuery, rowCount: Int) -> Bool {
+    static func keepsNothing(_ query: SourceReportQuery, rowCount: Int) -> Bool {
         rowCount == 0 && (query.app != nil || query.store != nil)
     }
 
     /// Whether a row of `store` matched to `app` is kept by the query's store and app filters.
-    private static func keeps(_ query: SourceReportQuery, store: Store?, app: AppID?) -> Bool {
+    static func keeps(_ query: SourceReportQuery, store: Store?, app: AppID?) -> Bool {
         (query.store.map { $0 == store } ?? true) && (query.app.map { $0 == app } ?? true)
     }
 
@@ -62,65 +63,6 @@ extension LiveStore {
             source: .revenueCat, query: query, scope: .project,
             asOf: metrics.metrics.compactMap(\.updatedAt).max(),
             figures: figures, daily: [], rows: [], notes: [Self.wholeProject, period, unlistedNote].compactMap(\.self)
-        )
-    }
-
-    // MARK: - AdMob
-
-    /// One row per AdMob app over the range's days; the totals are those of the kept rows, as `adsOverview`
-    /// gives them. Every figure is AdMob's estimate.
-    func adMobReport(_ data: AdMobData, _ snapshot: SourceSnapshot, _ query: SourceReportQuery) -> SourceReport {
-        let days = DayRanges(query.effectiveRange, now: query.now).current
-        let rows = data.apps.compactMap { app -> DuostoreCore.ReportRow? in
-            let store = Self.reportStore(ofPlatform: app.platform), matched = matchedApp(app)
-            guard Self.keeps(query, store: store, app: matched) else { return nil }
-            return DuostoreCore.ReportRow(app: matched, sourceID: app.appID, name: app.name, store: store,
-                                          figures: adMobFigures(data, apps: [app.appID], days).figures)
-        }
-        let total = adMobFigures(data, apps: Self.keepsNothing(query, rowCount: rows.count)
-            ? nil : Set(rows.map(\.sourceID)), days)
-        return SourceReport(
-            source: .adMob, query: query, scope: .perApp, asOf: Self.lastDay(data.days.map(\.day), snapshot),
-            figures: total.figures, daily: total.daily, rows: rows,
-            notes: rows.isEmpty ? [] : Self.unlistedNote(unlisted(data.currency)).map { [$0] } ?? []
-        )
-    }
-
-    /// The estimates of the AdMob apps `apps`; not available when `apps` is nil (filters that keep no app).
-    private func adMobFigures(_ data: AdMobData, apps: Set<String>?, _ days: [Date]) -> Figures {
-        var earnings = (value: Availability<Double>.notAvailable(from: .adMob), original: Money?.none)
-        var impressions = Availability<Double>.notAvailable(from: .adMob)
-        var series = (earnings: [DayValue](), impressions: [DayValue]())
-        if let apps {
-            let shown = Set(days)
-            let rows = data.days.filter { apps.contains($0.appID) && shown.contains($0.day) }
-            let byDay = Dictionary(grouping: rows, by: \.day)
-            let amount = { (rows: [AdMobDayRow]) in
-                rows.reduce(Decimal(0)) { $0 + Decimal($1.earningsMicros) } / 1_000_000
-            }
-            let (value, original) = reportMoney(amount(rows), data.currency, from: .adMob)
-            earnings = (value, original)
-            impressions = .value(rows.reduce(0) { $0 + $1.impressions })
-            series.impressions = days.map { day in
-                DayValue(day: day, value: (byDay[day] ?? []).reduce(0) { $0 + $1.impressions })
-            }
-            if case .value = value {
-                series.earnings = days.compactMap { day in
-                    guard case let .value(money) = displayMoney(amount(byDay[day] ?? []), data.currency, from: .adMob)
-                    else { return nil }
-                    return DayValue(day: day, value: Self.double(money.amount))
-                }
-            }
-        }
-        return Figures(
-            figures: [
-                ReportFigure(id: "earnings", title: "Estimated earnings", unit: .money, value: earnings.value,
-                             currency: displayCurrency, original: earnings.original, estimated: true),
-                ReportFigure(id: "impressions", title: "Impressions", unit: .count, value: impressions,
-                             estimated: true)
-            ],
-            daily: [ReportSeries(figureID: "earnings", days: series.earnings),
-                    ReportSeries(figureID: "impressions", days: series.impressions)]
         )
     }
 

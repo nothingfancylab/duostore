@@ -1,8 +1,9 @@
 import DuostoreCore
 import Foundation
 
-/// Client for the AdMob API v1: the accounts the sign-in can read, an account's apps and its network report.
-/// Only reads. An access token the API refuses (401) is refreshed once and the request sent again. It maps
+/// Client for the AdMob API v1: the accounts the sign-in can read, an account's apps and ad units, and its
+/// network report. Only reads. An access token the API refuses (401) is refreshed once and the request sent again. It
+/// maps
 /// statuses and decoding failures to `SourceError`; no response body reaches an error or a log.
 struct AdMobClient: Sendable {
     static let scope = "https://www.googleapis.com/auth/admob.readonly"
@@ -14,6 +15,20 @@ struct AdMobClient: Sendable {
         let publisherID: String
         let currency: String
         let timeZone: String
+    }
+
+    /// What a detail report is split by; the raw value is the dimension that gives a row its key.
+    enum DetailDimension: String {
+        case country = "COUNTRY"
+        case adUnit = "AD_UNIT"
+
+        /// AD_UNIT adds the APP dimension to the rows by itself.
+        var dimensions: [String] {
+            switch self {
+            case .country: ["DATE", "APP", rawValue]
+            case .adUnit: ["DATE", rawValue, "FORMAT"]
+            }
+        }
     }
 
     let tokens: GoogleOAuthTokens
@@ -38,12 +53,84 @@ struct AdMobClient: Sendable {
         }
     }
 
+    /// The account's ad units, for their names.
+    func adUnits(publisherID: String) async throws -> [AdMobUnit] {
+        try await pages("/v1/accounts/\(checked(publisherID))/adUnits", key: AdUnitsPage.self).compactMap { unit in
+            guard let id = unit.adUnitId, !id.isEmpty else { return nil }
+            return AdMobUnit(id: id, appID: unit.appId ?? "", name: unit.displayName ?? "", format: unit.adFormat ?? "")
+        }
+    }
+
     /// Estimated earnings and impressions per day and app from `start` through `end` (UTC starts of the
     /// account's reporting days, both included).
     func report(publisherID: String, start: Date, end: Date) async throws -> [AdMobDayRow] {
+        try await networkReport(
+            publisherID: publisherID, start: start, end: end, dimensions: ["DATE", "APP"],
+            metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS"]
+        ).compactMap(\.row).map(Self.dayRow)
+    }
+
+    /// The estimates with clicks and requests per day, app and `dimension`, over the same days as `report`. A
+    /// report AdMob cut at its row limit is a bad response: its sums would be too small without saying so.
+    func detailReport(
+        publisherID: String, _ dimension: DetailDimension, start: Date, end: Date
+    ) async throws -> [AdMobDetailRow] {
+        let items = try await networkReport(
+            publisherID: publisherID, start: start, end: end, dimensions: dimension.dimensions,
+            metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS", "CLICKS", "AD_REQUESTS", "MATCHED_REQUESTS"]
+        )
+        let rows = items.compactMap(\.row)
+        let matching = items.compactMap { $0.footer?.matchingRowCount?.value }.max() ?? 0
+        guard Double(rows.count) >= matching else { throw SourceError.badResponse }
+        return try rows.map { try Self.detailRow($0, dimension) }
+    }
+
+    static func dayRow(_ row: ReportRow) throws -> AdMobDayRow {
+        let (day, app) = try dayAndApp(row)
+        return try AdMobDayRow(day: day, appID: app, earningsMicros: earningsMicros(row),
+                               impressions: count("IMPRESSIONS", row))
+    }
+
+    /// A row without its country or ad unit is kept under an empty key, so the sums stay complete.
+    static func detailRow(_ row: ReportRow, _ dimension: DetailDimension) throws -> AdMobDetailRow {
+        let (day, app) = try dayAndApp(row)
+        return try AdMobDetailRow(
+            day: day, appID: app, key: row.dimensionValues?[dimension.rawValue]?.value ?? "",
+            format: row.dimensionValues?["FORMAT"]?.value, earningsMicros: earningsMicros(row),
+            impressions: count("IMPRESSIONS", row), clicks: count("CLICKS", row),
+            requests: count("AD_REQUESTS", row), matched: count("MATCHED_REQUESTS", row)
+        )
+    }
+
+    private static func dayAndApp(_ row: ReportRow) throws -> (Date, String) {
+        guard let text = row.dimensionValues?["DATE"]?.value, let day = FirebaseAnalyticsConnector.day(text),
+              let app = row.dimensionValues?["APP"]?.value, !app.isEmpty
+        else { throw SourceError.badResponse }
+        return (day, app)
+    }
+
+    /// A metric without a value is left out of the row: none that day.
+    private static func earningsMicros(_ row: ReportRow) throws -> Int64 {
+        let micros = row.metricValues?["ESTIMATED_EARNINGS"]?.microsValue?.value ?? 0
+        guard micros.isFinite, abs(micros) < 9e18 else { throw SourceError.badResponse }
+        return Int64(micros)
+    }
+
+    /// A metric without a value is left out of the row: none that day.
+    private static func count(_ metric: String, _ row: ReportRow) throws -> Double {
+        let count = row.metricValues?[metric]?.integerValue?.value ?? 0
+        guard count.isFinite else { throw SourceError.badResponse }
+        return count
+    }
+
+    // MARK: - Requests
+
+    private func networkReport(
+        publisherID: String, start: Date, end: Date, dimensions: [String], metrics: [String]
+    ) async throws -> [ReportItem] {
         let body = ReportRequest(reportSpec: .init(
             dateRange: .init(startDate: .init(start), endDate: .init(end)),
-            dimensions: ["DATE", "APP"], metrics: ["ESTIMATED_EARNINGS", "IMPRESSIONS"], maxReportRows: 100_000
+            dimensions: dimensions, metrics: metrics, maxReportRows: 100_000
         ))
         var request = try URLRequest(url: url("/v1/accounts/\(checked(publisherID))/networkReport:generate"))
         request.httpMethod = "POST"
@@ -53,22 +140,8 @@ struct AdMobClient: Sendable {
         guard let items = try? JSONDecoder().decode([ReportItem].self, from: data) else {
             throw SourceError.badResponse
         }
-        return try items.compactMap(\.row).map(Self.dayRow)
+        return items
     }
-
-    static func dayRow(_ row: ReportRow) throws -> AdMobDayRow {
-        guard let text = row.dimensionValues?["DATE"]?.value, let day = FirebaseAnalyticsConnector.day(text),
-              let app = row.dimensionValues?["APP"]?.value, !app.isEmpty
-        else { throw SourceError.badResponse }
-        let metrics = row.metricValues ?? [:]
-        // A metric without a value is left out of the row: none that day.
-        let micros = metrics["ESTIMATED_EARNINGS"]?.microsValue?.value ?? 0
-        let impressions = metrics["IMPRESSIONS"]?.integerValue?.value ?? 0
-        guard micros.isFinite, impressions.isFinite, abs(micros) < 9e18 else { throw SourceError.badResponse }
-        return AdMobDayRow(day: day, appID: app, earningsMicros: Int64(micros), impressions: impressions)
-    }
-
-    // MARK: - Requests
 
     /// Every page of a list, following `nextPageToken`.
     private func pages<Page: ListPage>(_ path: String, key _: Page.Type) async throws -> [Page.Item] {
@@ -177,6 +250,22 @@ struct AppsPage: ListPage {
     }
 }
 
+struct AdUnitsPage: ListPage {
+    struct AdUnit: Decodable {
+        let adUnitId: String?
+        let appId: String?
+        let displayName: String?
+        let adFormat: String?
+    }
+
+    let adUnits: [AdUnit]?
+    let nextPageToken: String?
+
+    var items: [AdUnit] {
+        adUnits ?? []
+    }
+}
+
 /// A store-linked app's App Store id or package name, and its name in the store.
 struct LinkedAppInfo: Decodable {
     let appStoreId: String?
@@ -219,7 +308,13 @@ struct ReportRequest: Encodable {
 
 /// One element of the report's JSON array: a header, a row or a footer.
 struct ReportItem: Decodable {
+    struct Footer: Decodable {
+        /// How many rows match the request; more than the report holds when it was cut.
+        let matchingRowCount: FlexibleNumber?
+    }
+
     let row: ReportRow?
+    let footer: Footer?
 }
 
 struct ReportRow: Decodable {

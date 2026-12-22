@@ -2,8 +2,8 @@ import DuostoreCore
 import Foundation
 
 /// One report per source, built from that source's own snapshot only, never combined with another source. The
-/// App Store Connect and Google Play reports are in LiveStore+StoreReports; the RevenueCat, AdMob and Firebase
-/// Analytics reports in LiveStore+ServiceReports.
+/// App Store Connect and Google Play reports are in LiveStore+StoreReports; the RevenueCat and Firebase
+/// Analytics reports in LiveStore+ServiceReports; the AdMob report in LiveStore+AdMobReport.
 extension LiveStore {
     /// A money amount of a report: its value in the display currency, the amount in the source's own currency
     /// (nil when the amounts mix currencies), and the currencies the rates do not list.
@@ -104,8 +104,12 @@ extension LiveStore {
 
 extension Availability {
     func map<Other>(_ transform: (Value) -> Other) -> Availability<Other> {
+        flatMap { .value(transform($0)) }
+    }
+
+    func flatMap<Other>(_ transform: (Value) -> Availability<Other>) -> Availability<Other> {
         switch self {
-        case let .value(value): .value(transform(value))
+        case let .value(value): transform(value)
         case let .notConnected(kind): .notConnected(kind)
         case let .waiting(note): .waiting(note)
         case let .notAvailable(kind): .notAvailable(from: kind)

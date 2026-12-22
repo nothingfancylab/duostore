@@ -12,9 +12,10 @@ private func metrics(_ scenario: DemoScenario, now: Date = fixedNow) -> any Metr
 
 private func query(
     _ source: SourceKind, range: DateRangePreset? = nil, app: String? = nil, store: Store? = nil,
-    now: Date = fixedNow
+    breakdown: ReportBreakdown? = nil, now: Date = fixedNow
 ) -> SourceReportQuery {
-    SourceReportQuery(source: source, range: range, app: app.map { AppID(rawValue: $0) }, store: store, now: now)
+    SourceReportQuery(source: source, range: range, app: app.map { AppID(rawValue: $0) }, store: store,
+                      breakdown: breakdown, now: now)
 }
 
 private func number(_ figure: ReportFigure?) throws -> Double {
@@ -110,7 +111,7 @@ struct DemoReportTests {
         world.apps = world.apps.filter { !$0.isOn(.only(.googlePlay)) }
         let ads = try world.sourceReport(query(.adMob, store: .googlePlay))
         #expect(ads.rows.isEmpty)
-        #expect(ads.figures.map(\.value) == [.notAvailable(from: .adMob), .notAvailable(from: .adMob)])
+        #expect(ads.figures.map(\.value) == Array(repeating: .notAvailable(from: .adMob), count: 7))
         let usage = try world.sourceReport(query(.firebaseAnalytics, store: .googlePlay))
         #expect(usage.rows.isEmpty)
         #expect(usage.figures.map(\.value) == Array(repeating: .notAvailable(from: .firebaseAnalytics), count: 3))
@@ -126,6 +127,40 @@ struct DemoReportTests {
         #expect(try number(filtered.figures.first) < number(report.figures.first))
         let none = try await metrics(.sample).sourceReport(query(.adMob, app: "mapwren", store: .appStore))
         #expect(none.figures.first?.value == .notAvailable(from: .adMob))
+    }
+
+    @Test func demoAdMobBreakdownsAddUpToTheTotals() async throws {
+        for app in [nil, "mapwren"] {
+            for breakdown in SourceOffer.of(.adMob).breakdowns {
+                let report = try await metrics(.sample)
+                    .sourceReport(query(.adMob, range: .last7Days, app: app, breakdown: breakdown))
+                let table = try #require(report.breakdown)
+                #expect(table.breakdown == breakdown && table.rows.count > 1 && !table.truncated)
+                #expect(table.rows.allSatisfy { $0.figures.map(\.id) == SourceOffer.of(.adMob).figures })
+                for id in ["earnings", "impressions", "clicks", "adRequests"] {
+                    let total = try number(report.figures.first { $0.id == id })
+                    let sum = try table.rows.reduce(0) { sum, row in
+                        try sum + number(row.figures.first { $0.id == id })
+                    }
+                    #expect(abs(total - sum) < 0.001, "\(breakdown) \(id)")
+                }
+                let earnings = try table.rows.map { try number($0.figures.first) }
+                #expect(earnings == earnings.sorted(by: >))
+            }
+        }
+    }
+
+    @Test func demoAdMobRatesFollowTheCounts() async throws {
+        let report = try await metrics(.sample).sourceReport(query(.adMob))
+        let value = { (id: String) in try number(report.figures.first { $0.id == id }) }
+        #expect(try abs(value("clickRate") - value("clicks") / value("impressions")) < 0.000001)
+        #expect(try abs(value("rpm") - value("earnings") / value("impressions") * 1000) < 0.000001)
+        #expect(try value("matchRate") > 0 && value("matchRate") <= 1)
+        #expect(try value("adRequests") >= value("impressions"))
+        for id in ["clicks", "adRequests"] {
+            let days = try #require(report.daily.first { $0.figureID == id }).days
+            #expect(try days.reduce(0) { $0 + $1.value } == value(id))
+        }
     }
 
     @Test func demoFirebaseHasOneStreamPerAppAndStore() async throws {

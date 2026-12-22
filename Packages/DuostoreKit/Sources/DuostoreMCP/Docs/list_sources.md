@@ -13,7 +13,7 @@ Lists every data source Duostore knows, so you can tell "no data" from "not conn
 data.sources, one entry per source: kind, name, group, state ("synced", "cached", "needsAction" or "notConnected"),
 stateLabel, lastSync (time or null), detail (a short note or null), apps (ids of the apps it covers, as list_apps gives them: a Google Play app that is also an App Store app has the
 App Store app's id), analytics and offers.
-offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "appId", "store", named as get_source_report's parameters), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series), breakdowns (the values get_source_report's `breakdown` accepts for this source)}. RevenueCat's filters are [] because its figures are for the whole project.
+offers is what get_source_report gives for that source, whether or not it is connected: {filters ("range", "appId", "store", named as get_source_report's parameters), scope ("perApp", "perStream" or "project"), figures (figure ids in order), estimated (the figure ids that are estimates), daily (the figure ids with a daily series), breakdowns (the values get_source_report's `breakdown` accepts for this source; only AdMob has any so far: "country", "adUnit" and "format")}. RevenueCat's filters are [] because its figures are for the whole project.
 analytics is null except for a synced App Store Connect source: then it is Apple's analytics reports over all its
 apps as one state, in the same shape as get_app_metrics' data.analytics without impressions, pageTypes and coverage. A
 state that needs the owner comes first ("notAllowed", "notRequested", "stopped", "unreadable"). Otherwise it is
@@ -31,7 +31,8 @@ the numbers stay for the whole property and how to fix it. Its apps list is empt
 get_overview's data.usage and get_app_metrics' data.usage.
 The detail of a synced AdMob source says that its earnings are estimates that can change for a few days, that
 Duostore reads the last 3 days again at every sync, and that they show beside net revenue, never added to it. Its
-apps list is empty; the figures are in get_overview's data.ads and get_app_metrics' data.ads. When Google no longer
+apps list is empty; the figures are in get_overview's data.ads and get_app_metrics' data.ads, and with
+clicks, ad requests and the split by country, ad unit and format in get_source_report (source "adMob"). When Google no longer
 accepts the sign-in (revoked, or 7 days passed with the consent screen in Testing), it is "needsAction" with the
 detail "Google signed Duostore out of AdMob. Connect it again." AdMob is connected only in the app, with a Google
 sign-in in the browser; no tool signs in or touches its credentials.

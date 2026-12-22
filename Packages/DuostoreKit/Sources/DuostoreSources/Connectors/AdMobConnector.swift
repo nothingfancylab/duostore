@@ -1,10 +1,10 @@
 import DuostoreCore
 import Foundation
 
-/// AdMob: the estimated earnings and impressions of an AdMob account's apps per day, read with the AdMob API
-/// after the person signs in with Google in the browser, through an OAuth client of their own. Read-only
-/// (`admob.readonly`). The access token lives in memory only; the Keychain item holds the client, the refresh
-/// token and the optional publisher id.
+/// AdMob: the estimated earnings and impressions of an AdMob account's apps per day, and the same per country and
+/// per ad unit with clicks and requests (AdMobConnector+Detail), read with the AdMob API after the person signs in
+/// with Google in the browser, through an OAuth client of their own. Read-only (`admob.readonly`). The access
+/// token lives in memory only; the Keychain item holds the client, the refresh token and the optional publisher id.
 public struct AdMobConnector: SourceConnector {
     /// Days kept: the longest range shown (30 days or a month) and the one before it.
     static let dayCount = 62
@@ -39,9 +39,9 @@ public struct AdMobConnector: SourceConnector {
             )
         ],
         invalidKeyMessage: SourceError.invalidKey.sentence(for: .adMob),
-        note: "Reads the estimated earnings and impressions of your AdMob apps per day. You sign in with Google "
-            + "in your browser; Duostore asks only to read AdMob and never writes to it. Earnings are estimates "
-            + "and show beside net revenue, never added to it.",
+        note: "Reads the estimated earnings, impressions, clicks and ad requests of your AdMob apps per day, also "
+            + "by country, ad unit and format. You sign in with Google in your browser; Duostore asks only to read "
+            + "AdMob and never writes to it. Earnings are estimates and show beside net revenue, never added to it.",
         steps: [
             "In Google Cloud, create a project or pick one of yours. The one you use for Google Play or Firebase "
                 + "works too.",
@@ -96,6 +96,9 @@ public struct AdMobConnector: SourceConnector {
     let now: @Sendable () -> Date
     /// Days of estimates already read and final; seeded from the stored snapshot at launch.
     let adDays = DayCache<AdMobDayRow>()
+    /// The same for the detail, per country and per ad unit.
+    let adCountryDays = DayCache<AdMobDetailRow>()
+    let adUnitDays = DayCache<AdMobDetailRow>()
 
     public init(secret: Data, transport: any HTTPTransport, now: @escaping @Sendable () -> Date) throws {
         let credentials = try Self.credentials(secret, signedIn: true)
@@ -116,16 +119,18 @@ public struct AdMobConnector: SourceConnector {
         _ = try await readableAccount()
     }
 
-    /// The account, its apps, then the days not read yet.
+    /// The account, its apps, the days not read yet, then the detail.
     public func fetch(progress: @escaping @Sendable (Double) -> Void) async throws -> SourceSnapshot {
         let account = try await readableAccount()
         progress(0.2)
         let apps = try await client.apps(publisherID: account.publisherID)
         progress(0.4)
         let days = try await dayRows(account)
+        progress(0.6)
+        let detail = try await detail(account)
         progress(1)
         return SourceSnapshot(adMob: AdMobData(
-            currency: account.currency, timeZone: account.timeZone, apps: apps, days: days
+            currency: account.currency, timeZone: account.timeZone, apps: apps, days: days, detail: detail
         ), settledThrough: Self.yesterday(now(), in: account.timeZone)
             .addingTimeInterval(-86400 * Double(Self.lateDays)))
     }
@@ -144,23 +149,32 @@ public struct AdMobConnector: SourceConnector {
         return first
     }
 
-    /// The last `dayCount` days ending yesterday in the account's reporting time zone: one report from the
-    /// oldest day not read yet. The newest `lateDays` are never kept as final, so they are always asked again.
+    /// The estimated earnings and impressions per app and day.
     func dayRows(_ account: AdMobClient.Account) async throws -> [AdMobDayRow] {
+        try await rows(account, keptIn: adDays, day: \.day) { start, end in
+            try await client.report(publisherID: account.publisherID, start: start, end: end)
+        }
+    }
+
+    /// The last `dayCount` days ending yesterday in the account's reporting time zone: one report from the
+    /// oldest day not in `cache`. The newest `lateDays` are never kept as final, so they are always asked again.
+    func rows<Row: Sendable>(
+        _ account: AdMobClient.Account, keptIn cache: DayCache<Row>, day rowDay: (Row) -> Date,
+        report: (_ start: Date, _ end: Date) async throws -> [Row]
+    ) async throws -> [Row] {
         let days = UTCDays.days(Self.dayCount, endingAt: Self.yesterday(now(), in: account.timeZone))
-        var known: [Date: [AdMobDayRow]] = [:]
+        var known: [Date: [Row]] = [:]
         for day in days {
-            known[day] = await adDays.rows(for: day)
+            known[day] = await cache.rows(for: day)
         }
         guard let first = days.first(where: { known[$0] == nil }), let last = days.last else {
             return days.flatMap { known[$0] ?? [] }
         }
-        let rows = try await client.report(publisherID: account.publisherID, start: first, end: last)
-        let read = Dictionary(grouping: rows, by: \.day)
+        let read = try await Dictionary(grouping: report(first, last), by: rowDay)
         for (index, day) in days.enumerated() where day >= first {
             known[day] = read[day] ?? []
             if index < days.count - Self.lateDays {
-                await adDays.store(read[day] ?? [], for: day)
+                await cache.store(read[day] ?? [], for: day)
             }
         }
         return days.flatMap { known[$0] ?? [] }
@@ -222,12 +236,18 @@ public extension AdMobConnector {
     func cache() async -> ConnectorCache? {
         let horizon = ConnectorCache.horizon(now())
         await adDays.prune(before: horizon)
-        return await ConnectorCache(adDays: adDays.all())
+        await adCountryDays.prune(before: horizon)
+        await adUnitDays.prune(before: horizon)
+        return await ConnectorCache(
+            adDays: adDays.all(), adCountryDays: adCountryDays.all(), adUnitDays: adUnitDays.all()
+        )
     }
 
     func seed(_ cache: ConnectorCache) async {
         let horizon = ConnectorCache.horizon(now())
         await adDays.seed((cache.adDays ?? [:]).filter { $0.key >= horizon })
+        await adCountryDays.seed((cache.adCountryDays ?? [:]).filter { $0.key >= horizon })
+        await adUnitDays.seed((cache.adUnitDays ?? [:]).filter { $0.key >= horizon })
     }
 
     /// The days carry over only when the publisher id did not change: another account has other apps.

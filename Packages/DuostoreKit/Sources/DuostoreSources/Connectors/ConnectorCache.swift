@@ -17,13 +17,19 @@ public struct ConnectorCache: Equatable, Codable, Sendable {
     public var usersDays: [Date: [AnalyticsUsersRow]]?
     /// AdMob estimates per final reporting day. Optional, so a file stored before it existed still reads.
     public var adDays: [Date: [AdMobDayRow]]?
+    /// AdMob estimates per country and per ad unit, by final reporting day. Optional for the same reason.
+    public var adCountryDays: [Date: [AdMobDetailRow]]?
+    public var adUnitDays: [Date: [AdMobDetailRow]]?
 
     public init(
         salesDays: [Date: [ASCSalesRow]] = [:], analyticsFiles: [String: [Date: [ASCAnalyticsRow]]] = [:],
         analyticsRequested: [String: Date] = [:], usersDays: [Date: [AnalyticsUsersRow]]? = nil,
-        adDays: [Date: [AdMobDayRow]]? = nil
+        adDays: [Date: [AdMobDayRow]]? = nil, adCountryDays: [Date: [AdMobDetailRow]]? = nil,
+        adUnitDays: [Date: [AdMobDetailRow]]? = nil
     ) {
         self.adDays = adDays
+        self.adCountryDays = adCountryDays
+        self.adUnitDays = adUnitDays
         self.salesDays = salesDays
         self.analyticsFiles = analyticsFiles
         self.analyticsRequested = analyticsRequested

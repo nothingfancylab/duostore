@@ -12,7 +12,7 @@ For the combined headline numbers use get_overview; for one app across its sourc
 - range (string, optional): "7D", "30D" or "thisMonth". Default "30D". Only for sources with the `range` filter.
 - appId (string, optional): only this app, an id from list_apps. An unknown id is the error "Unknown app." Only for sources with the `appId` filter.
 - store (string, optional): "all", "appStore" or "googlePlay". "all" is the same as leaving it out and is accepted for every source. "appStore" or "googlePlay" only for sources with the `store` filter.
-- breakdown (string, optional): "country", "adUnit", "format", "event" or "version". Also splits the figures by this, in data.breakdown. No source offers a breakdown yet. Anything else is refused with "Parameter `breakdown` must be one of: …".
+- breakdown (string, optional): "country", "adUnit", "format", "event" or "version". Also splits the figures by this, in data.breakdown. Only AdMob offers breakdowns so far: "country", "adUnit" and "format". Anything else is refused with "Parameter `breakdown` must be one of: …".
 - daily (boolean, optional): true adds a daily series for each figure that has one. Default false.
 
 A filter the source does not support is refused, never ignored, with an error that names the filters it does support, for example "RevenueCat does not support the `store` filter. Supported: none." Filters are named after their parameters (`range`, `appId`, `store`) in errors, in data.supportedFilters and in list_sources' offers.
@@ -21,18 +21,20 @@ A breakdown the source does not offer is refused too, for example "RevenueCat ha
 
 ## Sources
 
-| source | filters | scope | figures (in this order) | estimated | daily series |
-|---|---|---|---|---|---|
-| appStoreConnect | range, appId | perApp | netRevenue, downloads, rating | none | netRevenue, downloads |
-| googlePlay | range, appId | perApp | earnings, estimatedSales | estimatedSales | earnings, estimatedSales |
-| revenueCat | none | project | active_subscriptions, active_trials, mrr, revenue | none | none |
-| adMob | range, appId, store | perApp | earnings, impressions | earnings, impressions | earnings, impressions |
-| firebaseAnalytics | range, appId, store | perStream | activeUsers, newUsers, sessions | none | activeUsers, newUsers, sessions |
+| source | filters | scope | figures (in this order) | estimated | daily series | breakdowns |
+|---|---|---|---|---|---|---|
+| appStoreConnect | range, appId | perApp | netRevenue, downloads, rating | none | netRevenue, downloads | none |
+| googlePlay | range, appId | perApp | earnings, estimatedSales | estimatedSales | earnings, estimatedSales | none |
+| revenueCat | none | project | active_subscriptions, active_trials, mrr, revenue | none | none | none |
+| adMob | range, appId, store | perApp | earnings, impressions, clicks, adRequests, matchRate, clickRate, rpm | all | earnings, impressions, clicks, adRequests | country, adUnit, format |
+| firebaseAnalytics | range, appId, store | perStream | activeUsers, newUsers, sessions | none | activeUsers, newUsers, sessions | none |
 
 - appStoreConnect: App Store sales and downloads, the same numbers as get_overview's Net revenue and Downloads for the App Store. rating is the count-weighted mean of the apps' ratings (all versions) from Apple's public lookup, with no daily series; it is {"value": null, "reason": "waiting"} until ratings have been fetched, and not_available_from_source with the note "No ratings yet." when none of the apps has a rating. netRevenue has no original amount, because App Store proceeds come in many currencies.
 - googlePlay: earnings are what Google pays after its service fee, the taxes it withholds and refunds, from Google's monthly earnings reports, which cover the days up to the last report. estimatedSales are item prices before tax and Google's fee for the days after it: an estimate, never earnings. The two are never added together. earnings is {"value": null, "reason": "waiting"} when no day of the range is in an earnings report yet. Without a reports address entered in the app, or when the report files cannot be read, both are not_available_from_source and a note says why.
 - revenueCat: RevenueCat's current overview for the whole RevenueCat project, not per app, store or range, so it takes no filter and has no rows and no daily series. revenue is the gross revenue of the last 28 days before store fees and taxes, and a note says over how many days; mrr is the monthly recurring revenue of active paid subscriptions.
-- adMob: estimated earnings and impressions. Every AdMob value is an estimate that AdMob can still change for a few days; Duostore reads the last 3 days again at every sync. store picks iOS apps for "appStore" and Android apps for "googlePlay". Ad earnings are never part of net revenue.
+- adMob: estimated earnings, impressions, clicks and ad requests. matchRate is the share of ad requests that got an ad, clickRate the share of impressions that were clicked (both fractions), and rpm the estimated earnings per 1,000 impressions (money). Each is worked out from the summed counts, so never add or average them; one that would divide by zero is not_available_from_source. Every AdMob value is an estimate that AdMob can still change for a few days; Duostore reads the last 3 days again at every sync. store picks iOS apps for "appStore" and Android apps for "googlePlay". Ad earnings are never part of net revenue.
+  clicks, adRequests, matchRate, clickRate and the breakdowns come from a second read. When AdMob refuses it or it cannot be read, those four are not_available_from_source, their daily series and the breakdown's rows are empty, and a note says why; after an update of Duostore they are {"value": null, "reason": "waiting"} until the next sync. earnings, impressions and rpm do not need it.
+  breakdown "country": key is the two-letter country code, label the country's English name. "adUnit": key is the ad unit id, label its name in AdMob, or the id when the name could not be read. "format": key and label are AdMob's ad format, such as "banner". A row AdMob gave no country, ad unit or format for has label "Unknown". The rows follow the same filters as the totals and are sorted by earnings, then impressions; each is worked out from its own rows.
 - firebaseAnalytics: one row per data stream. activeUsers is a daily average over the range (the mean of each day's distinct active users), rounded to one decimal as in get_overview, never a sum of days; the total adds the streams' averages, unlike get_overview's data.usage, which never adds streams together, so a person using two streams counts twice here. newUsers and sessions are summed over the range. store picks iOS streams for "appStore" and Android streams for "googlePlay".
 
 ## Returns
@@ -41,7 +43,7 @@ A breakdown the source does not offer is refused too, for example "RevenueCat ha
 - data.filters: {range, appId, store}, the values used. range is null for a source without the `range` filter; appId and store are null when not given (store "all" is null).
 - data.supportedFilters: the source's filters, as in the table.
 - data.figures: the totals, each {id, title, unit ("count", "money", "rating" or "fraction", a share of one: 0.98 means 98%), value, currency, original, estimated}.
-  value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, or for activeUsers on the 1st, when thisMonth has no day yet, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count, rating or fraction). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
+  value is {"value": 12.5} or {"value": null, "reason": …} as in every tool ("waiting" until exchange rates have been fetched, for activeUsers on the 1st, when thisMonth has no day yet, or for AdMob's clicks and requests until the first sync after an update, "not_available_from_source" when the source did not give it). Money is a plain number in the display currency the person chose in the app's Settings, converted with the European Central Bank's latest reference rates; currency is that code (null for a count, rating or fraction). original is {"amount", "currency"} in the source's own currency, or null when the source mixes currencies or the figure is not money. estimated is true for the estimates in the table.
   An appId or store filter that keeps no row gives figures that are not_available_from_source, never 0.
 - data.daily (only with daily: true): {"<figure id>": [{"day", "value"}, …]} for the figures with a daily series, day as "YYYY-MM-DD"; {} for RevenueCat.
 - data.rows: one per app (perApp) or data stream (perStream), each {appId (the list_apps id it matches, or null), sourceId (the source's own id), name, store ("appStore", "googlePlay" or null), figures (as above)}. Empty for RevenueCat.

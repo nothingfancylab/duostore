@@ -17,12 +17,14 @@ extension LiveStore {
     static let distinctUsersOfSeveral = "Distinct users of several streams cannot be added up; see each stream's row."
     static let eventUsersOfSeveral = "An event's distinct users cannot be added up across streams; choose an app and a "
         + "store to see them."
-    static let noUserFigures = "Google Analytics gave no user figures for this range; it leaves out very small groups."
+    static let smallGroupsLeftOut = "Google Analytics left out some user or retention figures; it does not give very "
+        + "small groups."
     static let retentionOfPropertyOnly = "Google Analytics gave retention for the whole property only."
 
     /// Whose distinct users, rates and retention a set of figures gives.
     private enum Audience {
-        case property
+        /// The whole property; `hasApp` when a stream of it is an app.
+        case property(hasApp: Bool)
         case stream(StreamUsage)
         /// Streams a filter keeps, for which Google has no figure of its own.
         case several
@@ -50,7 +52,7 @@ extension LiveStore {
         let readDays = Self.readDays(days, through: asOf)
         let sections = isEmpty ? Sections() : Self.sections(data.detail, query, days)
         let audience: Audience = if query.app == nil, query.store == nil {
-            .property
+            .property(hasApp: kept.contains { Self.reportStore(ofPlatform: $0.platform) != nil })
         } else {
             kept.count == 1 ? .stream(kept[0]) : .several
         }
@@ -132,21 +134,25 @@ extension LiveStore {
         // Everyone whose own figures the report asks for.
         var audiences = kept.map { Audience.stream($0) }, isSeveral = false
         if case .several = audience { isSeveral = true } else { audiences.append(audience) }
-        var hasOwnFigures = false
+        var hasOwnFigures = false, isLeftOut = false
         if case .value = sections.windows {
             hasOwnFigures = true
             notes.append(Self.crashesNeedCrashlytics)
-            let isMissing = audiences.contains { audience in
+            isLeftOut = audiences.contains { audience in
                 if case .value = Self.own(sections.windows, audience, \.streamID) { false } else { true }
             }
-            if isMissing { notes.append(Self.noUserFigures) }
         }
         if case let .value(retention) = sections.retention {
             hasOwnFigures = true
+            isLeftOut = isLeftOut || audiences.contains { audience in
+                guard case let .value(own) = Self.own(sections.retention, audience, \.streamID) else { return false }
+                return own.day1 == nil || own.day7 == nil
+            }
             if !retention.isEmpty, retention.allSatisfy({ $0.streamID == nil }) {
                 notes.append(Self.retentionOfPropertyOnly)
             }
         }
+        if isLeftOut { notes.append(Self.smallGroupsLeftOut) }
         if isSeveral, hasOwnFigures { notes.append(Self.distinctUsersOfSeveral) }
         if case .value = sections.revenue, let note = Self.unlistedNote(unlisted(sections.currency)) {
             notes.append(note)
@@ -209,19 +215,27 @@ extension LiveStore {
         )
     }
 
-    /// Distinct users, crashes and retention. A website's crash figures are left out: Crashlytics is for apps.
+    /// Distinct users, crashes and retention. Crash figures without an app are left out: Crashlytics is for apps.
     private static func audienceFigures(_ audience: Audience, _ sections: Sections) -> [ReportFigure] {
         let absent = Availability<Double>.notAvailable(from: .firebaseAnalytics)
         let window = own(sections.windows, audience, \.streamID)
         let retention = own(sections.retention, audience, \.streamID)
         var crashFree = window.flatMap { $0.crashFree.map { .value($0) } ?? absent }
         var crashAffected = window.map(\.crashAffected)
-        if case let .stream(stream) = audience, reportStore(ofPlatform: stream.platform) == nil {
+        let hasApp = switch audience {
+        case let .property(hasApp): hasApp
+        case let .stream(stream): reportStore(ofPlatform: stream.platform) != nil
+        case .several: true
+        }
+        if !hasApp {
             crashFree = absent
             crashAffected = absent
         }
-        let share = { (users: KeyPath<AnalyticsRetention, Double>) in
-            retention.flatMap { $0.newUsers > 0 ? .value($0[keyPath: users] / $0.newUsers) : absent }
+        let share = { (users: KeyPath<AnalyticsRetention, Double?>) in
+            retention.flatMap { cohort in
+                guard cohort.newUsers > 0, let active = cohort[keyPath: users] else { return absent }
+                return .value(active / cohort.newUsers)
+            }
         }
         return [
             ReportFigure(id: "users", title: "Users", unit: .count, value: window.map(\.users)),

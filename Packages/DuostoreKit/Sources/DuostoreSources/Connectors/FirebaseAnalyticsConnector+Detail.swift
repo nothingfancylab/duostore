@@ -6,7 +6,9 @@ import Foundation
 /// The client is called directly, since a 400 here says nothing about the Property ID.
 extension FirebaseAnalyticsConnector {
     static let revenueCurrency = "USD"
-    /// The first sessions retention covers, in days before today. Day 7 is over for the newest of them.
+    /// The first sessions retention covers, in days before today, so that day 7 is over for the newest of them. Days
+    /// are UTC here and the property's own at Google, so just after midnight UTC it can still be running west of UTC;
+    /// the next sync corrects that.
     static let cohortDaysAgo = (first: 35, last: 8)
 
     static let windowMetrics = ["activeUsers", "active7DayUsers", "active28DayUsers", "crashAffectedUsers"]
@@ -103,18 +105,23 @@ extension FirebaseAnalyticsConnector {
             try await client.cohort(property: propertyID, first: Self.dayText(first), last: Self.dayText(last),
                                     dimensions: ["cohort", "cohortNthDay"] + dimensions)
         }
-        let retention = { (stream: String?, rows: [GoogleAnalyticsClient.Row]) in
-            // A day none of them came back on has no row.
-            let users = { (day: String) in rows.first { $0.dimensions[1] == day }?.metrics[0] ?? 0 }
-            return AnalyticsRetention(streamID: stream, newUsers: users("0000"), day1: users("0001"),
-                                      day7: users("0007"), firstDay: first, lastDay: last)
+        let retention = { (stream: String?, rows: [GoogleAnalyticsClient.Row], isThresholded: Bool) in
+            // A day none of them came back on has no row, and neither has one that Google withheld.
+            let users = { (day: String) -> Double? in
+                rows.first { $0.dimensions[1] == day }?.metrics[0] ?? (isThresholded ? nil : 0)
+            }
+            let newUsers = users("0000")
+            return AnalyticsRetention(streamID: stream, newUsers: newUsers ?? 0,
+                                      day1: newUsers == nil ? nil : users("0001"),
+                                      day7: newUsers == nil ? nil : users("0007"), firstDay: first, lastDay: last)
         }
-        var streams: [String: [GoogleAnalyticsClient.Row]] = [:]
+        var byStream = GoogleAnalyticsClient.Report()
         do {
-            streams = try await Dictionary(grouping: cohort(["streamId"])) { $0.dimensions[2] }
+            byStream = try await cohort(["streamId"])
         } catch SourceError.http(status: 400, _) {}
         let property = try await cohort([])
-        return streams.sorted { $0.key < $1.key }.map { retention($0.key, $0.value) }
-            + (property.isEmpty ? [] : [retention(nil, property)])
+        let streams = Dictionary(grouping: byStream.rows) { $0.dimensions[2] }.sorted { $0.key < $1.key }
+        return streams.map { retention($0.key, $0.value, byStream.isThresholded) }
+            + (property.rows.isEmpty ? [] : [retention(nil, property.rows, property.isThresholded)])
     }
 }

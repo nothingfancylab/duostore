@@ -3,10 +3,9 @@ import Foundation
 
 /// The RevenueCat report, and what the AdMob (LiveStore+AdMobReport) and Firebase Analytics
 /// (LiveStore+FirebaseReport) reports share. RevenueCat's figures are for the whole project; AdMob's are per AdMob
-/// app and Firebase Analytics' per data stream, each row matched to a connected app when it can be. A row matched to no
-/// app counts
-/// in the totals unless an app filter is set. An app or store filter that keeps no row gives figures "not available
-/// from" the source, never zero.
+/// app and Firebase Analytics' per data stream, each row matched to a connected app when it can be. A row matched to
+/// no app counts in the totals unless an app filter is set. An app or store filter that keeps no row gives figures
+/// "not available from" the source, never zero.
 extension LiveStore {
     static let waitingForNextSync = "Waiting for the next sync"
     static let unknownLabel = "Unknown"

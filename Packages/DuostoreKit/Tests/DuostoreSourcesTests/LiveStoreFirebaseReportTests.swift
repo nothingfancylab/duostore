@@ -16,6 +16,8 @@ struct LiveStoreFirebaseReportTests {
     static let revenueFigures = ["revenue", "purchaseRevenue", "adRevenue"]
     static let crashNote = "Crash figures count only crashes that Firebase Crashlytics reports to Google "
         + "Analytics; an app without Crashlytics shows none."
+    static let smallGroups = "Google Analytics left out some user or retention figures; it does not give very small "
+        + "groups."
     static let alwaysNotes = [
         "Active users are a daily average per stream; streams are added together.",
         "Revenue here is what the app logged to Firebase; it overlaps the stores' and AdMob's own figures, so never "
@@ -36,8 +38,8 @@ struct LiveStoreFirebaseReportTests {
                           users: users)
     }
 
-    private static func retention(
-        _ stream: String?, _ new: Double, _ day1: Double, _ day7: Double
+    static func retention(
+        _ stream: String?, _ new: Double, _ day1: Double?, _ day7: Double?
     ) -> AnalyticsRetention {
         AnalyticsRetention(streamID: stream, newUsers: new, day1: day1, day7: day7, firstDay: Base.day(10, 30),
                            lastDay: Base.day(11, 26))
@@ -196,7 +198,7 @@ struct LiveStoreFirebaseReportTests {
     // MARK: - What Google left out
 
     @Test func aMissingWindowRowIsNotAvailableNotZero() async throws {
-        let note = "Google Analytics gave no user figures for this range; it leaves out very small groups."
+        let note = Self.smallGroups
         for missing in ["1002", nil] {
             var detail = Self.detail
             detail.windows.removeAll { $0.streamID == missing && $0.range == "thisMonth" }

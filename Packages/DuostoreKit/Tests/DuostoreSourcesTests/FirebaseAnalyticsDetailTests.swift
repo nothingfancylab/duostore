@@ -14,7 +14,7 @@ struct FirebaseAnalyticsDetailTests {
         try FirebaseAnalyticsConnector(secret: Fixtures.secret(), transport: transport) { [clock] in clock.now }
     }
 
-    private func detail(_ transport: ScriptedTransport) async throws -> FirebaseDetail {
+    func detail(_ transport: ScriptedTransport) async throws -> FirebaseDetail {
         try #require(try await connector(transport).fetch { _ in }.firebase?.detail)
     }
 
@@ -22,11 +22,11 @@ struct FirebaseAnalyticsDetailTests {
         try #require(FirebaseAnalyticsConnector.day(text))
     }
 
-    private func states(_ detail: FirebaseDetail) -> [ReadState] {
+    func states(_ detail: FirebaseDetail) -> [ReadState] {
         [detail.windowsState, detail.revenueState, detail.eventsState, detail.retentionState]
     }
 
-    private func refuse(_ transport: ScriptedTransport, _ status: Int = 403) {
+    func refuse(_ transport: ScriptedTransport, _ status: Int = 403) {
         transport.enqueue(path: Fixtures.reportPath, status: status, body: Data())
     }
 
@@ -187,36 +187,6 @@ struct FirebaseAnalyticsDetailTests {
         await #expect(throws: SourceError.rateLimited(retryAfter: nil)) {
             try await connector(transport).fetch { _ in }
         }
-    }
-
-    @Test func retentionRefusedByStreamIsKeptForTheProperty() async throws {
-        let transport = ScriptedTransport()
-        Fixtures.scriptUsers(transport)
-        Fixtures.scriptWindows(transport)
-        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
-        Fixtures.scriptEvents(transport)
-        refuse(transport, 400)
-        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.cohortReport(byStream: false, [("0000", "50")]))
-        let detail = try await detail(transport)
-        #expect(detail.retentionState == .loaded)
-        // A day nobody came back on has no row.
-        #expect(detail.retention.map(\.streamID) == [nil])
-        #expect(detail.retention.map { [$0.newUsers, $0.day1, $0.day7] } == [[50, 0, 0]])
-        #expect(Fixtures.reportBodies(transport).suffix(2).map { Fixtures.names($0, "dimensions").count } == [3, 2])
-        #expect(transport.unscriptedRequests.isEmpty)
-    }
-
-    @Test func retentionRefusedForThePropertyTooIsUnreadable() async throws {
-        let transport = ScriptedTransport()
-        Fixtures.scriptUsers(transport)
-        Fixtures.scriptWindows(transport)
-        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
-        Fixtures.scriptEvents(transport)
-        refuse(transport, 400)
-        refuse(transport, 400)
-        let detail = try await detail(transport)
-        #expect(states(detail) == [.loaded, .loaded, .loaded, .unreadable])
-        #expect(detail.retention.isEmpty)
     }
 
     /// Google does not say whether a restricted metric comes as zeros, so its values are never used.

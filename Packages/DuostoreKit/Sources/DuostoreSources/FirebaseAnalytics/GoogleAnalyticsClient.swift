@@ -21,6 +21,8 @@ public struct GoogleAnalyticsClient: Sendable {
         var rows: [Row] = []
         /// The currency of the money metrics, when Google names it.
         var currency: String?
+        /// Whether Google may have left out rows of very small groups, so that a missing one is not a zero.
+        var isThresholded = false
     }
 
     private let tokens: GooglePlayTokenSource
@@ -58,7 +60,7 @@ public struct GoogleAnalyticsClient: Sendable {
 
     /// The users whose first session was on `first`...`last` ("YYYY-MM-DD"), by how many of them were active on
     /// each of the days 0 to 7 after it (`cohortNthDay`, "0000" to "0007"). `dimensions` must include `cohort`.
-    func cohort(property: String, first: String, last: String, dimensions: [String]) async throws -> [Row] {
+    func cohort(property: String, first: String, last: String, dimensions: [String]) async throws -> Report {
         let cohort = GARunReportRequest.Cohort(
             name: "first_sessions", dimension: "firstSessionDate", dateRange: .init(startDate: first, endDate: last)
         )
@@ -68,7 +70,7 @@ public struct GoogleAnalyticsClient: Sendable {
                 cohortsRange: .init(granularity: "DAILY", startOffset: 0, endOffset: 7)
             ),
             dimensions: dimensions.map { .init(name: $0) }, metrics: [.init(name: "cohortActiveUsers")]
-        ), hasOptional: false, limit: Self.pageSize).rows
+        ), hasOptional: false, limit: Self.pageSize)
     }
 
     /// Every page of one report. A row whose values do not match the headers fails it, and so does a restriction
@@ -94,6 +96,7 @@ public struct GoogleAnalyticsClient: Sendable {
                 throw SourceError.forbidden
             }
             result.currency = response.metadata?.currencyCode ?? result.currency
+            result.isThresholded = result.isThresholded || response.metadata?.subjectToThresholding == true
             let pageRows = response.rows ?? []
             for row in pageRows {
                 try result.rows.append(Self.row(
@@ -241,6 +244,8 @@ struct GAReportMetadata: Decodable {
 
     let currencyCode: String?
     let schemaRestrictionResponse: Restrictions?
+    /// Left out when false.
+    let subjectToThresholding: Bool?
 
     /// The metrics the account may not see.
     var restrictedMetrics: [String] {

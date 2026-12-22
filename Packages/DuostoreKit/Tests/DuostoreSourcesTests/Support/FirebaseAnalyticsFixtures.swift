@@ -125,11 +125,12 @@ enum FirebaseAnalyticsFixtures {
         ])
     }
 
-    /// `days`: the users per `cohortNthDay`, for each stream when `byStream`.
-    static func cohortReport(byStream: Bool, _ days: [(String, String)]) -> Data {
+    /// `days`: the users per `cohortNthDay`, for the iOS stream when `byStream`. `thresholded` is what Google says
+    /// about withheld small groups; nil leaves it out.
+    static func cohortReport(byStream: Bool, _ days: [(String, String)], thresholded: Bool? = nil) -> Data {
         report(cohortDimensions + (byStream ? ["streamId"] : []), ["cohortActiveUsers"], rows: days.map { day in
             (["first_sessions", day.0] + (byStream ? [iosStream] : []), [day.1])
-        })
+        }, metadata: thresholded.map { ["subjectToThresholding": $0] } ?? [:])
     }
 
     static func scriptWindows(_ transport: ScriptedTransport, ranges: Int = 2) {

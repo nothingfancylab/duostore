@@ -97,8 +97,9 @@ public struct AnalyticsRetention: Equatable, Codable, Sendable {
     /// Nil for Google's own figures of the whole property.
     public let streamID: String?
     public let newUsers: Double
-    public let day1: Double
-    public let day7: Double
+    /// Nil when Google withheld the day, as it does for very small groups; 0 when nobody came back.
+    public let day1: Double?
+    public let day7: Double?
     public let firstDay: Date
     public let lastDay: Date
 }

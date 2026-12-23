@@ -43,25 +43,35 @@ struct FirebaseAnalyticsDetailTests {
         #expect(transport.unscriptedRequests.isEmpty)
 
         let bodies = Array(Fixtures.reportBodies(transport).dropFirst(2))
-        #expect(bodies.count == 12)
+        #expect(bodies.count == 14)
         let ranges = ["2026-11-27…2026-12-03", "2026-11-04…2026-12-03", "2026-12-01…2026-12-03"]
-        let windows = bodies.prefix(6)
-        #expect(windows.map(Fixtures.dates) == ranges.flatMap { [$0, $0] })
-        #expect(windows.map { Fixtures.names($0, "dimensions") } == ranges.flatMap { _ in [["streamId"], []] })
+        let windows = bodies.prefix(8), windowRanges = ranges + ["2026-11-06…2026-12-03"]
+        #expect(windows.map(Fixtures.dates) == windowRanges.flatMap { [$0, $0] })
+        #expect(windows.map { Fixtures.names($0, "dimensions") } == windowRanges.flatMap { _ in [["streamId"], []] })
         #expect(windows.allSatisfy { Fixtures.names($0, "metrics") == Fixtures.windowMetrics })
 
-        #expect(Fixtures.dates(bodies[6]) == "2026-10-03…2026-12-03")
-        #expect(Fixtures.names(bodies[6], "dimensions") == ["date", "streamId"])
-        #expect(Fixtures.names(bodies[6], "metrics") == Fixtures.revenueMetrics)
-        #expect(bodies[6]["currencyCode"] as? String == "USD")
-        #expect(bodies.enumerated().allSatisfy { $0.offset == 6 || $0.element["currencyCode"] == nil })
+        #expect(Fixtures.dates(bodies[8]) == "2026-10-03…2026-12-03")
+        #expect(Fixtures.names(bodies[8], "dimensions") == ["date", "streamId"])
+        #expect(Fixtures.names(bodies[8], "metrics") == Fixtures.revenueMetrics)
+        #expect(bodies[8]["currencyCode"] as? String == "USD")
+        #expect(bodies.enumerated().allSatisfy { $0.offset == 8 || $0.element["currencyCode"] == nil })
 
-        let events = bodies[7 ..< 10]
+        let events = bodies[9 ..< 12]
         #expect(events.map(Fixtures.dates) == ranges)
         #expect(events.allSatisfy { Fixtures.names($0, "dimensions") == ["streamId", "eventName"] })
         #expect(events.allSatisfy { Fixtures.names($0, "metrics") == ["eventCount", "activeUsers"] })
         // Not cut: Google gives the rows in no stated order.
         #expect(events.allSatisfy { $0["limit"] as? String == "10000" })
+    }
+
+    /// Beside a rolling metric such as `active28DayUsers`, and without `date`, Google works every metric out per day
+    /// and adds the days up: distinct users come out many times too high and a crash-free rate above 1.
+    @Test func noReportAsksForARollingMetric() async throws {
+        let transport = ScriptedTransport()
+        Fixtures.scriptSync(transport)
+        _ = try await detail(transport)
+        let metrics = Set(Fixtures.reportBodies(transport).flatMap { Fixtures.names($0, "metrics") })
+        #expect(metrics.isDisjoint(with: ["active1DayUsers", "active7DayUsers", "active28DayUsers"]))
     }
 
     @Test func theCohortHasItsOwnDatesAndNoDateRanges() async throws {
@@ -95,11 +105,11 @@ struct FirebaseAnalyticsDetailTests {
         let last = try day("20261130")
         #expect(detail.windows.map(\.range) == ["7D", "7D", "7D", "30D", "30D", "30D"])
         #expect(Array(detail.windows.prefix(3)) == [
-            AnalyticsWindow(range: "7D", lastDay: last, streamID: Fixtures.iosStream, users: 5, users7Day: 6,
+            AnalyticsWindow(range: "7D", lastDay: last, streamID: Fixtures.iosStream, users: 5, users7Day: 5,
                             users28Day: 9, crashAffected: 1, crashFree: 0.8),
             AnalyticsWindow(range: "7D", lastDay: last, streamID: Fixtures.androidStream, users: 4, users7Day: 4,
                             users28Day: 8, crashAffected: 0, crashFree: 1),
-            AnalyticsWindow(range: "7D", lastDay: last, streamID: nil, users: 7, users7Day: 8, users28Day: 14,
+            AnalyticsWindow(range: "7D", lastDay: last, streamID: nil, users: 7, users7Day: 7, users28Day: 14,
                             crashAffected: 1, crashFree: 0.875)
         ])
         #expect(detail.revenue == [AnalyticsRevenueRow(day: last, streamID: Fixtures.iosStream, total: 3.5,
@@ -116,9 +126,30 @@ struct FirebaseAnalyticsDetailTests {
         ])
     }
 
+    /// A stream with users in the 30 days and none in the last 7 has no row for those: nobody, or withheld.
+    @Test func aStreamWithoutARowForTheLast7DaysHasNoUsersUnlessGoogleWithheldThem() async throws {
+        for (metadata, expected) in [([:], 0), (["subjectToThresholding": true], nil)] as [([String: Any], Double?)] {
+            let transport = ScriptedTransport()
+            Fixtures.scriptUsers(transport)
+            for dimensions in [["streamId"], []] {
+                transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report(
+                    dimensions, Fixtures.windowMetrics, rows: [], metadata: metadata
+                ))
+            }
+            Fixtures.scriptWindows(transport, ranges: 1)
+            transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
+            Fixtures.scriptEvents(transport)
+            Fixtures.scriptRetention(transport)
+            let windows = try await detail(transport).windows
+            #expect(windows.map(\.range) == ["30D", "30D", "30D"])
+            #expect(windows.map(\.users7Day) == [expected, expected, expected])
+            #expect(windows.map(\.users28Day) == [9, 8, 14])
+        }
+    }
+
     @Test func aRateWithoutANumberIsNoneButAnyOtherMetricMustHaveOne() async throws {
         let cases: [([String?], ReadState)] = [
-            (["0", "0", "3", "0", nil], .loaded), (["0", nil, "3", "0", "1"], .unreadable)
+            (["0", "0", nil], .loaded), (["0", nil, "1"], .unreadable)
         ]
         for (values, state) in cases {
             let transport = ScriptedTransport()
@@ -170,7 +201,8 @@ struct FirebaseAnalyticsDetailTests {
     @Test func aLaterWindowThatFailsLeavesNoHalfSection() async throws {
         let transport = ScriptedTransport()
         Fixtures.scriptUsers(transport)
-        Fixtures.scriptWindows(transport, ranges: 1)
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.windowReport(byStream: true))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.windowReport(byStream: false))
         refuse(transport)
         transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
         Fixtures.scriptEvents(transport)

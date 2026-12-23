@@ -37,6 +37,21 @@ extension LiveStoreFirebaseReportTests {
         #expect(later.notes == Self.alwaysNotes + [Self.smallGroups])
     }
 
+    @Test func withheldRollingUsersAreNotAvailableAndExplained() async throws {
+        var detail = Self.detail
+        detail.windows = detail.windows.map { window in
+            AnalyticsWindow(range: window.range, lastDay: window.lastDay, streamID: window.streamID,
+                            users: window.users, users7Day: window.streamID == "1002" ? nil : window.users7Day,
+                            users28Day: window.users28Day, crashAffected: window.crashAffected,
+                            crashFree: window.crashFree)
+        }
+        let ember = try await report(Self.data(detail), app: Base.ember)
+        #expect(try value(ember.figures, "users7Day") == Self.absent)
+        #expect(try value(ember.figures, "users") == .value(4))
+        #expect(ember.notes.contains(Self.smallGroups))
+        #expect(try await !report(Self.data(detail), app: Base.kiln).notes.contains(Self.smallGroups))
+    }
+
     @Test func aPropertyWithOnlyWebStreamsHasNoCrashFigures() async throws {
         var data = Self.data(Self.detail)
         data.streams?.removeAll { $0.platform != "web" }

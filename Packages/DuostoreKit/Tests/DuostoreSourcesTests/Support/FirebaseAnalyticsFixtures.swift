@@ -100,17 +100,22 @@ enum FirebaseAnalyticsFixtures {
 
     // MARK: - The detail
 
-    static let windowMetrics = [
-        "activeUsers", "active7DayUsers", "active28DayUsers", "crashAffectedUsers", "crashFreeUsersRate"
-    ]
+    static let windowMetrics = ["activeUsers", "crashAffectedUsers", "crashFreeUsersRate"]
     static let revenueMetrics = ["totalRevenue", "purchaseRevenue", "totalAdRevenue"]
     static let cohortDimensions = ["cohort", "cohortNthDay"]
 
     /// By stream: iOS 5 users with one crash, Android 4 without any. The property: 7 users.
     static func windowReport(byStream: Bool) -> Data {
         report(byStream ? ["streamId"] : [], windowMetrics, rows: byStream ? [
-            ([iosStream], ["5", "6", "9", "1", "0.8"]), ([androidStream], ["4", "4", "8", "0", "1"])
-        ] : [([], ["7", "8", "14", "1", "0.875"])])
+            ([iosStream], ["5", "1", "0.8"]), ([androidStream], ["4", "0", "1"])
+        ] : [([], ["7", "1", "0.875"])])
+    }
+
+    /// The 28 days, by stream: iOS 9 users, Android 8. The property: 14.
+    static func monthReport(byStream: Bool) -> Data {
+        report(byStream ? ["streamId"] : [], windowMetrics, rows: byStream ? [
+            ([iosStream], ["9", "1", "0.9"]), ([androidStream], ["8", "0", "1"])
+        ] : [([], ["14", "1", "0.93"])])
     }
 
     static func revenueReport(metadata: [String: Any] = ["currencyCode": "USD"]) -> Data {
@@ -133,11 +138,14 @@ enum FirebaseAnalyticsFixtures {
         }, metadata: thresholded.map { ["subjectToThresholding": $0] } ?? [:])
     }
 
+    /// The ranges, then the 28 days.
     static func scriptWindows(_ transport: ScriptedTransport, ranges: Int = 2) {
         for _ in 0 ..< ranges {
             transport.enqueue(path: reportPath, body: windowReport(byStream: true))
             transport.enqueue(path: reportPath, body: windowReport(byStream: false))
         }
+        transport.enqueue(path: reportPath, body: monthReport(byStream: true))
+        transport.enqueue(path: reportPath, body: monthReport(byStream: false))
     }
 
     static func scriptEvents(_ transport: ScriptedTransport, ranges: Int = 2) {

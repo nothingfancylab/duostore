@@ -11,7 +11,9 @@ extension FirebaseAnalyticsConnector {
     /// the next sync corrects that.
     static let cohortDaysAgo = (first: 35, last: 8)
 
-    static let windowMetrics = ["activeUsers", "active7DayUsers", "active28DayUsers", "crashAffectedUsers"]
+    /// Never a rolling metric such as `active28DayUsers`: beside one, and without `date`, Google works every metric
+    /// of the report out per day and adds the days up. The 7 and 28 days are ranges of their own instead.
+    static let windowMetrics = ["activeUsers", "crashAffectedUsers"]
     static let revenueMetrics = ["totalRevenue", "purchaseRevenue", "totalAdRevenue"]
 
     /// A range of the report with its first and last day.
@@ -30,7 +32,7 @@ extension FirebaseAnalyticsConnector {
             return AskedRange(name: preset.argumentName, first: first, last: last)
         }
         var detail = FirebaseDetail(lastDay: yesterday)
-        let (windowsState, windows) = try await softRead { try await self.windows(ranges) }
+        let (windowsState, windows) = try await softRead { try await self.windows(ranges, through: yesterday) }
         detail.windowsState = windowsState
         detail.windows = windows ?? []
         let (revenueState, revenue) = try await softRead { try await self.revenue(through: yesterday) }
@@ -46,25 +48,39 @@ extension FirebaseAnalyticsConnector {
         return detail
     }
 
-    /// Per range, one report by stream and one of the whole property: distinct users cannot be added up.
-    private func windows(_ ranges: [AskedRange]) async throws -> [AnalyticsWindow] {
-        var windows: [AnalyticsWindow] = []
-        for range in ranges {
+    /// Per range, and for the last 28 days, one report by stream and one of the whole property: distinct users cannot
+    /// be added up.
+    private func windows(_ ranges: [AskedRange], through last: Date) async throws -> [AnalyticsWindow] {
+        let month = AskedRange(name: "28D", first: last.addingTimeInterval(-86400 * 27), last: last)
+        var reports: [String: [GoogleAnalyticsClient.Report]] = [:]
+        for range in ranges + [month] {
             for dimensions in [["streamId"], []] {
-                let report = try await client.report(
+                try await reports[range.name, default: []].append(client.report(
                     property: propertyID, start: Self.dayText(range.first), end: Self.dayText(range.last),
                     dimensions: dimensions, metrics: Self.windowMetrics, optional: "crashFreeUsersRate"
-                )
-                windows += report.rows.map { row in
-                    AnalyticsWindow(
-                        range: range.name, lastDay: range.last, streamID: row.dimensions.first,
-                        users: row.metrics[0], users7Day: row.metrics[1], users28Day: row.metrics[2],
-                        crashAffected: row.metrics[3], crashFree: row.optional
+                ))
+            }
+        }
+        // `split` is 0 for the report by stream and 1 for the property's. Nobody was active without a row, unless
+        // Google withheld it.
+        let users = { (name: String, split: Int, streamID: String?) -> Double? in
+            guard let report = reports[name]?[split] else { return nil }
+            let row = report.rows.first { $0.dimensions.first == streamID }
+            return row?.metrics[0] ?? (report.isThresholded ? nil : 0)
+        }
+        return ranges.flatMap { range in
+            (reports[range.name] ?? []).enumerated().flatMap { split, report in
+                report.rows.map { row in
+                    let streamID = row.dimensions.first
+                    return AnalyticsWindow(
+                        range: range.name, lastDay: range.last, streamID: streamID, users: row.metrics[0],
+                        users7Day: users(DateRangePreset.last7Days.argumentName, split, streamID),
+                        users28Day: users(month.name, split, streamID),
+                        crashAffected: row.metrics[1], crashFree: row.optional
                     )
                 }
             }
         }
-        return windows
     }
 
     private func revenue(through last: Date) async throws -> GoogleAnalyticsClient.Report {

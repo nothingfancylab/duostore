@@ -139,7 +139,8 @@ extension LiveStore {
             hasOwnFigures = true
             notes.append(Self.crashesNeedCrashlytics)
             isLeftOut = audiences.contains { audience in
-                if case .value = Self.own(sections.windows, audience, \.streamID) { false } else { true }
+                guard case let .value(own) = Self.own(sections.windows, audience, \.streamID) else { return true }
+                return own.users7Day == nil || own.users28Day == nil
             }
         }
         if case let .value(retention) = sections.retention {
@@ -220,7 +221,10 @@ extension LiveStore {
         let absent = Availability<Double>.notAvailable(from: .firebaseAnalytics)
         let window = own(sections.windows, audience, \.streamID)
         let retention = own(sections.retention, audience, \.streamID)
-        var crashFree = window.flatMap { $0.crashFree.map { .value($0) } ?? absent }
+        let given = { (figure: KeyPath<AnalyticsWindow, Double?>) in
+            window.flatMap { $0[keyPath: figure].map { .value($0) } ?? absent }
+        }
+        var crashFree = given(\.crashFree)
         var crashAffected = window.map(\.crashAffected)
         let hasApp = switch audience {
         case let .property(hasApp): hasApp
@@ -239,9 +243,9 @@ extension LiveStore {
         }
         return [
             ReportFigure(id: "users", title: "Users", unit: .count, value: window.map(\.users)),
-            ReportFigure(id: "users7Day", title: "Users, last 7 days", unit: .count, value: window.map(\.users7Day)),
+            ReportFigure(id: "users7Day", title: "Users, last 7 days", unit: .count, value: given(\.users7Day)),
             ReportFigure(id: "users28Day", title: "Users, last 28 days", unit: .count,
-                         value: window.map(\.users28Day)),
+                         value: given(\.users28Day)),
             ReportFigure(id: "crashFreeUsers", title: "Crash-free users", unit: .fraction, value: crashFree),
             ReportFigure(id: "crashAffectedUsers", title: "Users with a crash", unit: .count, value: crashAffected),
             ReportFigure(id: "retentionDay1", title: "Day 1 retention", unit: .fraction, value: share(\.day1)),

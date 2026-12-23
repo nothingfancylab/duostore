@@ -2,8 +2,8 @@ import DuostoreCore
 import DuostoreFeatures
 import SwiftUI
 
-/// "Traffic and acquisition": one row per source, the top eight by downloads (by page views for rows from
-/// Apple's analytics reports), with "Show all N" when there are more. Where analytics reports are off or have
+/// "Traffic and acquisition": one row per source, the top eight by downloads (by product page views for
+/// rows from Apple's analytics reports), with "Show all N" when there are more. Where analytics reports are off or have
 /// no data yet, it says so in place, with the button that turns them on.
 struct TrafficTable: View {
     @Bindable var product: ProductModel
@@ -22,8 +22,7 @@ struct TrafficTable: View {
             }
             if snapshot.traffic.isEmpty {
                 if ProductModel.analyticsNotice(snapshot) == nil {
-                    CardNote(text: snapshot.analytics == nil
-                        ? "No traffic for this store filter." : "No product page views in this range.")
+                    CardNote(text: ProductModel.trafficNote(snapshot))
                 }
             } else if ProductModel.trafficCountsPageViews(snapshot.traffic) {
                 PageViewRows(product: product, rows: snapshot.traffic)
@@ -62,8 +61,8 @@ struct TrafficTable: View {
     }
 }
 
-/// Rows from Apple's analytics reports: page views per source type and their share. Revenue is not in
-/// those reports, so its column is left out instead of showing "Not available" on every row.
+/// Rows from Apple's analytics reports: product page views per source type and their share. Revenue is not
+/// in those reports, so its column is left out instead of showing "Not available" on every row.
 private struct PageViewRows: View {
     @Bindable var product: ProductModel
     let rows: [TrafficRow]

@@ -17,9 +17,26 @@ struct AnalyticsDisplayTests {
     @Test func aPageViewRowIsReadAsPageViewsOnly() {
         let row = TrafficRow(id: "s", source: "App Store search", downloads: 0,
                              netRevenue: .notAvailable(from: .appStoreConnect), share: 0.7, pageViews: 1234)
-        #expect(ProductModel.trafficSentence(row) == "1,234 page views, 70% of page views")
+        #expect(ProductModel.trafficSentence(row) == "1,234 product page views, 70% of them")
         #expect(row.measure == 1234)
         #expect(ProductModel.trafficCountsPageViews([row]))
+    }
+
+    @Test func theTrafficCardSaysNoneOnlyWhenThatIsKnown() {
+        func note(_ analytics: AnalyticsState?, _ value: Availability<Double>, _ types: [PageTypeViews]?) -> String {
+            ProductModel.trafficNote(ProductSnapshot(
+                app: Self.app, funnel: [FunnelStep(title: "Product page views", value: value, ofPrevious: nil)],
+                health: ReleaseHealth(current: nil, previous: nil, rows: []), traffic: [], countries: [],
+                reviewsWaiting: 0, provenance: [:], analytics: analytics, pageTypes: types
+            ))
+        }
+        let loaded = AnalyticsState.loaded(through: Self.date(11, 30))
+        let absent = Availability<Double>.notAvailable(from: .appStoreConnect)
+        let untyped = [PageTypeViews(pageType: "Not given", pageViews: 9, sources: [])]
+        #expect(note(nil, absent, nil) == "No traffic for this store filter.")
+        #expect(note(loaded, absent, nil) == "Apple’s reports do not cover this range.")
+        #expect(note(loaded, .value(0), []) == "No product page views in this range.")
+        #expect(note(loaded, absent, untyped) == "Apple’s reports do not say which page was viewed in this range.")
     }
 
     @Test func theCardsExplainEveryStateButLoaded() {

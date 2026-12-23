@@ -67,6 +67,16 @@ public extension ProductModel {
         rows.contains { $0.pageViews != nil }
     }
 
+    /// What the traffic card says without rows. "None" only when that is known.
+    nonisolated static func trafficNote(_ snapshot: ProductSnapshot) -> String {
+        guard snapshot.analytics != nil else { return "No traffic for this store filter." }
+        guard snapshot.pageTypes != nil else { return "Apple’s reports do not cover this range." }
+        if case .value = snapshot.funnel.first?.value {
+            return "No product page views in this range."
+        }
+        return "Apple’s reports do not say which page was viewed in this range."
+    }
+
     /// The analytics state a card explains in place of its numbers; nil when there is nothing to explain
     /// (no analytics for this app, or data is in hand).
     nonisolated static func analyticsNotice(_ snapshot: ProductSnapshot) -> AnalyticsState? {
@@ -81,8 +91,8 @@ public extension ProductModel {
     /// "2,131 downloads, net revenue $1,056, 20% of downloads".
     nonisolated static func trafficSentence(_ row: TrafficRow) -> String {
         if let pageViews = row.pageViews {
-            // A row from Apple's analytics reports: page views only, no money.
-            return "\(wholeNumber(pageViews)) page views, \(shareText(row.share)) of page views"
+            // A row from Apple's analytics reports: product page views only, no money.
+            return "\(wholeNumber(pageViews)) product page views, \(shareText(row.share)) of them"
         }
         return [
             "\(wholeNumber(row.downloads)) downloads",

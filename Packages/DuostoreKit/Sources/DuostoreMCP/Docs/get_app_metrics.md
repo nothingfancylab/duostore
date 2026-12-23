@@ -45,7 +45,7 @@ combines all apps into one state):
   product page another app opens), as Apple's own metric does; "Media view" and "Developer page" are not in it.
   "Not given" means Apple gave no page type, or the day was read by an earlier version of Duostore and Duostore has
   not been able to read its file again; while there are such views they are not counted and the "Downloads" step
-  has no ofPrevious.
+  has no ofPrevious. When none of the typed views is of the product page either, the step has no value.
 - coverage: null, or a sentence when only part of the range is covered (Apple keeps report files 35 days and has
   data only from the request on). Then page views, impressions and traffic count only the covered days.
 

@@ -191,7 +191,7 @@ public struct TrafficRow: Identifiable, Equatable, Sendable {
     public let netRevenue: Availability<Money>
     /// Share of the shown rows' downloads, 0...1; of their page views when `pageViews` is set.
     public let share: Double
-    /// Store page views from this source. When set, the row counts page views instead of downloads
+    /// Product page views from this source. When set, the row counts page views instead of downloads
     /// (Apple's analytics reports give no downloads by source here) and `downloads` is not a value.
     public let pageViews: Double?
 

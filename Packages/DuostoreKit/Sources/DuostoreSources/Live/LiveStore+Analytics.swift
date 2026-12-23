@@ -16,7 +16,7 @@ extension LiveStore {
 
     /// One app's figures over the days of a range that the files read cover.
     struct PageViewFigures {
-        /// Views of the product page; nil when every page view lacks its page type.
+        /// Views of the product page; nil when none is known and some page views lack their page type.
         let productPageViews: Double?
         /// Page views without a page type, any of which can be of the product page.
         let untypedViews: Double
@@ -60,9 +60,9 @@ extension LiveStore {
         let impressions = entries.filter { $0.event == .impression }.reduce(0) { $0 + $1.counts }
         let product = views.filter { Self.productPageTypes.contains($0.pageType?.lowercased() ?? "") }
         let untyped = views.filter { ($0.pageType ?? "").isEmpty }.reduce(0) { $0 + $1.counts }
-        let isUnknown = untyped > 0 && untyped == views.reduce(0) { $0 + $1.counts }
+        let productViews = product.reduce(0) { $0 + $1.counts }
         return PageViewFigures(
-            productPageViews: isUnknown ? nil : product.reduce(0) { $0 + $1.counts }, untypedViews: untyped,
+            productPageViews: productViews == 0 && untyped > 0 ? nil : productViews, untypedViews: untyped,
             impressions: impressions, sources: Self.ranked(product, by: \.sourceType).map { ($0.name, $0.views) },
             pageTypes: Self.pageTypeViews(views), covered: covered,
             startsLate: (days.first ?? first) < (covered.first ?? first),
@@ -156,7 +156,8 @@ extension LiveStore {
         return [
             ProvenanceRow(label: "Page views", text: "\(analyticsSource), event Page view, \(countedPages)"),
             ProvenanceRow(label: "Impressions", text: Format.count(figures.impressions) + " in the counted days"),
-            ProvenanceRow(label: "Page views to downloads", text: "Counted over the same days only")
+            ProvenanceRow(label: "Page views to downloads", text: figures.untypedViews > 0
+                ? "No share while some page views have no page type" : "Counted over the same days only")
         ] + untypedRows(figures) + coverageRows(figures)
     }
 

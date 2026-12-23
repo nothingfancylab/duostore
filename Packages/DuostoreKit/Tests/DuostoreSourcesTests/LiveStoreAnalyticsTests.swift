@@ -144,8 +144,13 @@ struct LiveStoreAnalyticsTests {
         // Any of the 5 views without a page type can be of a product page, so there is no share.
         #expect(product.funnel[1].ofPrevious == nil)
         #expect(product.provenance["funnel"]?.rows.contains(ProvenanceRow(
-            label: "Not counted", text: "5 page views without a page type"
+            label: "Page views to downloads", text: "No share while some page views have no page type"
         )) == true)
+        for card in ["funnel", "traffic"] {
+            #expect(product.provenance[card]?.rows.contains(ProvenanceRow(
+                label: "Not counted", text: "5 page views without a page type"
+            )) == true)
+        }
     }
 
     @Test func onlyProductPagesCountTowardsTheDownloadShare() async throws {
@@ -163,6 +168,9 @@ struct LiveStoreAnalyticsTests {
         let untyped = try await product(viewed: [(nil, 900)])
         #expect(untyped.funnel[0].value == .notAvailable(from: .appStoreConnect))
         #expect(untyped.traffic.isEmpty)
+        // No product page among the typed views, but the untyped ones can be: not zero.
+        let mixed = try await product(viewed: [("Media view", 900), (nil, 100)])
+        #expect(mixed.funnel[0].value == .notAvailable(from: .appStoreConnect))
     }
 
     /// 18 downloads and these page views, by page type, on Nov 30.

@@ -4,8 +4,6 @@ import Foundation
 
 /// An App Store Connect API key. Printing it never shows the key.
 public struct ASCCredentials: Codable, Equatable, Sendable {
-    public static let account = "appStoreConnect"
-
     public private(set) var issuerID: String
     public private(set) var keyID: String
     public private(set) var privateKeyPEM: String

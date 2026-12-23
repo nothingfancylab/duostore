@@ -29,21 +29,4 @@ public enum ASCMapping {
     public static func countryName(forTerritory code: String) -> String {
         Locale(identifier: "en_US").localizedString(forRegionCode: code) ?? code
     }
-
-    /// The newest version of each platform by `createdDate`, in order of first appearance of the platform.
-    public static func latestVersionPerPlatform(_ versions: [ASCVersion]) -> [ASCVersion] {
-        var order: [String] = []
-        var newest: [String: ASCVersion] = [:]
-        for version in versions {
-            if let current = newest[version.platform] {
-                if version.createdDate > current.createdDate {
-                    newest[version.platform] = version
-                }
-            } else {
-                order.append(version.platform)
-                newest[version.platform] = version
-            }
-        }
-        return order.compactMap { newest[$0] }
-    }
 }

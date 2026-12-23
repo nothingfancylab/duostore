@@ -97,8 +97,6 @@ enum Theme {
         static let card: CGFloat = 10
         /// Command palette and popovers.
         static let popover: CGFloat = 12
-        static let widget: CGFloat = 22
-        static let pill: CGFloat = 999
     }
 
     enum Space {
@@ -121,12 +119,10 @@ enum Theme {
 
     enum Size {
         static let navRow: CGFloat = 36
-        static let topBarControl: CGFloat = 36
         static let segmented: CGFloat = 32
         static let segmentedSmall: CGFloat = 28
         static let buttonSmall: CGFloat = 32
         static let buttonRegular: CGFloat = 36
-        static let input: CGFloat = 40
         static let rowCompact: CGFloat = 40
         static let rowRegular: CGFloat = 48
         static let statusDot: CGFloat = 8
@@ -146,8 +142,6 @@ enum Theme {
         static let bodyEmphasis = SwiftUI.Font.system(size: 13, weight: .semibold)
         static let bodyLineSpacing: CGFloat = 3
         static let pageTitle = SwiftUI.Font.system(size: 24, weight: .semibold)
-        /// Page heading on welcome-style screens.
-        static let pageTitleLarge = SwiftUI.Font.system(size: 28, weight: .semibold)
         static let kpiValue = SwiftUI.Font.system(size: 28, weight: .bold)
         static let cardTitle = SwiftUI.Font.system(size: 15, weight: .semibold)
         static let cardTitleLarge = SwiftUI.Font.system(size: 18, weight: .semibold)

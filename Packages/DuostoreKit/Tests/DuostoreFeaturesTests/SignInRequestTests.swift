@@ -52,6 +52,7 @@ struct SignInRequestTests {
         let app = app(with: StubMCP())
         let mcp = MCPModel(app: app, timeZone: .gmt)
         await mcp.load()
-        #expect(mcp.addByAddressLine == "claude mcp add --transport http duostore http://127.0.0.1:1/mcp")
+        #expect(mcp
+            .addByAddressLine(for: .claudeCode) == "claude mcp add --transport http duostore http://127.0.0.1:1/mcp")
     }
 }

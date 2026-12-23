@@ -177,11 +177,6 @@ public final class SourcesModel {
         }
     }
 
-    /// The row's button title: "Connect", "Fix", "Retry", or nil when it needs none.
-    public func rowAction(_ source: SourceStatus) -> String? {
-        action(source)?.title
-    }
-
     /// At most `chipLimit` names, then how many more.
     public static func chips(_ names: [String]) -> AppChipList {
         AppChipList(

@@ -74,10 +74,6 @@ struct ASCCredentialsTests {
         #expect(try JSONDecoder().decode(ASCCredentials.self, from: data) == credentials)
     }
 
-    @Test func accountNameIsStable() {
-        #expect(ASCCredentials.account == "appStoreConnect")
-    }
-
     @Test func reflectionDoesNotLeakTheKey() throws {
         let text = pem
         let lines = text.split(separator: "\n").dropFirst().dropLast().map(String.init)

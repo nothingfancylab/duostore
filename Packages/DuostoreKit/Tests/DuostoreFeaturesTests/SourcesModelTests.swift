@@ -61,12 +61,12 @@ struct SourcesModelTests {
         #expect(sources.hasLoaded)
     }
 
-    @Test func rowActions() async {
+    @Test func rowActionTitles() async {
         let (_, sources) = await loadedSources(.sample)
-        #expect(sources.rowAction(status(.revenueCat, .notConnected)) == "Connect")
-        #expect(sources.rowAction(status(.googlePlay, .needsAction)) == "Fix")
-        #expect(sources.rowAction(status(.adMob, .cached)) == "Retry")
-        #expect(sources.rowAction(status(.appStoreConnect, .synced)) == nil)
+        #expect(sources.action(status(.revenueCat, .notConnected))?.title == "Connect")
+        #expect(sources.action(status(.googlePlay, .needsAction))?.title == "Fix")
+        #expect(sources.action(status(.adMob, .cached))?.title == "Retry")
+        #expect(sources.action(status(.appStoreConnect, .synced))?.title == nil)
     }
 
     @Test func actionsAreTyped() async {

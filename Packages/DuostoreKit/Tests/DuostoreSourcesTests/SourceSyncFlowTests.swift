@@ -168,7 +168,7 @@ struct SourceSyncFlowTests {
         try await Task.sleep(for: .milliseconds(50))
         transport.release()
         await starting.value
-        let expected = fails ? SourceSentence.notAnswering : nil
+        let expected = fails ? SourceSentence.notAnswering(.appStoreConnect) : nil
         for caller in callers {
             #expect(await caller.value == expected)
         }

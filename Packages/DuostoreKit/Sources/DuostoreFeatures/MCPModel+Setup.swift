@@ -85,10 +85,5 @@ public extension MCPModel {
         }
     }
 
-    /// The Claude Code command, the first one "Add by address" shows.
-    var addByAddressLine: String {
-        addByAddressLine(for: .claudeCode) ?? ""
-    }
-
     static let tokenOnlyNote = "VS Code and Cursor cannot sign in this way: connect them with a token."
 }

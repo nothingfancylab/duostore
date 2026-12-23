@@ -46,7 +46,7 @@ struct SourceErrorTests {
     @Test func anyOtherErrorReadsAsNotAnswering() {
         #expect(SourceSentence
             .sentence(for: CancellationError()) == "App Store Connect is not answering. Try again later.")
-        #expect(SourceSentence.sentence(for: URLError(.badURL)) == SourceSentence.notAnswering)
+        #expect(SourceSentence.sentence(for: URLError(.badURL)) == SourceSentence.notAnswering(.appStoreConnect))
         #expect(SourceSentence.keychainRead == "Duostore could not read the key from the Keychain. Connect again.")
         #expect(SourceSentence.keychainSave == "Duostore could not save the key in the Keychain.")
     }

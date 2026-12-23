@@ -166,22 +166,18 @@ public extension ASCClient {
 // MARK: - Wire format
 
 struct AnalyticsRequestAttributes: Decodable, Sendable {
-    let accessType: String?
     let stoppedDueToInactivity: Bool?
 }
 
 struct AnalyticsReportAttributes: Decodable, Sendable {
     let name: String?
-    let category: String?
 }
 
 struct AnalyticsInstanceAttributes: Decodable, Sendable {
-    let granularity: String?
     let processingDate: String?
 }
 
 struct AnalyticsSegmentAttributes: Decodable, Sendable {
-    let checksum: String?
     let sizeInBytes: Int?
     let url: String?
 }

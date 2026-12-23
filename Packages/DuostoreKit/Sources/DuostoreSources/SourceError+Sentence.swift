@@ -102,7 +102,6 @@ public extension SourceError {
 
 /// Sentences for failures around a source that are not a `SourceError` case.
 public enum SourceSentence {
-    public static let notAnswering = notAnswering(.appStoreConnect)
     public static let keychainRead = "Duostore could not read the key from the Keychain. Connect again."
     public static let keychainSave = "Duostore could not save the key in the Keychain."
 

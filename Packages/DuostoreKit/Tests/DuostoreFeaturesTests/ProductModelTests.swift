@@ -109,7 +109,7 @@ struct ProductModelTests {
     @Test func funnelHasFourStepsWithFractionsOfThePrevious() async throws {
         let (_, product) = await loadedProduct(plumeroot)
         let snapshot = try #require(loaded(product.cards[.funnel]))
-        #expect(snapshot.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
+        #expect(snapshot.funnel.map(\.title) == ["Product page views", "Downloads", "Trial starts", "Paid"])
         #expect(snapshot.funnel.first?.ofPrevious == nil)
         for step in snapshot.funnel.dropFirst() {
             let fraction = try #require(step.ofPrevious)

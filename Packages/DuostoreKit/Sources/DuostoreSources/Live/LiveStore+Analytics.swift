@@ -9,13 +9,21 @@ extension LiveStore {
     static let analyticsPrivacy = "Apple leaves out rows from fewer than 5 users and adds a little noise, "
         + "so small numbers are approximate"
 
+    /// The page types that are the app's product page: in the App Store, and as the sheet another app opens. Apple's
+    /// own "Product Page Views" counts both. The others ("Media view", "Developer page") say nothing about how many
+    /// people saw the page they can download from.
+    private static let productPageTypes: Set<String> = ["product page", "store sheet"]
+
     /// One app's figures over the days of a range that the files read cover.
     struct PageViewFigures {
-        let pageViews: Double
+        /// Views of the product page; nil when every page view lacks its page type.
+        let productPageViews: Double?
+        /// Page views without a page type, any of which can be of the product page.
+        let untypedViews: Double
         let impressions: Double
-        /// Page views per source type, most first.
+        /// Product page views per source type, most first.
         let sources: [(name: String, views: Double)]
-        /// Page views per page type, most first.
+        /// All page views per page type, most first.
         let pageTypes: [PageTypeViews]
         /// The days of the range that are counted.
         let covered: [Date]
@@ -26,6 +34,12 @@ extension LiveStore {
 
         var isPartial: Bool {
             startsLate || endsEarly
+        }
+
+        /// The product page views a download share can be counted on; nil without any, and while some page views
+        /// lack their page type.
+        var shareBase: Double? {
+            untypedViews == 0 ? productPageViews.flatMap { $0 > 0 ? $0 : nil } : nil
         }
     }
 
@@ -44,9 +58,12 @@ extension LiveStore {
         let entries = analytics.entries.filter { shown.contains($0.day) }
         let views = entries.filter { $0.event == .pageView }
         let impressions = entries.filter { $0.event == .impression }.reduce(0) { $0 + $1.counts }
+        let product = views.filter { Self.productPageTypes.contains($0.pageType?.lowercased() ?? "") }
+        let untyped = views.filter { ($0.pageType ?? "").isEmpty }.reduce(0) { $0 + $1.counts }
+        let isUnknown = untyped > 0 && untyped == views.reduce(0) { $0 + $1.counts }
         return PageViewFigures(
-            pageViews: views.reduce(0) { $0 + $1.counts }, impressions: impressions,
-            sources: Self.ranked(views, by: \.sourceType).map { ($0.name, $0.views) },
+            productPageViews: isUnknown ? nil : product.reduce(0) { $0 + $1.counts }, untypedViews: untyped,
+            impressions: impressions, sources: Self.ranked(product, by: \.sourceType).map { ($0.name, $0.views) },
             pageTypes: Self.pageTypeViews(views), covered: covered,
             startsLate: (days.first ?? first) < (covered.first ?? first),
             endsEarly: (covered.last ?? last) < (days.last ?? last)
@@ -92,19 +109,21 @@ extension LiveStore {
         }
     }
 
-    /// The funnel of an App Store Connect app: page views from analytics, downloads from sales, and the share
-    /// of page views that became a download, over the covered days only and never above 1.
+    /// The funnel of an App Store Connect app: product page views from analytics, downloads from sales, and the
+    /// share of those views that became a download, over the covered days only and never above 1. There is no share
+    /// while some page views lack their page type.
     func appStoreFunnel(_ id: AppID, downloads: Double?, figures: PageViewFigures?) -> [FunnelStep] {
         let absent = Availability<Double>.notAvailable(from: .appStoreConnect)
         var ofPrevious: Double?
-        if let figures, downloads != nil, figures.pageViews > 0, let sales = snapshots[.appStoreConnect]?.sales {
+        let sales = snapshots[.appStoreConnect]?.sales
+        if downloads != nil, let sales, let figures, let views = figures.shareBase {
             let converted = Self.downloads(sales, apps: [id], days: figures.covered).reduce(0, +)
-            ofPrevious = min(1, converted / figures.pageViews)
+            ofPrevious = min(1, converted / views)
         }
         return [
             FunnelStep(
-                title: "Store page views",
-                value: figures.map { .value($0.pageViews) } ?? absent,
+                title: "Product page views",
+                value: figures?.productPageViews.map { .value($0) } ?? absent,
                 ofPrevious: nil
             ),
             FunnelStep(title: "Downloads", value: downloads.map { .value($0) } ?? absent, ofPrevious: ofPrevious),
@@ -113,14 +132,14 @@ extension LiveStore {
         ]
     }
 
-    /// Page views per source type, as traffic rows; empty without figures.
+    /// Product page views per source type, as traffic rows; empty without figures.
     static func trafficRows(_ figures: PageViewFigures?) -> [TrafficRow] {
-        guard let figures else { return [] }
+        guard let figures, let views = figures.productPageViews else { return [] }
         return figures.sources.map { source in
             TrafficRow(
                 id: "analytics-" + source.name.lowercased().replacingOccurrences(of: " ", with: "-"),
                 source: source.name, downloads: 0, netRevenue: .notAvailable(from: .appStoreConnect),
-                share: figures.pageViews > 0 ? source.views / figures.pageViews : 0,
+                share: views > 0 ? source.views / views : 0,
                 pageViews: source.views
             )
         }
@@ -135,10 +154,10 @@ extension LiveStore {
             return [ProvenanceRow(label: "Page views", text: text)]
         }
         return [
-            ProvenanceRow(label: "Page views", text: "\(analyticsSource), event Page view"),
+            ProvenanceRow(label: "Page views", text: "\(analyticsSource), event Page view, \(countedPages)"),
             ProvenanceRow(label: "Impressions", text: Format.count(figures.impressions) + " in the counted days"),
             ProvenanceRow(label: "Page views to downloads", text: "Counted over the same days only")
-        ] + coverageRows(figures)
+        ] + untypedRows(figures) + coverageRows(figures)
     }
 
     /// The traffic card's provenance for an App Store Connect app.
@@ -150,11 +169,19 @@ extension LiveStore {
             return Provenance(rows: [ProvenanceRow(label: "Source", text: text)])
         }
         return Provenance(rows: [
-            ProvenanceRow(label: "Source", text: "\(analyticsSource), page views by source type"),
+            ProvenanceRow(label: "Source", text: "\(analyticsSource), \(countedPages) by source type"),
             ProvenanceRow(label: "Impressions", text: Format.count(figures.impressions) + " in the counted days"),
             ProvenanceRow(label: "Range", text: query.range.title(lastDay: UTCDays.start(of: query.now))),
             ProvenanceRow(label: "Revenue", text: "Not available from App Store Connect")
-        ] + coverageRows(figures) + [ProvenanceRow(label: "Privacy", text: analyticsPrivacy)])
+        ] + untypedRows(figures) + coverageRows(figures) + [ProvenanceRow(label: "Privacy", text: analyticsPrivacy)])
+    }
+
+    private static let countedPages = "product pages and store sheets only"
+
+    private static func untypedRows(_ figures: PageViewFigures) -> [ProvenanceRow] {
+        guard figures.untypedViews > 0 else { return [] }
+        let views = Format.count(figures.untypedViews)
+        return [ProvenanceRow(label: "Not counted", text: "\(views) page views without a page type")]
     }
 
     private static func coverageRows(_ figures: PageViewFigures) -> [ProvenanceRow] {

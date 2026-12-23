@@ -41,16 +41,19 @@ combines all apps into one state):
 - pageTypes: the page views of the counted days split by the kind of App Store page viewed, or null when there are
   no page view figures for the range. Each is {pageType, pageViews, sources}: pageType is Apple's "Page Type" (such
   as "Product page", "Store sheet" or "No page"), and sources is [{source, pageViews}] for that page type alone. Both
-  lists are most first. The pageViews values add up to the "Store page views" funnel step. "Not given" means Apple
-  gave no page type, or the day was read by an earlier version of Duostore and Duostore has not been able to read
-  its file again. The page view total and the download share count every page type, so the share is not a product page conversion rate.
+  lists are most first. The "Product page views" funnel step counts only "Product page" and "Store sheet" (the
+  product page another app opens), as Apple's own metric does; "Media view" and "Developer page" are not in it.
+  "Not given" means Apple gave no page type, or the day was read by an earlier version of Duostore and Duostore has
+  not been able to read its file again; while there are such views they are not counted and the "Downloads" step
+  has no ofPrevious.
 - coverage: null, or a sentence when only part of the range is covered (Apple keeps report files 35 days and has
   data only from the request on). Then page views, impressions and traffic count only the covered days.
 
-With analytics loaded, the "Store page views" funnel step is the sum of page views, and the "Downloads" step's
-ofPrevious is first-time downloads divided by page views over the same covered days (at most 1).
+With analytics loaded, the "Product page views" funnel step is the sum of product page views, and the "Downloads" step's
+ofPrevious is first-time downloads divided by product page views over the same covered days (at most 1). People can
+also download from the search results without opening the page, so it is an indication, not an exact conversion rate.
 Traffic rows then come from the analytics reports: one per source type (such as "App Store search" or
-"Web referrer") with pageViews and share (of page views); their downloads is null, and netRevenue is
+"Web referrer") with pageViews and share, both of product page views; their downloads is null, and netRevenue is
 not_available_from_source. Apple leaves out rows from fewer than 5 users and adds a little noise, so small
 numbers are approximate.
 Release health values (current and previous) are display text in this version, not raw numbers; raw numbers follow in a later version.

@@ -23,7 +23,7 @@ struct TrafficTable: View {
             if snapshot.traffic.isEmpty {
                 if ProductModel.analyticsNotice(snapshot) == nil {
                     CardNote(text: snapshot.analytics == nil
-                        ? "No traffic for this store filter." : "No page views in this range.")
+                        ? "No traffic for this store filter." : "No product page views in this range.")
                 }
             } else if ProductModel.trafficCountsPageViews(snapshot.traffic) {
                 PageViewRows(product: product, rows: snapshot.traffic)
@@ -77,8 +77,8 @@ private struct PageViewRows: View {
     var body: some View {
         TableColumns(columns: Self.columns) {
             ColumnTitle("Source")
-            ColumnTitle("Page views", trailing: true)
-            ColumnTitle("Share of page views")
+            ColumnTitle("Product page views", trailing: true)
+            ColumnTitle("Share")
         }
         .padding(.horizontal, Theme.Space.rowHorizontal)
         .padding(.vertical, 8)

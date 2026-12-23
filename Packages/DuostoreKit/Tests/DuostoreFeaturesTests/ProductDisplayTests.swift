@@ -5,7 +5,7 @@ import Testing
 
 struct ProductDisplayTests {
     @Test func ofPreviousText() {
-        let first = FunnelStep(title: "Store page views", value: .value(100), ofPrevious: nil)
+        let first = FunnelStep(title: "Product page views", value: .value(100), ofPrevious: nil)
         #expect(ProductModel.ofPreviousText(first, isFirst: true) == nil)
         let later = FunnelStep(title: "Downloads", value: .value(31), ofPrevious: 0.31)
         #expect(ProductModel.ofPreviousText(later, isFirst: false) == "31% of previous")
@@ -20,8 +20,8 @@ struct ProductDisplayTests {
     @Test func funnelAccessibilityLabel() {
         let step = FunnelStep(title: "Downloads", value: .value(12480), ofPrevious: 0.31)
         #expect(ProductModel.funnelLabel(step, isFirst: false) == "Downloads: 12,480, 31% of previous")
-        let first = FunnelStep(title: "Store page views", value: .value(118_000), ofPrevious: nil)
-        #expect(ProductModel.funnelLabel(first, isFirst: true) == "Store page views: 118,000")
+        let first = FunnelStep(title: "Product page views", value: .value(118_000), ofPrevious: nil)
+        #expect(ProductModel.funnelLabel(first, isFirst: true) == "Product page views: 118,000")
         let off = FunnelStep(title: "Paid", value: .notConnected(.revenueCat), ofPrevious: nil)
         #expect(ProductModel.funnelLabel(off, isFirst: false) == "Paid: Not connected")
         let absent = FunnelStep(title: "Paid", value: .notAvailable(from: .appStoreConnect), ofPrevious: nil)

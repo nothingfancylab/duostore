@@ -97,7 +97,7 @@ extension LiveStore: MetricsRepository {
         provenance["funnel"] = provenance["funnel"].map { Provenance(rows: $0.rows + adsProvenance(id, query)) }
         let funnel = kind == .appStoreConnect
             ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
-            : ["Store page views", "Downloads", "Trial starts", "Paid"].map {
+            : ["Product page views", "Downloads", "Trial starts", "Paid"].map {
                 FunnelStep(title: $0, value: absent, ofPrevious: nil)
             }
         let (current, previous) = (app.listings.first?.version, snapshot.previousVersions[id])

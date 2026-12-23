@@ -67,7 +67,7 @@ extension DemoWorld {
 
     private func funnel(_ app: DemoApp, _ filter: StoreFilter, _ range: Range<Int>) -> [FunnelStep] {
         let steps = [
-            FunnelSource(title: "Store page views", value: \.pageViews, fromStore: true),
+            FunnelSource(title: "Product page views", value: \.pageViews, fromStore: true),
             FunnelSource(title: "Downloads", value: \.downloads, fromStore: true),
             FunnelSource(title: "Trial starts", value: \.trials, fromStore: false),
             FunnelSource(title: "Paid", value: \.paid, fromStore: false)

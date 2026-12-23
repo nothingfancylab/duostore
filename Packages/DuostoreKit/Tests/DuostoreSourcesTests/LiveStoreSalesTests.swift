@@ -102,7 +102,7 @@ struct LiveStoreSalesTests {
         #expect(pulse.map(\.downloads) == [.value(15), .value(1)])
         #expect(pulse.allSatisfy { $0.netRevenue == .waiting("Waiting for exchange rates") })
         let product = try await store.product(Self.first, query(.last7Days))
-        #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
+        #expect(product.funnel.map(\.title) == ["Product page views", "Downloads", "Trial starts", "Paid"])
         #expect(product.funnel.map(\.value) == [
             .notAvailable(from: .appStoreConnect), .value(15), .notAvailable(from: .appStoreConnect),
             .notAvailable(from: .appStoreConnect)

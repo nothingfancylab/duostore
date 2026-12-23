@@ -14,7 +14,8 @@ struct LiveStoreAnalyticsTests {
     }
 
     private static func views(_ dayOfMonth: Int, _ source: String, _ counts: Double) -> AnalyticsEntry {
-        AnalyticsEntry(day: day(11, dayOfMonth), event: .pageView, sourceType: source, counts: counts)
+        AnalyticsEntry(day: day(11, dayOfMonth), event: .pageView, sourceType: source, counts: counts,
+                       pageType: "Product page")
     }
 
     private static func download(_ dayOfMonth: Int, _ units: Decimal) -> SalesEntry {
@@ -51,7 +52,7 @@ struct LiveStoreAnalyticsTests {
 
     @Test func funnelHasPageViewsAndDownloadsOfThemOverTheCoveredDaysOnly() async throws {
         let product = try await store().product(Self.first, query(.last30Days))
-        #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
+        #expect(product.funnel.map(\.title) == ["Product page views", "Downloads", "Trial starts", "Paid"])
         #expect(product.funnel[0].value == .value(100))
         #expect(product.funnel[1].value == .value(70))
         // 20 downloads on covered days (Nov 20 is before the first file) over 100 page views.
@@ -103,6 +104,7 @@ struct LiveStoreAnalyticsTests {
             AnalyticsEntry(day: Self.day(11, 30), event: .pageView, sourceType: source, counts: counts, pageType: type)
         }
         let entries = [
+            view("Media view", "Unavailable", 900), view("Developer page", "App Store browse", 4),
             view(nil, "Unavailable", 2), view("Store sheet", "App Store search", 30),
             view("Product page", "Web referrer", 5), view("product page", "App Store search", 40),
             view("", "Web referrer", 3), view("Store sheet", "app store search", 10),
@@ -118,6 +120,9 @@ struct LiveStoreAnalyticsTests {
         ))
         let product = try await store.product(Self.first, query(.last7Days))
         #expect(product.pageTypes == [
+            PageTypeViews(pageType: "Media view", pageViews: 900, sources: [
+                .init(source: "Unavailable", pageViews: 900)
+            ]),
             PageTypeViews(pageType: "Product page", pageViews: 45, sources: [
                 .init(source: "App Store search", pageViews: 40), .init(source: "Web referrer", pageViews: 5)
             ]),
@@ -126,12 +131,52 @@ struct LiveStoreAnalyticsTests {
             ]),
             PageTypeViews(pageType: "Not given", pageViews: 5, sources: [
                 .init(source: "Web referrer", pageViews: 3), .init(source: "Unavailable", pageViews: 2)
+            ]),
+            PageTypeViews(pageType: "Developer page", pageViews: 4, sources: [
+                .init(source: "App Store browse", pageViews: 4)
             ])
         ])
-        #expect(product.funnel[0].value == .value(90))
-        #expect(product.funnel[1].ofPrevious == 0.2)
+        // Product pages in the App Store and, as a store sheet, in other apps.
+        #expect(product.funnel[0].value == .value(85))
         #expect(product.impressions == 900)
-        #expect(product.traffic.map(\.pageViews) == [80, 8, 2])
+        #expect(product.traffic.map(\.source) == ["App Store search", "Web referrer"])
+        #expect(product.traffic.map(\.pageViews) == [80, 5])
+        // Any of the 5 views without a page type can be of a product page, so there is no share.
+        #expect(product.funnel[1].ofPrevious == nil)
+        #expect(product.provenance["funnel"]?.rows.contains(ProvenanceRow(
+            label: "Not counted", text: "5 page views without a page type"
+        )) == true)
+    }
+
+    @Test func onlyProductPagesCountTowardsTheDownloadShare() async throws {
+        let product = try await product(viewed: [("Media view", 900), ("Product page", 60), ("Store sheet", 40)])
+        #expect(product.funnel[0].value == .value(100))
+        #expect(product.funnel[1].ofPrevious == 0.18)
+        #expect(product.provenance["funnel"]?.rows.contains { $0.label == "Not counted" } == false)
+    }
+
+    @Test func otherPagesOnlyAreNoProductPageViewsAndUntypedOnesAreUnknown() async throws {
+        let media = try await product(viewed: [("Media view", 900)])
+        #expect(media.funnel[0].value == .value(0))
+        #expect(media.funnel[1].ofPrevious == nil)
+        #expect(media.traffic.isEmpty)
+        let untyped = try await product(viewed: [(nil, 900)])
+        #expect(untyped.funnel[0].value == .notAvailable(from: .appStoreConnect))
+        #expect(untyped.traffic.isEmpty)
+    }
+
+    /// 18 downloads and these page views, by page type, on Nov 30.
+    private func product(viewed: [(type: String?, counts: Double)]) async throws -> ProductSnapshot {
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: SourceSnapshot(
+            apps: [AppSummary(id: Self.first, name: "Plumeroot", tint: .lime, listings: [], isPinned: true)],
+            sales: [Self.download(30, 18)], salesState: .loaded,
+            analytics: [Self.first: AppAnalytics(state: .loaded(through: Self.day(12, 1)), entries: viewed.map {
+                AnalyticsEntry(day: Self.day(11, 30), event: .pageView, sourceType: "App Store search",
+                               counts: $0.counts, pageType: $0.type)
+            }, firstDay: Self.day(11, 1), lastDay: Self.day(12, 1))]
+        ))
+        return try await store.product(Self.first, query(.last7Days))
     }
 
     @Test func withoutPageViewFiguresThereAreNoPageTypes() async throws {

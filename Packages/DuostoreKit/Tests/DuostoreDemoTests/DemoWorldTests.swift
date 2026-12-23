@@ -109,7 +109,7 @@ struct SampleScenarioTests {
 
     @Test func productShapes() async throws {
         let product = try await repos(.sample).metrics.product(AppID(rawValue: "plumeroot"), query())
-        #expect(product.funnel.map(\.title) == ["Store page views", "Downloads", "Trial starts", "Paid"])
+        #expect(product.funnel.map(\.title) == ["Product page views", "Downloads", "Trial starts", "Paid"])
         #expect(product.funnel[0].ofPrevious == nil)
         #expect(product.funnel.dropFirst().allSatisfy { ($0.ofPrevious ?? -1) >= 0 && ($0.ofPrevious ?? 2) <= 1 })
         #expect(Set(product.provenance.keys) == ["funnel", "health", "traffic", "countries", "productReviews"])

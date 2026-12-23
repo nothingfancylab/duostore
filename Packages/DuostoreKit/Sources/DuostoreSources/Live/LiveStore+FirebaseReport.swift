@@ -140,7 +140,7 @@ extension LiveStore {
             notes.append(Self.crashesNeedCrashlytics)
             isLeftOut = audiences.contains { audience in
                 guard case let .value(own) = Self.own(sections.windows, audience, \.streamID) else { return true }
-                return own.users7Day == nil || own.users28Day == nil
+                return own.users == nil || own.users7Day == nil || own.users28Day == nil
             }
         }
         if case let .value(retention) = sections.retention {
@@ -225,7 +225,7 @@ extension LiveStore {
             window.flatMap { $0[keyPath: figure].map { .value($0) } ?? absent }
         }
         var crashFree = given(\.crashFree)
-        var crashAffected = window.map(\.crashAffected)
+        var crashAffected = given(\.crashAffected)
         let hasApp = switch audience {
         case let .property(hasApp): hasApp
         case let .stream(stream): reportStore(ofPlatform: stream.platform) != nil
@@ -242,7 +242,7 @@ extension LiveStore {
             }
         }
         return [
-            ReportFigure(id: "users", title: "Users", unit: .count, value: window.map(\.users)),
+            ReportFigure(id: "users", title: "Users", unit: .count, value: given(\.users)),
             ReportFigure(id: "users7Day", title: "Users, last 7 days", unit: .count, value: given(\.users7Day)),
             ReportFigure(id: "users28Day", title: "Users, last 28 days", unit: .count,
                          value: given(\.users28Day)),

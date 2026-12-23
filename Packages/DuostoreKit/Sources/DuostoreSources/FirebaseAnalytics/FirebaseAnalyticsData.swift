@@ -62,12 +62,12 @@ public struct AnalyticsWindow: Equatable, Codable, Sendable {
     public let lastDay: Date
     /// Nil for Google's own figures of the whole property.
     public let streamID: String?
-    public let users: Double
-    /// The distinct users of the 7 and the 28 days ending on `lastDay`, whatever the range; nil when Google withheld
-    /// them, as it does for very small groups.
+    /// 0 when nobody was active; nil when Google withheld it, as it does for very small groups. So for the others.
+    public let users: Double?
+    /// The distinct users of the 7 and the 28 days ending on `lastDay`, whatever the range.
     public let users7Day: Double?
     public let users28Day: Double?
-    public let crashAffected: Double
+    public let crashAffected: Double?
     /// The share of users without a crash (0.98 is 98%); nil when Google gave no number, as without users.
     public let crashFree: Double?
 }

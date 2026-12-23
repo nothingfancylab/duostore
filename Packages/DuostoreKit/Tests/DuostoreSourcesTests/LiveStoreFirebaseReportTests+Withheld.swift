@@ -37,6 +37,19 @@ extension LiveStoreFirebaseReportTests {
         #expect(later.notes == Self.alwaysNotes + [Self.smallGroups])
     }
 
+    @Test func aRangeWithoutUsersStillHasThoseOfTheOtherDays() async throws {
+        var detail = Self.detail
+        detail.windows.removeAll { $0.streamID == "1002" }
+        detail.windows.append(AnalyticsWindow(range: "thisMonth", lastDay: Base.day(12, 3), streamID: "1002", users: 0,
+                                              users7Day: 3, users28Day: 6, crashAffected: 0, crashFree: nil))
+        let ember = try await report(Self.data(detail), app: Base.ember)
+        #expect(try value(ember.figures, "users") == .value(0))
+        #expect(try value(ember.figures, "users7Day") == .value(3))
+        #expect(try value(ember.figures, "users28Day") == .value(6))
+        #expect(try value(ember.figures, "crashFreeUsers") == Self.absent)
+        #expect(!ember.notes.contains(Self.smallGroups))
+    }
+
     @Test func withheldRollingUsersAreNotAvailableAndExplained() async throws {
         var detail = Self.detail
         detail.windows = detail.windows.map { window in

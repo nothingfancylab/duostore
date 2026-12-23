@@ -61,26 +61,31 @@ extension FirebaseAnalyticsConnector {
                 ))
             }
         }
-        // `split` is 0 for the report by stream and 1 for the property's. Nobody was active without a row, unless
-        // Google withheld it.
-        let users = { (name: String, split: Int, streamID: String?) -> Double? in
-            guard let report = reports[name]?[split] else { return nil }
-            let row = report.rows.first { $0.dimensions.first == streamID }
-            return row?.metrics[0] ?? (report.isThresholded ? nil : 0)
-        }
+        // Every stream that one of the reports has, so that a range nobody used keeps its other days.
+        let streams = Set(reports.values.flatMap { $0[0].rows.map(\.dimensions[0]) }).sorted()
         return ranges.flatMap { range in
-            (reports[range.name] ?? []).enumerated().flatMap { split, report in
-                report.rows.map { row in
-                    let streamID = row.dimensions.first
-                    return AnalyticsWindow(
-                        range: range.name, lastDay: range.last, streamID: streamID, users: row.metrics[0],
-                        users7Day: users(DateRangePreset.last7Days.argumentName, split, streamID),
-                        users28Day: users(month.name, split, streamID),
-                        crashAffected: row.metrics[1], crashFree: row.optional
-                    )
-                }
+            (streams + [nil]).map { streamID in
+                let own = { (name: String) in Self.row(of: streamID, in: reports[name] ?? []) }
+                let row = own(range.name)
+                return AnalyticsWindow(
+                    range: range.name, lastDay: range.last, streamID: streamID, users: row?.metrics[0],
+                    users7Day: own(DateRangePreset.last7Days.argumentName)?.metrics[0],
+                    users28Day: own(month.name)?.metrics[0],
+                    crashAffected: row?.metrics[1], crashFree: row?.optional
+                )
             }
         }
+    }
+
+    /// The row of a stream, or of the property when `streamID` is nil, in a range's two reports. Google gives none
+    /// when nobody was active, which is a row of zeros here, and none for a small group it withholds; then it says
+    /// that it may have, and there is no row here either.
+    private static func row(
+        of streamID: String?, in reports: [GoogleAnalyticsClient.Report]
+    ) -> GoogleAnalyticsClient.Row? {
+        guard let report = streamID == nil ? reports.last : reports.first else { return nil }
+        return report.rows.first { $0.dimensions.first == streamID }
+            ?? (report.isThresholded ? nil : .init(dimensions: [], metrics: windowMetrics.map { _ in 0 }))
     }
 
     private func revenue(through last: Date) async throws -> GoogleAnalyticsClient.Report {

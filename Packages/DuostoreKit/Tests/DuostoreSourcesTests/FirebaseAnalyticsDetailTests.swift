@@ -126,25 +126,40 @@ struct FirebaseAnalyticsDetailTests {
         ])
     }
 
-    /// A stream with users in the 30 days and none in the last 7 has no row for those: nobody, or withheld.
-    @Test func aStreamWithoutARowForTheLast7DaysHasNoUsersUnlessGoogleWithheldThem() async throws {
-        for (metadata, expected) in [([:], 0), (["subjectToThresholding": true], nil)] as [([String: Any], Double?)] {
-            let transport = ScriptedTransport()
-            Fixtures.scriptUsers(transport)
-            for dimensions in [["streamId"], []] {
-                transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report(
-                    dimensions, Fixtures.windowMetrics, rows: [], metadata: metadata
-                ))
-            }
-            Fixtures.scriptWindows(transport, ranges: 1)
-            transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
-            Fixtures.scriptEvents(transport)
-            Fixtures.scriptRetention(transport)
-            let windows = try await detail(transport).windows
-            #expect(windows.map(\.range) == ["30D", "30D", "30D"])
-            #expect(windows.map(\.users7Day) == [expected, expected, expected])
-            #expect(windows.map(\.users28Day) == [9, 8, 14])
-        }
+    /// Google gives no row for a stream nobody used in a range, nor for one it withholds. Only the report without the
+    /// row says which it is.
+    @Test(arguments: [false, true])
+    func aStreamWithoutARowHasNoUsersUnlessGoogleWithheldThem(isWithheld: Bool) async throws {
+        let transport = ScriptedTransport()
+        Fixtures.scriptUsers(transport)
+        // The last 7 days: Android has no row, and the property's own is there.
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report(
+            ["streamId"], Fixtures.windowMetrics, rows: [([Fixtures.iosStream], ["5", "1", "0.8"])],
+            metadata: isWithheld ? ["subjectToThresholding": true] : [:]
+        ))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.windowReport(byStream: false))
+        // The 30 days, then the 28, which have no iOS row.
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.windowReport(byStream: true))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.windowReport(byStream: false))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.report(
+            ["streamId"], Fixtures.windowMetrics, rows: [([Fixtures.androidStream], ["8", "0", "1"])],
+            metadata: isWithheld ? [:] : ["subjectToThresholding": true]
+        ))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.monthReport(byStream: false))
+        transport.enqueue(path: Fixtures.reportPath, body: Fixtures.revenueReport())
+        Fixtures.scriptEvents(transport)
+        Fixtures.scriptRetention(transport)
+        let windows = try await detail(transport).windows, last = try day("20261130")
+        let missing: Double? = isWithheld ? nil : 0, missingMonth: Double? = isWithheld ? 0 : nil
+        let ios = AnalyticsWindow(range: "7D", lastDay: last, streamID: Fixtures.iosStream, users: 5, users7Day: 5,
+                                  users28Day: missingMonth, crashAffected: 1, crashFree: 0.8)
+        // The range asked for has no row, and the 28 days are given all the same.
+        let android = AnalyticsWindow(range: "7D", lastDay: last, streamID: Fixtures.androidStream, users: missing,
+                                      users7Day: missing, users28Day: 8, crashAffected: missing, crashFree: nil)
+        let property = AnalyticsWindow(range: "7D", lastDay: last, streamID: nil, users: 7, users7Day: 7,
+                                       users28Day: 14, crashAffected: 1, crashFree: 0.875)
+        #expect(Array(windows.prefix(3)) == [ios, android, property])
+        #expect(windows.dropFirst(3).map(\.users7Day) == [5, missing, 7])
     }
 
     @Test func aRateWithoutANumberIsNoneButAnyOtherMetricMustHaveOne() async throws {
@@ -167,7 +182,7 @@ struct FirebaseAnalyticsDetailTests {
             let detail = try await detail(transport)
             #expect(states(detail) == [state, .loaded, .loaded, .loaded])
             #expect(detail.windows.first?.crashFree == nil)
-            #expect(detail.windows.count == (state == .loaded ? 5 : 0))
+            #expect(detail.windows.count == (state == .loaded ? 6 : 0))
         }
     }
 

@@ -9,7 +9,7 @@ One app's funnel, release health, traffic sources and countries.
 - docHash (string, required): from read_doc(topic: "get_app_metrics").
 - appId (string, required): an id from list_apps. An unknown id is the error "Unknown app."
 - range (string, optional): "7D", "30D" or "thisMonth". Default "30D".
-- store (string, optional): "all", "appStore" or "googlePlay". Default "all". The funnel, traffic, countries, analytics and release health of an app on both stores are its App Store figures, so with "googlePlay" they are not_available_from_source, empty or null; Google Play's own installs, rating and crashes are in get_source_report (source "googlePlay", with this appId).
+- store (string, optional): "all", "appStore" or "googlePlay". Default "all". The funnel, traffic, countries, analytics and release health of an App Store app, also of one on both stores, are its App Store figures, so with "googlePlay" they are not_available_from_source, empty or null; Google Play's own installs, rating and crashes are in get_source_report (source "googlePlay", with this appId).
 
 ## Returns
 

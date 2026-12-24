@@ -41,6 +41,8 @@ public final class ProductModel {
         public let store: StoreFilter
         public let range: DateRangePreset
         public let overrides: [CardID: StoreFilter]
+        /// The stores of the app, once known: they decide what a filter shows (`topFilter`).
+        public let stores: [Store]
     }
 
     public init(app: AppModel, id: AppID) {
@@ -54,7 +56,8 @@ public final class ProductModel {
             revision: app.dataRevision,
             store: app.storeFilter,
             range: app.range,
-            overrides: app.cardOverrides.filter { Self.cards.contains($0.key) && $0.key != .productReviews }
+            overrides: app.cardOverrides.filter { Self.cards.contains($0.key) && $0.key != .productReviews },
+            stores: stores
         )
     }
 
@@ -69,7 +72,7 @@ public final class ProductModel {
         var queries: [StoreFilter: MetricQuery] = [:]
         var filters: [CardID: StoreFilter] = [:]
         for card in Self.cards {
-            let filter = Self.filter(for: card, in: app)
+            let filter = filter(for: card)
             filters[card] = filter
             if queries[filter] == nil {
                 var query = app.query(for: card)
@@ -77,7 +80,7 @@ public final class ProductModel {
                 queries[filter] = query
             }
         }
-        let top = app.storeFilter
+        let top = topFilter
         if queries[top] == nil {
             var query = queries.values.first ?? app.query(for: .funnel)
             query.store = top
@@ -113,9 +116,22 @@ public final class ProductModel {
         app.storeFilter
     }
 
-    /// A card's store filter: its effective filter, except the Reviews card (see `reviewsFilter`).
-    public static func filter(for card: CardID, in app: AppModel) -> StoreFilter {
-        card == .productReviews ? reviewsFilter(app) : app.effectiveFilter(for: card)
+    private var stores: [Store] {
+        guard case let .loaded(apps) = app.apps else { return [] }
+        return apps.first { $0.id == id }?.stores ?? []
+    }
+
+    /// The top filter, or every store for an app that is on none of the filter's: its page shows the store it
+    /// is on, since its cards have no store control to change to it.
+    private var topFilter: StoreFilter {
+        let filter = app.storeFilter
+        return stores.isEmpty || stores.contains(where: filter.includes) ? filter : .all
+    }
+
+    /// A card's store filter: the choice made on the card, else the page's. The Reviews card has its own rule
+    /// (see `reviewsFilter`).
+    func filter(for card: CardID) -> StoreFilter {
+        card == .productReviews ? Self.reviewsFilter(app) : app.cardOverrides[card] ?? topFilter
     }
 
     /// Opens All reviews filtered to this app.

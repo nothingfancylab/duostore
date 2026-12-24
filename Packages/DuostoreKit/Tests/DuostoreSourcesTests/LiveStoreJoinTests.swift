@@ -141,6 +141,19 @@ struct LiveStoreJoinTests {
         #expect(play.provenance["funnel"]?.rows.first?.text == "Not available from Google Play")
     }
 
+    /// Over MCP too, App Store numbers are never the answer to a question about Google Play.
+    @Test func anAppStoreOnlyAppHasNothingUnderGooglePlay() async throws {
+        let store = LiveStore()
+        await store.replace(.appStoreConnect, with: Self.appStore())
+        let play = try await store.product(
+            Self.appStoreID, MetricQuery(store: .only(.googlePlay), range: .last7Days, now: Self.now)
+        )
+        #expect(play.funnel.prefix(2).allSatisfy { $0.value == .notAvailable(from: .googlePlay) })
+        #expect(play.health.current == nil && play.analytics == nil && play.countries.isEmpty)
+        let own = try await store.product(Self.appStoreID, MetricQuery(store: .all, range: .last7Days, now: Self.now))
+        #expect(own.health.current == "3.0")
+    }
+
     @Test func aGooglePlayNameFoundEarlierIsKeptWhenTheSourceGivesOnlyThePackage() async {
         let store = LiveStore()
         await store.replace(.googlePlay, with: Self.play(name: "Pebble Moss"))

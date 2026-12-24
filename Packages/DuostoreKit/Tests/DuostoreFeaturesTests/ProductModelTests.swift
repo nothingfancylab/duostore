@@ -106,6 +106,36 @@ private func replacingProductMetrics(_ app: AppModel, _ make: (any MetricsReposi
 
 @MainActor
 struct ProductModelTests {
+    /// Its cards have no store control, so a page of "not available" could not be changed from the page.
+    @Test func anAppThatIsNotOnTheChosenStoreShowsItsOwn() async throws {
+        let app = AppModel(scenario: .sample, clock: { fixedNow })
+        await app.reload()
+        guard case let .loaded(apps) = app.apps else {
+            Issue.record("apps are not loaded")
+            return
+        }
+        let single = try #require(apps.first { $0.stores == [.googlePlay] })
+        let metrics = CountingProductMetrics(inner: app.repositories.metrics)
+        replacingProductMetrics(app) { _ in metrics }
+        app.storeFilter = .only(.appStore)
+        let product = ProductModel(app: app, id: single.id)
+        await product.load()
+        // The Reviews card follows the top filter, like All reviews; every other card and the header do not.
+        #expect(Set(metrics.calls) == [.all, .only(.appStore)])
+        #expect(try #require(loaded(product.cards[.funnel])).funnel.first?.value != .value(0))
+        #expect(try #require(loaded(product.snapshot)).funnel.first?.value != .value(0))
+
+        // A choice made on the card itself is kept, and an app on both stores follows the top filter.
+        app.setOverride(.all, for: .funnel)
+        #expect(product.filter(for: .funnel) == .all)
+        app.storeFilter = .all
+        app.setOverride(.only(.appStore), for: .funnel)
+        #expect(product.filter(for: .funnel) == .only(.appStore))
+        app.storeFilter = .only(.appStore)
+        let joined = try #require(apps.first { $0.stores.count == 2 })
+        #expect(ProductModel(app: app, id: joined.id).filter(for: .traffic) == .only(.appStore))
+    }
+
     @Test func funnelHasFourStepsWithFractionsOfThePrevious() async throws {
         let (_, product) = await loadedProduct(plumeroot)
         let snapshot = try #require(loaded(product.cards[.funnel]))

@@ -15,7 +15,7 @@ struct UsageCard: View {
         if case let .loaded(snapshot) = product.snapshot, !snapshot.usageStreams.isEmpty {
             Card(padded: false) {
                 CardHeader(title: "Usage", overrideText: nil) {
-                    DataSourceButton(Self.provenance(product.app))
+                    DataSourceButton(Self.provenance(product))
                 }
                 VStack(spacing: 0) {
                     headerRow
@@ -77,14 +77,14 @@ struct UsageCard: View {
     }
 
     @MainActor
-    private static func provenance(_ app: AppModel) -> Provenance {
+    private static func provenance(_ product: ProductModel) -> Provenance {
         Provenance(rows: [
             ProvenanceRow(
                 label: "Source",
                 text: "Firebase Analytics, the data streams with this app’s bundle ID or package name"
             ),
-            ProvenanceRow(label: "Stores", text: app.storeFilter.topBarLabel),
-            ProvenanceRow(label: "Range", text: app.range.longLabel),
+            ProvenanceRow(label: "Stores", text: product.topFilter.topBarLabel),
+            ProvenanceRow(label: "Range", text: product.app.range.longLabel),
             ProvenanceRow(label: "Days", text: "The property’s own reporting days, up to yesterday")
         ])
     }

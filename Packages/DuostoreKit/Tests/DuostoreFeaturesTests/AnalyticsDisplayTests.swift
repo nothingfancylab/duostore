@@ -51,11 +51,11 @@ struct AnalyticsDisplayTests {
             ))
         }
         let days = Self.date(11, 3) ... Self.date(11, 28)
-        #expect(note(days, share: 0.2) == "Page views and the share of them cover Nov 3–Nov 28 only. "
-            + "Downloads cover the whole range.")
-        #expect(note(days, share: nil) == "Page views cover Nov 3–Nov 28 only. Downloads cover the whole range.")
+        #expect(note(days, share: 0.2) == "Page views and the share of them cover Nov 3–Nov 28 only, "
+            + "not the whole range.")
+        #expect(note(days, share: nil) == "Page views cover Nov 3–Nov 28 only, not the whole range.")
         #expect(note(Self.date(11, 3) ... Self.date(11, 3), share: nil)
-            == "Page views cover Nov 3 only. Downloads cover the whole range.")
+            == "Page views cover Nov 3 only, not the whole range.")
         #expect(note(nil, share: 0.2) == nil)
         #expect(note(days, views: .notAvailable(from: .appStoreConnect), share: nil) == nil)
     }

@@ -106,6 +106,16 @@ private func replacingProductMetrics(_ app: AppModel, _ make: (any MetricsReposi
 
 @MainActor
 struct ProductModelTests {
+    @Test func thePageFilterNeedsAnAppThatIsKnown() {
+        let play = StoreFilter.only(.googlePlay)
+        #expect(ProductModel.pageFilter(play, stores: nil) == play)
+        #expect(ProductModel.pageFilter(play, stores: [.appStore, .googlePlay]) == play)
+        #expect(ProductModel.pageFilter(play, stores: [.appStore]) == .all)
+        // An App Store app without a version Duostore can show.
+        #expect(ProductModel.pageFilter(play, stores: []) == .all)
+        #expect(ProductModel.pageFilter(.all, stores: []) == .all)
+    }
+
     /// Its cards have no store control, so a page of "not available" could not be changed from the page.
     @Test func anAppThatIsNotOnTheChosenStoreShowsItsOwn() async throws {
         let app = AppModel(scenario: .sample, clock: { fixedNow })

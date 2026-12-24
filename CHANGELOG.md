@@ -48,7 +48,7 @@ All notable changes to this project are documented here. The format is based on 
 
 ### Fixed
 
-- The app page and `get_app_metrics` follow the store choice: under Google Play, an app on both stores no longer shows its App Store funnel, countries, traffic, versions and rating, and its ad revenue and active users are that store's. The page of an app that is not on the chosen store shows the store it is on.
+- The app page and `get_app_metrics` follow the store choice: under Google Play, an app on both stores no longer shows its App Store funnel, countries, traffic, versions and rating, and its ad revenue and active users are that store's. The page of an app that is not on the chosen store shows the store it is on; its Reviews card keeps following the store choice.
 - The app page says which days the page views and the share of them cover when Apple's reports cover only part of the range, shows small averages with a decimal, says why the countries card is empty, and no longer leaves the space under the funnel empty.
 - Net revenue over a range that runs past Google Play's earnings reports says through which day Google Play is in it.
 - The "Active subscribers" tile no longer offers a store choice that changed nothing: RevenueCat gives the figure for its whole project. In the pulse table a figure that waits for a report says "Waiting" instead of looking like it is loading.

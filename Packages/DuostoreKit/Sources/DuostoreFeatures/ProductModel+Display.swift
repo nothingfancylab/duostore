@@ -37,7 +37,7 @@ public extension ProductModel {
         let last = Format.shortDate(days.upperBound, now: days.upperBound, timeZone: .gmt)
         let hasShare = snapshot.funnel.dropFirst().first?.ofPrevious != nil
         return "\(hasShare ? "Page views and the share of them" : "Page views") cover "
-            + "\(first == last ? first : "\(first)–\(last)") only. Downloads cover the whole range."
+            + "\(first == last ? first : "\(first)–\(last)") only, not the whole range."
     }
 
     /// "31% of previous" (one decimal when it is not zero, as in "7.5%"); "—" when a later step has
@@ -139,7 +139,7 @@ public extension ProductModel {
         }
         guard case let .value(count) = downloads else { return availabilityText(downloads) }
         // The rows carry amounts, so they wait for the rates.
-        return count > 0 ? "Waiting for exchange rates." : "No downloads or revenue in this range."
+        return count > 0 ? "Waiting for exchange rates." : "No downloads in this range."
     }
 
     /// "11.2%"; "—" when the source does not say.

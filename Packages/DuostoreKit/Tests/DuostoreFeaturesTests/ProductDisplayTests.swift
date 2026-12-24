@@ -21,7 +21,7 @@ struct ProductDisplayTests {
         func note(_ downloads: Availability<Double>) -> String {
             ProductModel.countriesNote(Self.snapshot(downloads: downloads))
         }
-        #expect(note(.value(0)) == "No downloads or revenue in this range.")
+        #expect(note(.value(0)) == "No downloads in this range.")
         // Downloads without rows: the amounts, and so the rows, wait for exchange rates.
         #expect(note(.value(4)) == "Waiting for exchange rates.")
         #expect(note(.notAvailable(from: .googlePlay)) == "Not available from Google Play")

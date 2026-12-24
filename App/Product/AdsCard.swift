@@ -14,7 +14,7 @@ struct AdsCard: View {
         if case let .loaded(snapshot) = product.snapshot, let ads = snapshot.ads {
             Card(padded: false) {
                 CardHeader(title: "Ad revenue", overrideText: nil) {
-                    DataSourceButton(Self.provenance(product.app))
+                    DataSourceButton(Self.provenance(product))
                 }
                 VStack(spacing: 0) {
                     row("Estimated earnings", identifier: "product.ads.earnings") {
@@ -57,11 +57,11 @@ struct AdsCard: View {
     }
 
     @MainActor
-    private static func provenance(_ app: AppModel) -> Provenance {
+    private static func provenance(_ product: ProductModel) -> Provenance {
         Provenance(rows: [
             ProvenanceRow(label: "Source", text: "AdMob, the ad apps linked to this app"),
-            ProvenanceRow(label: "Stores", text: app.storeFilter.topBarLabel),
-            ProvenanceRow(label: "Range", text: app.range.longLabel)
+            ProvenanceRow(label: "Stores", text: product.topFilter.topBarLabel),
+            ProvenanceRow(label: "Range", text: product.app.range.longLabel)
         ])
     }
 }

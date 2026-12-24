@@ -42,7 +42,7 @@ public final class ProductModel {
         public let range: DateRangePreset
         public let overrides: [CardID: StoreFilter]
         /// The stores of the app, once known: they decide what a filter shows (`topFilter`).
-        public let stores: [Store]
+        public let stores: [Store]?
     }
 
     public init(app: AppModel, id: AppID) {
@@ -116,16 +116,22 @@ public final class ProductModel {
         app.storeFilter
     }
 
-    private var stores: [Store] {
-        guard case let .loaded(apps) = app.apps else { return [] }
-        return apps.first { $0.id == id }?.stores ?? []
+    /// The stores the app is on; nil while the app is not known.
+    private var stores: [Store]? {
+        guard case let .loaded(apps) = app.apps else { return nil }
+        return apps.first { $0.id == id }?.stores
     }
 
-    /// The top filter, or every store for an app that is on none of the filter's: its page shows the store it
-    /// is on, since its cards have no store control to change to it.
-    private var topFilter: StoreFilter {
-        let filter = app.storeFilter
-        return stores.isEmpty || stores.contains(where: filter.includes) ? filter : .all
+    /// The store filter of the page: the top filter, unless the app is on none of its stores.
+    public var topFilter: StoreFilter {
+        Self.pageFilter(app.storeFilter, stores: stores)
+    }
+
+    /// Every store for an app that is on none of the filter's: its page shows the store it is on, since its
+    /// cards have no store control to change to it. An app can be known without a store (no version yet).
+    nonisolated static func pageFilter(_ filter: StoreFilter, stores: [Store]?) -> StoreFilter {
+        guard let stores, !stores.contains(where: filter.includes) else { return filter }
+        return .all
     }
 
     /// A card's store filter: the choice made on the card, else the page's. The Reviews card has its own rule

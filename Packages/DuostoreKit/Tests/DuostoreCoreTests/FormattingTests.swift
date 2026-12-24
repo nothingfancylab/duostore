@@ -47,6 +47,10 @@ struct FormattingTests {
     }
 
     @Test func countFormatting() {
+        #expect(Format.average(1.34) == "1.3")
+        #expect(Format.average(0) == "0" && Format.average(3) == "3")
+        #expect(Format.average(99.96) == "100" && Format.average(1234.5) == "1,235")
+        #expect(Format.average(.nan) == "—")
         #expect(Format.count(0) == "0")
         #expect(Format.count(-0.0) == "0")
         #expect(Format.count(1234) == "1,234")

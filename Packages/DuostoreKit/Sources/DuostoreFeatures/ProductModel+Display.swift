@@ -11,14 +11,34 @@ public extension ProductModel {
 
     private nonisolated static let locale = Locale(identifier: "en_US")
 
-    /// Under the Ad revenue card's figures.
+    /// Under the Usage card's rows.
     nonisolated static let usageNote = "Active a day is the average of each day’s distinct active users. "
         + "Streams are not added up: a person can use both. Google Analytics can still change the last 3 days."
 
+    /// Under the Ad revenue card's figures.
     nonisolated static let adsNote = "Estimated by AdMob; it can still change them for a few days. "
         + "They show beside net revenue, never added to it."
 
+    // MARK: Layout
+
+    /// True when the ad revenue or usage card makes the column beside the funnel tall: the traffic card then
+    /// goes under the funnel instead of leaving that space empty.
+    nonisolated static func trafficGoesUnderFunnel(_ snapshot: ProductSnapshot?) -> Bool {
+        guard let snapshot else { return false }
+        return snapshot.ads != nil || !snapshot.usageStreams.isEmpty
+    }
+
     // MARK: Funnel
+
+    /// Which days the page views count when that is only part of the range; nil when there is nothing to say.
+    nonisolated static func funnelNote(_ snapshot: ProductSnapshot) -> String? {
+        guard let days = snapshot.pageViewDays, case .value? = snapshot.funnel.first?.value else { return nil }
+        let first = Format.shortDate(days.lowerBound, now: days.upperBound, timeZone: .gmt)
+        let last = Format.shortDate(days.upperBound, now: days.upperBound, timeZone: .gmt)
+        let hasShare = snapshot.funnel.dropFirst().first?.ofPrevious != nil
+        return "\(hasShare ? "Page views and the share of them" : "Page views") cover "
+            + "\(first == last ? first : "\(first)–\(last)") only. Downloads cover the whole range."
+    }
 
     /// "31% of previous" (one decimal when it is not zero, as in "7.5%"); "—" when a later step has
     /// no fraction; nil under the first step.
@@ -111,6 +131,16 @@ public extension ProductModel {
     }
 
     // MARK: Countries
+
+    /// What the countries card says without rows: why there are none.
+    nonisolated static func countriesNote(_ snapshot: ProductSnapshot) -> String {
+        guard let downloads = snapshot.funnel.first(where: { $0.title == "Downloads" })?.value else {
+            return "No countries for this store filter."
+        }
+        guard case let .value(count) = downloads else { return availabilityText(downloads) }
+        // The rows carry amounts, so they wait for the rates.
+        return count > 0 ? "Waiting for exchange rates." : "No downloads or revenue in this range."
+    }
 
     /// "11.2%"; "—" when the source does not say.
     nonisolated static func toPaidText(_ fraction: Double?) -> String {

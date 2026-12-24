@@ -275,6 +275,9 @@ public struct ProductSnapshot: Equatable, Sendable {
     public let impressions: Double?
     /// The page views of those days per page type, most first; nil when there are no page view figures.
     public let pageTypes: [PageTypeViews]?
+    /// The first and last UTC day the page views count, when that is only part of the range; nil when they count
+    /// all of it and when there are none. Downloads always count the whole range.
+    public let pageViewDays: ClosedRange<Date>?
     /// The users of the analytics stream matched to this app over the range; nil when there is none.
     public let usage: StreamUsage?
     /// Every analytics stream matched to this app that the store filter shows, over the range: an app on both
@@ -296,9 +299,11 @@ public struct ProductSnapshot: Equatable, Sendable {
         usage: StreamUsage? = nil,
         usageStreams: [StreamUsage] = [],
         ads: AdRevenue? = nil,
-        pageTypes: [PageTypeViews]? = nil
+        pageTypes: [PageTypeViews]? = nil,
+        pageViewDays: ClosedRange<Date>? = nil
     ) {
         self.pageTypes = pageTypes
+        self.pageViewDays = pageViewDays
         self.ads = ads
         self.usage = usage
         self.usageStreams = usageStreams

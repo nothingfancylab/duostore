@@ -9,7 +9,7 @@ One app's funnel, release health, traffic sources and countries.
 - docHash (string, required): from read_doc(topic: "get_app_metrics").
 - appId (string, required): an id from list_apps. An unknown id is the error "Unknown app."
 - range (string, optional): "7D", "30D" or "thisMonth". Default "30D".
-- store (string, optional): "all", "appStore" or "googlePlay". Default "all".
+- store (string, optional): "all", "appStore" or "googlePlay". Default "all". The funnel, traffic, countries, analytics and release health of an app on both stores are its App Store figures, so with "googlePlay" they are not_available_from_source, empty or null; Google Play's own installs, rating and crashes are in get_source_report (source "googlePlay", with this appId).
 
 ## Returns
 
@@ -19,17 +19,17 @@ data.countries (country, downloads, netRevenue, toPaid), data.reviewsWaiting (re
 
 ## Users (Firebase Analytics)
 
-data.usage is null unless Firebase Analytics is connected and one of the property's data streams measures this app (an App Store app by its bundle ID, a Google Play app by its package name). Otherwise it is one stream as in get_overview's data.usage.streams: daily active users over the range (never added up across days), their average, and new users and sessions summed over the range. For an app on both stores it is the iOS stream, whatever the store parameter.
+data.usage is null unless Firebase Analytics is connected and one of the property's data streams measures this app (an App Store app by its bundle ID, a Google Play app by its package name). Otherwise it is one stream as in get_overview's data.usage.streams: daily active users over the range (never added up across days), their average, and new users and sessions summed over the range. For an app on both stores it is the iOS stream with "all", else the stream of the store asked for.
 data.usageStreams is every stream that measures this app and that the store parameter shows, each in that same shape, iOS first: an app on both stores has its iOS and its Android stream with "all", one of them with "appStore" or "googlePlay". It is empty when there is none. Active users are never added up across streams: the same person can use both.
 The release health "Adoption" row is the share of the last 7 days' active users of that stream on the current and on the previous version, as display text such as "75%"; someone who updated in those days counts on both versions. It is {"value": null, "reason": "not_connected", "source": "firebaseAnalytics"} without Firebase Analytics, and not_available_from_source when no stream matches the app, the stream had no users, or the version is not known (Google Play apps have no version in this version).
 
 ## Ad earnings (AdMob)
 
-data.ads is null unless AdMob is connected and one of the AdMob account's apps is linked to this app (an App Store app by its App Store ID, a Google Play app by its package name). Otherwise it is {earnings, impressions, estimated} over the range, as in get_overview's data.ads apps: earnings in the display currency, estimated always true. It is never part of net revenue.
+data.ads is null unless AdMob is connected and one of the AdMob account's apps is linked to this app (an App Store app by its App Store ID, a Google Play app by its package name). Otherwise it is {earnings, impressions, estimated} over the range, as in get_overview's data.ads apps: earnings in the display currency, estimated always true. With "all" it adds the iOS and the Android app; "appStore" and "googlePlay" count that store's app only, and it is null when none is linked there. It is never part of net revenue.
 
 ## Analytics reports (App Store apps)
 
-data.analytics is null for an app that is not on App Store Connect and for sample data. Otherwise it is
+data.analytics is null for an app that is not on App Store Connect, with store "googlePlay" and for sample data. Otherwise it is
 {state, sentence, requested, through, canRequest, impressions, pageTypes, coverage}, about this app alone (list_sources
 combines all apps into one state):
 - state: "notRequested" (analytics reports are off for this app), "waiting" (requested, no data yet; requested is

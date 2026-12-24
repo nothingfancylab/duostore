@@ -66,13 +66,13 @@ extension LiveStore: MetricsRepository {
     /// A joined Google Play app's package name opens the app it is shown as.
     public func product(_ asked: AppID, _ query: MetricQuery) async throws -> ProductSnapshot {
         let id = shownID(asked)
-        guard let kind = sourceKind(of: id), let snapshot = snapshots[kind],
+        guard let own = sourceKind(of: id), let snapshot = snapshots[own],
               let app = allApps.first(where: { $0.id == id })
         else { throw RepositoryError.unknownApp(asked) }
+        // Under Google Play an App Store app has none of its App Store figures, as on the overview.
+        let kind = own == .appStoreConnect && !query.store.includes(.appStore) ? .googlePlay : own
         let absent = Availability<Double>.notAvailable(from: kind)
-        // The App Store has the app's sales whatever the store filter says.
-        let appStore = MetricQuery(store: .only(.appStore), range: query.range, now: query.now)
-        let appDownloads = kind == .appStoreConnect ? downloads(of: id, appStore) : nil
+        let appDownloads = kind == .appStoreConnect ? downloads(of: id, query) : nil
         let countryCard = kind == .appStoreConnect ? countries(of: id, query) : nil
         let figures = kind == .appStoreConnect ? pageViewFigures(of: id, query) : nil
         let analyticsState = kind == .appStoreConnect ? analytics(of: id)?.state : nil
@@ -88,25 +88,21 @@ extension LiveStore: MetricsRepository {
         if let countryCard {
             provenance["countries"] = countryCard.provenance
         }
-        if let health = provenance["health"] {
-            provenance["health"] = Provenance(rows: health.rows + usageProvenance(id, query))
-        }
-        if snapshots[.revenueCat]?.subscriptions != nil, let funnel = provenance["funnel"] {
-            provenance["funnel"] = Provenance(rows: funnel.rows + [Self.subscriptionFunnelRow])
-        }
-        provenance["funnel"] = provenance["funnel"].map { Provenance(rows: $0.rows + adsProvenance(id, query)) }
+        provenance = addingServices(to: provenance, id, query)
         let funnel = kind == .appStoreConnect
             ? appStoreFunnel(id, downloads: appDownloads, figures: figures)
             : ["Product page views", "Downloads", "Trial starts", "Paid"].map {
                 FunnelStep(title: $0, value: absent, ofPrevious: nil)
             }
-        let (current, previous) = (app.listings.first?.version, snapshot.previousVersions[id])
+        // Versions are the store's own: Google Play gives none.
+        let current = kind == own ? app.listings.first?.version : nil
+        let previous = kind == own ? snapshot.previousVersions[id] : nil
         return ProductSnapshot(
             app: app,
             funnel: subscriptionFunnel(funnel),
             health: ReleaseHealth(
                 current: current, previous: previous,
-                rows: healthRows(kind, id, current: current, previous: previous)
+                rows: healthRows(kind, id, query.store, current: current, previous: previous)
             ),
             traffic: Self.trafficRows(figures),
             countries: countryCard?.rows ?? [],
@@ -114,7 +110,8 @@ extension LiveStore: MetricsRepository {
             provenance: provenance,
             analytics: analyticsState,
             impressions: figures?.impressions, usage: usage(of: id, query),
-            usageStreams: usageStreams(of: id, query), ads: ads(of: id, query), pageTypes: figures?.pageTypes
+            usageStreams: usageStreams(of: id, query), ads: ads(of: id, query), pageTypes: figures?.pageTypes,
+            pageViewDays: figures?.partialDays
         )
     }
 
@@ -217,12 +214,23 @@ extension LiveStore: MetricsRepository {
     // MARK: - Product parts
 
     /// The average rating comes from the App Store's public lookup and adoption from Firebase Analytics.
-    private func healthRows(_ kind: SourceKind, _ id: AppID, current: String?, previous: String?) -> [HealthRow] {
+    private func healthRows(
+        _ kind: SourceKind, _ id: AppID, _ filter: StoreFilter, current: String?, previous: String?
+    ) -> [HealthRow] {
         let text = Availability<String>.notAvailable(from: kind)
         let rating = kind == .appStoreConnect
             ? ratingHealthRow(id)
             : HealthRow(title: "Average rating", current: text, previous: text)
-        return [rating, adoptionRow(id, current: current, previous: previous)]
+        return [rating, adoptionRow(id, filter, current: current, previous: previous)]
+    }
+
+    /// The health card's lines about users, and the funnel card's about subscriptions and ad earnings.
+    private func addingServices(
+        to cards: [String: Provenance], _ id: AppID, _ query: MetricQuery
+    ) -> [String: Provenance] {
+        let subscriptions = snapshots[.revenueCat]?.subscriptions != nil ? [Self.subscriptionFunnelRow] : []
+        let extra = ["health": usageProvenance(id, query), "funnel": subscriptions + adsProvenance(id, query)]
+        return cards.merging(extra.mapValues(Provenance.init(rows:))) { Provenance(rows: $0.rows + $1.rows) }
     }
 
     /// A joined app's reviews card names both stores.

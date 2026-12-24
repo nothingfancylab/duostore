@@ -28,19 +28,31 @@ struct ProductScreen: View {
         .accessibilityIdentifier("screen.product")
     }
 
+    private var trafficGoesUnderFunnel: Bool {
+        guard case let .loaded(snapshot) = product.snapshot else { return false }
+        return ProductModel.trafficGoesUnderFunnel(snapshot)
+    }
+
     private var content: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
                 ProductHeader(product: product)
                 FlexRow(minimumWidths: [560, 360], weights: [3, 2]) {
-                    FunnelCard(product: product)
+                    VStack(alignment: .leading, spacing: Theme.Space.section) {
+                        FunnelCard(product: product)
+                        if trafficGoesUnderFunnel {
+                            TrafficTable(product: product)
+                        }
+                    }
                     VStack(alignment: .leading, spacing: Theme.Space.section) {
                         ReleaseHealthCard(product: product)
                         AdsCard(product: product)
                         UsageCard(product: product)
                     }
                 }
-                TrafficTable(product: product)
+                if !trafficGoesUnderFunnel {
+                    TrafficTable(product: product)
+                }
                 // As in the mock-up: side by side (flex 2 : 3) when wide, stacked when narrow.
                 FlexRow(minimumWidths: [480, 560], weights: [2, 3]) {
                     CountriesTable(product: product)

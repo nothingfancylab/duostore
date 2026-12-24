@@ -128,7 +128,12 @@ struct FirebaseAnalyticsSyncTests {
         let appStore = MetricQuery(store: .only(.appStore), range: .last7Days, now: clock.now)
         #expect(try await sync.store.product(app.id, appStore).usageStreams.map(\.platform) == ["iOS"])
         let googlePlay = MetricQuery(store: .only(.googlePlay), range: .last7Days, now: clock.now)
-        #expect(try await sync.store.product(app.id, googlePlay).usageStreams.map(\.platform) == ["Android"])
+        let play = try await sync.store.product(app.id, googlePlay)
+        #expect(play.usageStreams.map(\.platform) == ["Android"])
+        // Google Play gives no version, so there is no adoption, and "Data source" is about the Android stream.
+        #expect(play.usage?.streamID == Fixtures.androidStream)
+        #expect(play.health.rows.last?.current == .notAvailable(from: .firebaseAnalytics))
+        #expect(play.provenance["health"]?.rows.contains { $0.text.contains("Google Play gives no current") } == true)
     }
 
     @Test func withoutFirebaseAdoptionAsksForIt() async throws {

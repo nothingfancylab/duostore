@@ -29,10 +29,10 @@ extension LiveStore {
         }
     }
 
-    /// The stream matched to `app`; nil when there is none or the streams could not be read. An app on both
-    /// stores takes its iOS stream, since its versions are the App Store's.
-    private func stream(of app: AppID) -> AnalyticsStream? {
-        let matched = firebase?.streams?.filter { matchedApp($0) == app } ?? []
+    /// The stream matched to `app` that the store filter shows; nil when there is none or the streams could not
+    /// be read. With all stores, an app on both takes its iOS stream, since its versions are the App Store's.
+    private func stream(of app: AppID, _ filter: StoreFilter) -> AnalyticsStream? {
+        let matched = firebase?.streams?.filter { matchedApp($0) == app && Self.shows($0.platform, filter) } ?? []
         return matched.first { $0.platform == "iOS" } ?? matched.first
     }
 
@@ -50,7 +50,7 @@ extension LiveStore {
 
     /// The users of the stream matched to `app` over the range; nil when there is none.
     func usage(of app: AppID, _ query: MetricQuery) -> StreamUsage? {
-        guard let data = firebase, let stream = stream(of: app) else { return nil }
+        guard let data = firebase, let stream = stream(of: app, query.store) else { return nil }
         return usage(stream, data, days: DayRanges(query.range, now: query.now).current)
     }
 
@@ -98,7 +98,7 @@ extension LiveStore {
     // MARK: - Release health
 
     /// "Adoption" for the current and the previous version: needs Firebase Analytics until it is connected.
-    func adoptionRow(_ app: AppID, current: String?, previous: String?) -> HealthRow {
+    func adoptionRow(_ app: AppID, _ filter: StoreFilter, current: String?, previous: String?) -> HealthRow {
         let title = Self.usageTitle
         guard snapshots[.firebaseAnalytics] != nil else {
             let missing: Availability<String> = firstSyncFractions[.firebaseAnalytics] != nil
@@ -106,7 +106,7 @@ extension LiveStore {
             return HealthRow(title: title, current: missing, previous: missing)
         }
         let absent = Availability<String>.notAvailable(from: .firebaseAnalytics)
-        guard let data = firebase, let stream = stream(of: app) else {
+        guard let data = firebase, let stream = stream(of: app, filter) else {
             return HealthRow(title: title, current: absent, previous: absent)
         }
         let versions = data.versions.filter { $0.streamID == stream.id }
@@ -131,8 +131,9 @@ extension LiveStore {
             return [row("Adoption", "Firebase Analytics could not read the property’s data streams, so no stream "
                     + "is matched to this app")]
         }
-        guard let stream = stream(of: app), let usage = usage(of: app, query) else {
-            return [row("Adoption", "No Firebase Analytics stream has this app’s bundle ID or package name")]
+        guard let stream = stream(of: app, query.store), let usage = usage(of: app, query) else {
+            return [row("Adoption", "No Firebase Analytics stream of the stores shown has this app’s bundle ID "
+                    + "or package name")]
         }
         let name = stream.name.isEmpty ? "stream \(stream.id)" : "stream “\(stream.name)”"
         let range = query.range.title(lastDay: UTCDays.start(of: query.now))
@@ -146,7 +147,7 @@ extension LiveStore {
         if let average = usage.averageActiveUsers {
             rows.append(row(
                 "Active users",
-                "\(range): \(Format.count(average)) a day on average, "
+                "\(range): \(Format.average(average)) a day on average, "
                     + "\(Format.count(usage.newUsers)) new users, \(Format.count(usage.sessions)) sessions"
             ))
         }

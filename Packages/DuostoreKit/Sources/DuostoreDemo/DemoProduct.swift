@@ -204,7 +204,8 @@ extension DemoWorld {
             "productReviews": Provenance(rows: [
                 row("Source", "\(stores) reviews"),
                 row("Stores", query.store.topBarLabel),
-                row("Note", "Google Play only returns the last 7 days. Older ones will come from this Mac’s archive."),
+                row("Note", "Google Play only returns reviews from the last 7 days. "
+                    + "Duostore keeps them from the first sync on."),
                 row("Last sync", storeSync)
             ])
         ]

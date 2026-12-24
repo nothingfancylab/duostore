@@ -100,7 +100,7 @@ private struct ListingPill: View {
     /// A store the app is on without a listing: its release status is not read.
     init(store: Store) {
         self.store = store
-        text = "\(store.displayName) · reviews only"
+        text = "\(store.displayName) · status not read"
         level = .inactive
         statusLabel = "Not read"
         readsStatus = false
@@ -108,7 +108,7 @@ private struct ListingPill: View {
 
     private var source: String {
         guard readsStatus else {
-            return "Duostore reads reviews from \(store.displayName). The version and release status are not read."
+            return "Duostore does not read the version and release status from \(store.displayName)."
         }
         switch store {
         case .appStore: return "Source: App Store Connect version status"

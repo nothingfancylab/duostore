@@ -14,7 +14,7 @@ struct CountriesTable: View {
     var body: some View {
         ProductCard(product: product, card: .countries, title: "Countries") { snapshot in
             if snapshot.countries.isEmpty {
-                CardNote(text: "No countries for this store filter.")
+                CardNote(text: ProductModel.countriesNote(snapshot))
             } else {
                 headerRow
                 let rows = ProductModel.topRows(

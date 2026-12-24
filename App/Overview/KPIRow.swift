@@ -33,8 +33,8 @@ struct KPIRow: View {
                 // `Pill` never truncates, and at the narrowest four-across width it is wider than the tile.
                 KPITile(Self.adapted(kpi), coverage: coverage(kpi, card)) {
                     VStack(alignment: .leading, spacing: 8) {
-                        CardStorePicker(app: app, card: card)
-                        if let pill = app.overridePill(for: card) {
+                        storeControl(card)
+                        if followsStore(card), let pill = app.overridePill(for: card) {
                             OverrideTag(text: pill)
                         }
                     }
@@ -59,6 +59,28 @@ struct KPIRow: View {
                 .buttonStyle(.duostore(.secondary))
                 .onAppear { AccessibilityNotification.Announcement("\(Self.title(card)): \(message)").post() }
             }
+        }
+    }
+
+    /// RevenueCat's figures are for its whole project, so a store choice on that tile would change nothing.
+    /// The sample splits them by store.
+    private func followsStore(_ card: CardID) -> Bool {
+        card != .kpiSubscribers || app.isSampleData
+    }
+
+    @ViewBuilder private func storeControl(_ card: CardID) -> some View {
+        if followsStore(card) {
+            CardStorePicker(app: app, card: card)
+        } else {
+            // The hidden control keeps the figures of the row on one line.
+            CardStorePicker(app: app, card: card)
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text("All stores")
+                        .font(Theme.Font.sub)
+                        .foregroundStyle(Theme.Color.textMuted)
+                        .help("RevenueCat gives this figure for its whole project")
+                }
         }
     }
 

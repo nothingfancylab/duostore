@@ -141,14 +141,14 @@ struct CardNote: View {
 /// "Data source" rows for the cards whose snapshot carries no provenance of its own.
 enum OverviewProvenance {
     static let attention = Provenance(rows: [
-        ProvenanceRow(label: "Source", text: "App Store Connect version status, Google Play release status"),
+        ProvenanceRow(label: "Source", text: "App Store Connect version status"),
         ProvenanceRow(label: "Reviews", text: "Both stores"),
-        ProvenanceRow(label: "Sync issues", text: "From the Sources screen")
+        ProvenanceRow(label: "Reports", text: "Sales and analytics reports a source could not give")
     ])
 
     static func pulse(_ filter: StoreFilter, range: DateRangePreset, ads: ProvenanceRow? = nil) -> Provenance {
         Provenance(rows: [
-            ProvenanceRow(label: "Source", text: "App Store Connect and Google Play Console reports, RevenueCat"),
+            ProvenanceRow(label: "Source", text: "App Store Connect and Google Play reports"),
             ProvenanceRow(label: "Stores", text: filter.topBarLabel),
             ProvenanceRow(label: "Range", text: range.longLabel),
             ProvenanceRow(label: "Trend", text: "Net revenue per day")
@@ -159,7 +159,7 @@ enum OverviewProvenance {
         ProvenanceRow(label: "Source", text: "App Store Connect customer reviews, Google Play reviews"),
         ProvenanceRow(
             label: "Note",
-            text: "Google Play only returns reviews from the last 7 days. Older ones will come from this Mac’s archive."
+            text: "Google Play only returns reviews from the last 7 days. Duostore keeps them from the first sync on."
         )
     ])
 }

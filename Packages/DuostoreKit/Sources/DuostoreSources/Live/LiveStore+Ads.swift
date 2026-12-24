@@ -42,7 +42,9 @@ extension LiveStore {
     /// The estimates of the AdMob apps linked to `app` over the range; nil when none is.
     func ads(of app: AppID, _ query: MetricQuery) -> AdRevenue? {
         guard let data = adMob else { return nil }
-        let linked = Set(data.apps.filter { matchedApp($0) == app }.map(\.appID))
+        let linked = Set(
+            data.apps.filter { matchedApp($0) == app && Self.shows($0.platform, query.store) }.map(\.appID)
+        )
         guard !linked.isEmpty else { return nil }
         return revenue(data, apps: linked, days: DayRanges(query.range, now: query.now).current)
     }
@@ -70,8 +72,12 @@ extension LiveStore {
     func adsProvenance(_ app: AppID, _ query: MetricQuery) -> [ProvenanceRow] {
         guard adMob != nil else { return [] }
         guard let revenue = ads(of: app, query) else {
-            return [ProvenanceRow(label: "Ad revenue", text: "No AdMob app is linked to this app’s App Store ID "
-                    + "or package name")]
+            let identity = switch query.store {
+            case .all: "App Store ID or package name"
+            case .only(.appStore): "App Store ID"
+            case .only(.googlePlay): "package name"
+            }
+            return [ProvenanceRow(label: "Ad revenue", text: "No AdMob app is linked to this app’s \(identity)")]
         }
         let range = query.range.title(lastDay: UTCDays.start(of: query.now))
         return [ProvenanceRow(label: "Ad revenue", text: revenue.estimateText(range: range))]

@@ -17,6 +17,39 @@ struct ProductDisplayTests {
         #expect(ProductModel.ofPreviousText(missing, isFirst: false) == "—")
     }
 
+    @Test func theCountriesCardSaysWhyItIsEmpty() {
+        func note(_ downloads: Availability<Double>) -> String {
+            ProductModel.countriesNote(Self.snapshot(downloads: downloads))
+        }
+        #expect(note(.value(0)) == "No downloads or revenue in this range.")
+        // Downloads without rows: the amounts, and so the rows, wait for exchange rates.
+        #expect(note(.value(4)) == "Waiting for exchange rates.")
+        #expect(note(.notAvailable(from: .googlePlay)) == "Not available from Google Play")
+        #expect(note(.waiting("Waiting for reports")) == "Waiting for reports")
+    }
+
+    @Test func trafficFillsTheSpaceBesideATallColumn() {
+        #expect(!ProductModel.trafficGoesUnderFunnel(nil))
+        #expect(!ProductModel.trafficGoesUnderFunnel(Self.snapshot()))
+        #expect(ProductModel.trafficGoesUnderFunnel(Self.snapshot(ads: AdRevenue(
+            earnings: .value(Money(amount: 1, currencyCode: "USD")), impressions: 3
+        ))))
+        #expect(ProductModel.trafficGoesUnderFunnel(Self.snapshot(usage: [StreamUsage(
+            streamID: "1", name: "Kiln", platform: "iOS", app: nil, activeUsers: [], newUsers: 0, sessions: 0
+        )])))
+    }
+
+    private static func snapshot(
+        downloads: Availability<Double> = .value(0), ads: AdRevenue? = nil, usage: [StreamUsage] = []
+    ) -> ProductSnapshot {
+        ProductSnapshot(
+            app: AppSummary(id: AppID(rawValue: "6400000001"), name: "Kiln", tint: .lime, listings: [], isPinned: true),
+            funnel: [FunnelStep(title: "Downloads", value: downloads, ofPrevious: nil)],
+            health: ReleaseHealth(current: nil, previous: nil, rows: []), traffic: [], countries: [],
+            reviewsWaiting: 0, provenance: [:], usageStreams: usage, ads: ads
+        )
+    }
+
     @Test func funnelAccessibilityLabel() {
         let step = FunnelStep(title: "Downloads", value: .value(12480), ofPrevious: 0.31)
         #expect(ProductModel.funnelLabel(step, isFirst: false) == "Downloads: 12,480, 31% of previous")

@@ -36,6 +36,12 @@ extension LiveStore {
             startsLate || endsEarly
         }
 
+        /// The first and last counted day of a range that is covered only in part.
+        var partialDays: ClosedRange<Date>? {
+            guard isPartial, let first = covered.first, let last = covered.last else { return nil }
+            return first ... last
+        }
+
         /// The product page views a download share can be counted on; nil without any, and while some page views
         /// lack their page type.
         var shareBase: Double? {

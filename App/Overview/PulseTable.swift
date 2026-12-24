@@ -220,9 +220,14 @@ struct PulseTable: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .help("Not available from \(source.displayName)")
-        case .waiting:
-            SkeletonBar(width: 48, height: 10)
+        case let .waiting(note):
+            // Not a skeleton: a monthly report can take weeks, which is not loading.
+            Text("Waiting")
+                .font(Theme.Font.sub)
+                .foregroundStyle(Theme.Color.textMuted)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .help(note)
         }
     }
 
@@ -245,7 +250,10 @@ struct PulseTable: View {
     @ViewBuilder private func trendCell(_ trend: [DayValue]) -> some View {
         let rising = Self.isRising(trend)
         if trend.isEmpty {
-            SkeletonBar(width: 88, height: 10)
+            Text("—")
+                .font(Theme.Font.body)
+                .foregroundStyle(Theme.Color.textMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Sparkline(trend, tint: rising ? Theme.Color.green : Theme.Color.red)
                 .frame(width: Theme.Size.sparklineWidth)

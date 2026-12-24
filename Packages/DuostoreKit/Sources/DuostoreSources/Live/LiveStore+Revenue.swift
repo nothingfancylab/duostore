@@ -104,7 +104,7 @@ extension LiveStore {
         let unlisted = current.unlisted.union(estimate.unlisted)
         let waits = parts.waitsForEarnings(ranges.current)
         let sub = waits ? Self.waitingForEarnings
-            : Self.unlistedNote(unlisted) ?? (parts.play == nil ? Self.revenueSub : Self.storesRevenueSub)
+            : Self.unlistedNote(unlisted) ?? parts.sub(ranges.current)
         // Google Play earnings in a range that runs past its earnings reports would make the two ranges unlike.
         // The estimate is never in the value, so it does not.
         let compared = Set(ranges.current + ranges.previous)

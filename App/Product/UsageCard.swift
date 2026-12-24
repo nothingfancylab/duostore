@@ -54,7 +54,7 @@ struct UsageCard: View {
     }
 
     private func row(_ stream: StreamUsage) -> some View {
-        let active = stream.averageActiveUsers.map(Format.count) ?? "—"
+        let active = stream.averageActiveUsers.map(Format.average) ?? "—"
         return TableColumns(columns: Self.columns) {
             Text(stream.platform)
                 .font(Theme.Font.body)

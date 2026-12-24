@@ -82,9 +82,10 @@ struct LiveStorePlayRevenueTests {
         // 10 + 5 + 8 USD exact; 2 EUR (2.50 USD) estimated, never in the value.
         #expect(kpi.value == .value("$23"))
         #expect(kpi.delta == nil)
-        #expect(kpi.sub == "Proceeds after store fees")
+        // The App Store's part covers every day, Google Play's does not.
+        #expect(kpi.sub == "Proceeds after store fees, Google Play through Nov 30, 2026")
         #expect(kpi.extras.map(\.line) == ["+ Google Play ≈ $2.50 before fees"])
-        #expect(kpi.note == "Proceeds after store fees · + $2.50 Google Play sales (estimated)")
+        #expect(kpi.note == "\(kpi.sub) · + $2.50 Google Play sales (estimated)")
         let row = try #require(kpi.provenance.rows.first { $0.label == "Google Play estimate" })
         #expect(row.text.contains("$2.50"))
         #expect(row.text.contains("after Nov 30, 2026"))

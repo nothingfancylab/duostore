@@ -55,6 +55,15 @@ extension LiveStore {
             return Coverage(stores: coverage.map(\.0), sources: coverage.map(\.1))
         }
 
+        /// What the value is, and through which day it has Google Play when `days` run past its earnings.
+        func sub(_ days: [Date]) -> String {
+            guard play != nil else { return LiveStore.revenueSub }
+            guard let through, passesEarnings(days), coverage(days).stores.contains(.googlePlay) else {
+                return LiveStore.storesRevenueSub
+            }
+            return "\(LiveStore.storesRevenueSub), Google Play through \(CurrencyRates.dayText(through))"
+        }
+
         /// Whether `days` run past Google Play's earnings reports.
         func passesEarnings(_ days: [Date]) -> Bool {
             guard play != nil, let last = days.last else { return false }

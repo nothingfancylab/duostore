@@ -21,6 +21,13 @@ struct FunnelCard: View {
                         )
                     }
                 }
+                if let note = ProductModel.funnelNote(snapshot) {
+                    Text(note)
+                        .font(Theme.Font.sub)
+                        .foregroundStyle(Theme.Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("product.funnel.note")
+                }
                 // Page views wait on Apple's analytics reports; the Traffic card below has the button.
                 if let state = ProductModel.analyticsNotice(snapshot) {
                     AnalyticsNotice(app: product.app, state: state, identifier: "product.funnel.analytics",

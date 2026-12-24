@@ -20,7 +20,7 @@ struct ReviewsScreen: View {
         ProvenanceRow(label: "Translation", text: "Shown by the store where it gives one"),
         ProvenanceRow(
             label: "Note",
-            text: "Google Play only returns the last 7 days. Older ones will come from this Mac’s archive."
+            text: "Google Play only returns reviews from the last 7 days. Duostore keeps them from the first sync on."
         )
     ])
 

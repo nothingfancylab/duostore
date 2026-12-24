@@ -104,7 +104,7 @@ struct EmptyOverview: View {
                                 Pill("Start here", style: .accent)
                             }
                         }
-                        Text(Self.gets(kind))
+                        Text(SourcesModel.setupSummary(kind))
                             .font(Theme.Font.sub)
                             .foregroundStyle(Theme.Color.textMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -135,7 +135,7 @@ struct EmptyOverview: View {
             .fixedSize(horizontal: false, vertical: true)
             SectionLabel("Needs your attention")
                 .padding(.top, 8)
-            Text("Rejected versions, reviews waiting for a reply and sync problems show up here.")
+            Text("Rejected versions, reviews waiting for a reply and missing reports show up here.")
                 .font(Theme.Font.body)
                 .foregroundStyle(Theme.Color.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -145,17 +145,6 @@ struct EmptyOverview: View {
         .dashedCard()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("What the cards show")
-    }
-
-    /// What each source brings, as on the connect sheet.
-    private static func gets(_ kind: SourceKind) -> String {
-        switch kind {
-        case .appStoreConnect: "Finds your iOS and Mac apps. Reviews, sales, version status."
-        case .googlePlay: "Reviews of the Android apps you name, and replies to them."
-        case .revenueCat: "Subscribers, trials, subscription revenue."
-        case .adMob: "Estimated ad earnings and impressions per app."
-        case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
-        }
     }
 }
 

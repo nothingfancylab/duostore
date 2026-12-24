@@ -46,6 +46,14 @@ All notable changes to this project are documented here. The format is based on 
 - Over MCP, `get_source_report` for RevenueCat takes a `range` and adds the revenue in it and a daily series for active subscriptions, active trials, MRR and revenue. They need one more read-only permission on the key, `charts_metrics:charts:read`; everything else syncs without it.
 - The funnel's first step for App Store apps is now "Product page views" and counts only views of the product page and of the store sheet other apps open, like Apple's own metric; the traffic card does the same. Before, it counted every page type, "Media view" included, so the share that became a download could be many times too low.
 
+### Fixed
+
+- The app page and `get_app_metrics` follow the store choice: under Google Play, an app on both stores no longer shows its App Store funnel, countries, traffic, versions and rating, and its ad revenue and active users are that store's.
+- The app page says which days the page views and the share of them cover when Apple's reports cover only part of the range, shows small averages with a decimal, says why the countries card is empty, and no longer leaves the space under the funnel empty.
+- Net revenue over a range that runs past Google Play's earnings reports says through which day Google Play is in it.
+- The "Active subscribers" tile no longer offers a store choice that changed nothing: RevenueCat gives the figure for its whole project. In the pulse table a figure that waits for a report says "Waiting" instead of looking like it is loading.
+- Texts that were out of date about what Duostore reads from Google Play, how long it keeps reviews and where the attention items come from.
+
 ### Removed
 
 - Apple Search Ads, Google Ads and Firebase Crashlytics, which were listed but never built: their rows on Sources and in the connect sheet, the traffic table's Ad spend and ROAS columns, the crash rows in release health and the "later version" notes. They are on the roadmap in the README. Over MCP, traffic rows no longer have `adSpend` or `roas`, and the analytics group in `list_sources` is now `"analytics"`.

@@ -110,9 +110,10 @@ struct ConnectSheet: View {
                                 Pill("Start here", style: .accent)
                             }
                         }
-                        Text(Self.gets(kind))
+                        Text(SourcesModel.setupSummary(kind))
                             .font(Theme.Font.sub)
                             .foregroundStyle(Theme.Color.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
@@ -136,16 +137,5 @@ struct ConnectSheet: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.Color.border, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(group.title)
-    }
-
-    /// What each source brings, as in the empty Overview mock-up.
-    private static func gets(_ kind: SourceKind) -> String {
-        switch kind {
-        case .appStoreConnect: "Finds your iOS and Mac apps. Reviews, sales, version status."
-        case .googlePlay: "Reviews of the Android apps you name, and replies to them."
-        case .revenueCat: "Subscribers, trials, subscription revenue."
-        case .adMob: "Estimated ad earnings and impressions per app."
-        case .firebaseAnalytics: "Active users and sessions per app stream, and version adoption."
-        }
     }
 }

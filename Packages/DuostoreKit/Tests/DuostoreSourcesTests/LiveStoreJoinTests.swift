@@ -90,6 +90,57 @@ struct LiveStoreJoinTests {
         #expect(await store.stored(.googlePlay)?.snapshot.apps.first?.isPinned == true)
     }
 
+    /// The app page and `get_app_metrics` of an app on both stores: App Store figures never stand under Google Play.
+    @Test func theStoreFilterPicksTheAppPagesFigures() async throws {
+        let store = LiveStore(displayCurrency: "USD")
+        let day = UTCDays.start(of: Self.now).addingTimeInterval(-2 * 86400)
+        var appStore = Self.appStore()
+        appStore.previousVersions = [Self.appStoreID: "2.9"]
+        appStore.salesState = .loaded
+        appStore.sales = [SalesEntry(day: day, app: Self.appStoreID, country: "US", kind: .download, units: 6,
+                                     proceeds: 0, currency: "USD")]
+        appStore.analytics = [Self.appStoreID: AppAnalytics(state: .loaded(through: day), entries: [
+            AnalyticsEntry(day: day, event: .pageView, sourceType: "App Store search", counts: 24,
+                           pageType: "Product page")
+        ], firstDay: day, lastDay: day)]
+        await store.replace(.appStoreConnect, with: appStore)
+        await store.replace(.googlePlay, with: Self.play())
+        try await store.setRates(ECBRatesParser.parse(RatesFixtures.file()))
+        await store.replace(.adMob, with: SourceSnapshot(adMob: AdMobData(
+            currency: "USD", timeZone: "UTC",
+            apps: [
+                AdMobApp(appID: "a1", name: "Pebble Moss", platform: "IOS", storeID: Self.appStoreID.rawValue),
+                AdMobApp(appID: "a2", name: "Pebble Moss", platform: "ANDROID", storeID: Self.package.rawValue)
+            ],
+            days: [AdMobDayRow(day: day, appID: "a1", earningsMicros: 5_000_000, impressions: 50),
+                   AdMobDayRow(day: day, appID: "a2", earningsMicros: 2_000_000, impressions: 20)]
+        )))
+        func page(_ filter: StoreFilter) async throws -> ProductSnapshot {
+            try await store.product(Self.appStoreID, MetricQuery(store: filter, range: .last7Days, now: Self.now))
+        }
+
+        for filter in [StoreFilter.all, .only(.appStore)] {
+            let page = try await page(filter)
+            #expect(page.funnel.prefix(2).map(\.value) == [.value(24), .value(6)])
+            #expect(page.countries.count == 1 && page.traffic.count == 1)
+            #expect(page.health.current == "3.0" && page.health.previous == "2.9")
+            #expect(page.ads?.impressions == (filter == .all ? 70 : 50))
+            // One day of the range has page views; the screen says which.
+            #expect(page.pageViewDays == day ... day)
+        }
+        let play = try await page(.only(.googlePlay))
+        #expect(play.funnel.prefix(2).map(\.value) == [
+            .notAvailable(from: .googlePlay), .notAvailable(from: .googlePlay)
+        ])
+        #expect(play.countries.isEmpty && play.traffic.isEmpty)
+        #expect(play.health.current == nil && play.health.previous == nil)
+        #expect(play.health.rows.first?.current == .notAvailable(from: .googlePlay))
+        #expect(play.analytics == nil && play.impressions == nil && play.pageTypes == nil)
+        #expect(play.pageViewDays == nil)
+        #expect(play.ads?.impressions == 20)
+        #expect(play.provenance["funnel"]?.rows.first?.text == "Not available from Google Play")
+    }
+
     @Test func aGooglePlayNameFoundEarlierIsKeptWhenTheSourceGivesOnlyThePackage() async {
         let store = LiveStore()
         await store.replace(.googlePlay, with: Self.play(name: "Pebble Moss"))

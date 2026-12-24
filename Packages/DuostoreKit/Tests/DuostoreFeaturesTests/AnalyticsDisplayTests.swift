@@ -39,6 +39,27 @@ struct AnalyticsDisplayTests {
         #expect(note(loaded, absent, untyped) == "Apple’s reports do not say which page was viewed in this range.")
     }
 
+    @Test func theFunnelSaysWhichDaysThePageViewsCover() {
+        func note(_ days: ClosedRange<Date>?, views: Availability<Double> = .value(40), share: Double?) -> String? {
+            ProductModel.funnelNote(ProductSnapshot(
+                app: Self.app, funnel: [
+                    FunnelStep(title: "Product page views", value: views, ofPrevious: nil),
+                    FunnelStep(title: "Downloads", value: .value(12), ofPrevious: share)
+                ],
+                health: ReleaseHealth(current: nil, previous: nil, rows: []), traffic: [], countries: [],
+                reviewsWaiting: 0, provenance: [:], pageViewDays: days
+            ))
+        }
+        let days = Self.date(11, 3) ... Self.date(11, 28)
+        #expect(note(days, share: 0.2) == "Page views and the share of them cover Nov 3–Nov 28 only. "
+            + "Downloads cover the whole range.")
+        #expect(note(days, share: nil) == "Page views cover Nov 3–Nov 28 only. Downloads cover the whole range.")
+        #expect(note(Self.date(11, 3) ... Self.date(11, 3), share: nil)
+            == "Page views cover Nov 3 only. Downloads cover the whole range.")
+        #expect(note(nil, share: 0.2) == nil)
+        #expect(note(days, views: .notAvailable(from: .appStoreConnect), share: nil) == nil)
+    }
+
     @Test func theCardsExplainEveryStateButLoaded() {
         let day = Date(timeIntervalSince1970: 1_795_996_800)
         #expect(ProductModel.analyticsNotice(snapshot(nil)) == nil)

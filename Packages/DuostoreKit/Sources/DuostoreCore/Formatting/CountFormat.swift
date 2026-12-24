@@ -32,4 +32,11 @@ public extension Format {
         }
         return sign + formatTenths((units + 50000) / 100_000) + "M"
     }
+
+    /// An average of small counts keeps one decimal ("1.3"; "3" for 3.0); from 100 on it reads as `count`.
+    static func average(_ value: Double) -> String {
+        let tenths = (value * 10).rounded(.toNearestOrAwayFromZero)
+        guard tenths >= 0, tenths < 1000 else { return count(value) }
+        return formatTenths(Int(tenths))
+    }
 }

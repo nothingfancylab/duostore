@@ -57,8 +57,8 @@
       No backend, no telemetry, no analytics. Keys stay in your Keychain; the app talks only to the services you connect. See <a href="PRIVACY.md">PRIVACY.md</a>.
     </td>
     <td valign="top">
-      <h3>⚡ Native and fast</h3>
-      SwiftUI on macOS 26. The last sync is on screen at launch, the rest syncs every 15 minutes. <code>⌘K</code> jumps anywhere.
+      <h3>⚡ Native, in the menu bar</h3>
+      SwiftUI on macOS 26. The main numbers are one click away, and it keeps syncing every 15 minutes after you close the window. <code>⌘K</code> jumps anywhere.
     </td>
     <td valign="top">
       <h3>🧪 Try it in a minute</h3>
